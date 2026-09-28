@@ -1,0 +1,189 @@
+BasedOnStyle: LLVM
+Language: Cpp
+Standard: Latest
+
+# -----------------------------------------------------------------------------
+# Width / indentation
+# -----------------------------------------------------------------------------
+
+IndentWidth: 4
+ContinuationIndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 100
+
+# Do not align wrapped arguments/parameters under the opening parenthesis.
+# Use normal continuation indentation instead.
+AlignAfterOpenBracket: false
+
+# -----------------------------------------------------------------------------
+# Braces
+# -----------------------------------------------------------------------------
+
+# Allman-style braces everywhere.
+BreakBeforeBraces: Allman
+
+# Never collapse normal functions or blocks to one line.
+AllowShortFunctionsOnASingleLine: None
+AllowShortBlocksOnASingleLine: Never
+
+# Shorthand guards may remain unbraced if written that way,
+# but clang-format will not collapse them onto one line.
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+
+# Tiny lambdas may remain inline.
+AllowShortLambdasOnASingleLine: Inline
+
+# -----------------------------------------------------------------------------
+# Functions / parameters / calls
+# -----------------------------------------------------------------------------
+
+# Once wrapping is necessary, prefer one argument/parameter per line.
+AllowAllArgumentsOnNextLine: false
+AllowAllParametersOfDeclarationOnNextLine: false
+BinPackArguments: false
+BinPackParameters: false
+
+# When a function parameter list wraps, break immediately after '('.
+BreakAfterOpenBracketFunction: true
+
+# Keep ')' on the same line as the final argument/parameter.
+BreakBeforeCloseBracketFunction: false
+
+# Only wrap definitions when they actually exceed the column limit.
+BreakFunctionDefinitionParameters: false
+
+# Prefer keeping the return type and function name together.
+# If the signature becomes too long, wrap the parameter list instead.
+BreakAfterReturnType: Automatic
+PenaltyReturnTypeOnItsOwnLine: 1000
+
+# -----------------------------------------------------------------------------
+# Constructors
+# -----------------------------------------------------------------------------
+
+# Put ':' on its own continuation line before the initializer list.
+BreakConstructorInitializers: BeforeColon
+
+ConstructorInitializerIndentWidth: 4
+
+# Once the initializer list wraps, keep one initializer per line.
+PackConstructorInitializers: Never
+
+# -----------------------------------------------------------------------------
+# Classes / access modifiers
+# -----------------------------------------------------------------------------
+
+# Keep public:/private:/protected: aligned with the class declaration body,
+# while members themselves remain indented one level.
+IndentAccessModifiers: false
+AccessModifierOffset: -4
+
+# Preserve visual grouping between access sections.
+EmptyLineBeforeAccessModifier: LogicalBlock
+EmptyLineAfterAccessModifier: Never
+
+# -----------------------------------------------------------------------------
+# Switches
+# -----------------------------------------------------------------------------
+
+# Indent case labels one level inside switch blocks.
+IndentCaseLabels: true
+
+# Do not compress case labels onto one line.
+AllowShortCaseLabelsOnASingleLine: false
+
+# -----------------------------------------------------------------------------
+# Operators / expressions
+# -----------------------------------------------------------------------------
+
+# Keep binary operators at the end of the previous line when wrapping.
+BreakBeforeBinaryOperators: None
+
+# Align wrapped operands for readability.
+AlignOperands: Align
+
+# -----------------------------------------------------------------------------
+# Pointers / references
+# -----------------------------------------------------------------------------
+
+# Attach * and & to the type.
+PointerAlignment: Left
+ReferenceAlignment: Left
+
+# Do not infer pointer style from existing code.
+DerivePointerAlignment: false
+
+# -----------------------------------------------------------------------------
+# Templates / requires
+# -----------------------------------------------------------------------------
+
+# Prefer: template <typename T>
+SpaceAfterTemplateKeyword: true
+
+# Put requires clauses on their own line and indent them.
+RequiresClausePosition: OwnLine
+IndentRequiresClause: true
+
+# -----------------------------------------------------------------------------
+# Braced initialization
+# -----------------------------------------------------------------------------
+
+# Use normal C++11 braced-initializer formatting.
+Cpp11BracedListStyle: true
+
+# Do not aggressively pack long braced initializer lists.
+BinPackLongBracedList: false
+
+# -----------------------------------------------------------------------------
+# Includes
+# -----------------------------------------------------------------------------
+
+# Sort includes alphabetically within each manually-maintained block.
+SortIncludes: CaseSensitive
+
+# Preserve the include grouping you created yourself.
+IncludeBlocks: Preserve
+
+# -----------------------------------------------------------------------------
+# Namespaces
+# -----------------------------------------------------------------------------
+
+# Do not indent the contents of namespaces.
+NamespaceIndentation: None
+
+# Automatically maintain closing namespace comments.
+ShortNamespaceLines: 0
+FixNamespaceComments: true
+
+# Keep nested namespaces expanded rather than compacted.
+CompactNamespaces: false
+
+# -----------------------------------------------------------------------------
+# Preprocessor / macros
+# -----------------------------------------------------------------------------
+
+# Keep preprocessor directives flush-left.
+IndentPPDirectives: None
+
+# -----------------------------------------------------------------------------
+# Comments / whitespace
+# -----------------------------------------------------------------------------
+
+# Reflow long comments to the configured column width.
+ReflowComments: true
+
+MaxEmptyLinesToKeep: 1
+KeepEmptyLinesAtTheStartOfBlocks: false
+
+# Prefer: if (...) but function_call(...)
+SpaceBeforeParens: ControlStatements
+
+SpaceAfterCStyleCast: false
+SpacesInAngles: Never
+SpacesInParentheses: false
+
+# Avoid column-based alignment that tends to create noisy diffs.
+AlignConsecutiveAssignments: None
+AlignConsecutiveDeclarations: None

@@ -1,0 +1,69 @@
+#include "memento_application.hpp"
+
+#include "battery_monitor.hpp"
+#include "button_manager.hpp"
+#include "captive_portal.hpp"
+#include "image_manager.hpp"
+#include "image_manifest.hpp"
+#include "inkplate_display.hpp"
+#include "power_manager.hpp"
+#include "rtc_clock.hpp"
+#include "sd_card_manager.hpp"
+#include "state_store.hpp"
+
+#include <Arduino.h>
+#include <Inkplate.h>
+
+namespace
+{
+
+// Hardware singleton
+Inkplate inkplate;
+
+// Storage manager
+memento::SDCardManager sd_card_manager;
+
+// Persistent state
+memento::StateStore state_store(sd_card_manager);
+
+// Managers and controllers
+memento::InkplateDisplay display(inkplate);
+memento::PowerManager power_manager;
+memento::ButtonManager button_manager;
+memento::RtcClock rtc_clock;
+memento::BatteryMonitor battery_monitor;
+
+// Image management
+memento::ImageManifest image_manifest;
+memento::ImageManager image_manager(image_manifest);
+
+// UI/Portal
+memento::CaptivePortal captive_portal;
+
+// Application orchestrator
+memento::MementoApplication application(
+    display,
+    sd_card_manager,
+    power_manager,
+    button_manager,
+    rtc_clock,
+    state_store,
+    image_manager,
+    captive_portal,
+    battery_monitor);
+
+} // namespace
+
+void setup()
+{
+    Serial.begin(115200);
+    Serial.println("Starting Memento...");
+
+    application.setup();
+}
+
+void loop()
+{
+    application.run();
+    // After run(), device enters deep sleep and never returns here
+}

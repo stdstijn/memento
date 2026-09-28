@@ -1,0 +1,30 @@
+#pragma once
+
+#include <FS.h>
+
+namespace memento
+{
+
+class SDCardManager
+{
+public:
+    SDCardManager();
+
+    // Initialize SD card and return filesystem
+    // Returns true if initialization successful
+    bool initialize();
+
+    // Get reference to the SD filesystem
+    fs::FS& get_filesystem();
+
+    // Sleep the SD card (power-saving)
+    void sleep();
+
+    // Check if SD card is initialized
+    [[nodiscard]] bool is_initialized() const;
+
+private:
+    bool initialized = false;
+};
+
+} // namespace memento
