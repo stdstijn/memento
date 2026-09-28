@@ -6,6 +6,7 @@
 #include "image_manager.hpp"
 #include "image_manifest.hpp"
 #include "inkplate_display.hpp"
+#include "logging.hpp"
 #include "power_manager.hpp"
 #include "rtc_clock.hpp"
 #include "sd_card_manager.hpp"
@@ -16,6 +17,8 @@
 
 namespace
 {
+
+constexpr char tag[] = "Main";
 
 // Hardware singleton
 Inkplate inkplate;
@@ -57,7 +60,9 @@ memento::MementoApplication application(
 void setup()
 {
     Serial.begin(115200);
-    Serial.println("Starting Memento...");
+
+    memento::logging::initialize(Serial);
+    LOGI(tag, "Memento starting");
 
     application.setup();
 }

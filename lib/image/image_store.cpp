@@ -1,9 +1,18 @@
 #include "image_store.hpp"
 #include "frame_state.hpp"
 #include "image_manifest.hpp"
+#include "logging.hpp"
+
 
 namespace memento
 {
+
+namespace
+{
+
+constexpr char tag[] = "ImageStore";
+
+} // namespace
 
 ImageStore::ImageStore(ImageManifest& manifest)
     : m_manifest(manifest)
@@ -30,12 +39,20 @@ bool ImageStore::delete_image(const std::string& id)
 {
     if (!guard_last_image())
     {
-        return false; // Can't delete last image
+        LOGW(tag, "refusing to delete last image %s", id.c_str());
+        return false;
     }
 
     // TODO: Delete files from SD card
 
-    return m_manifest.remove(id);
+    if (!m_manifest.remove(id))
+    {
+        LOGW(tag, "image %s not found in manifest", id.c_str());
+        return false;
+    }
+
+    LOGI(tag, "deleted image %s", id.c_str());
+    return true;
 }
 
 void ImageStore::reconcile_current_index(FrameState& state, const std::string& deleted_id)
@@ -43,6 +60,8 @@ void ImageStore::reconcile_current_index(FrameState& state, const std::string& d
     // TODO: If current image is deleted, pick next image
     if (state.current_image_id == deleted_id)
     {
+        LOGD(tag, "current image %s was deleted, reselecting", deleted_id.c_str());
+
         if (m_manifest.count() > 0)
         {
             state.current_image_id = m_manifest.list()[0].id;

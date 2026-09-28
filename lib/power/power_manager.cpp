@@ -1,5 +1,6 @@
 #include "power_manager.hpp"
 
+#include <Arduino.h>
 #include <esp_sleep.h>
 
 namespace memento
@@ -34,8 +35,9 @@ void PowerManager::disarm_watchdog()
 
 [[noreturn]] void PowerManager::enter_deep_sleep()
 {
-    // Disable any active tasks/interrupts
-    // Then enter deep sleep
+    // Make sure pending log output reaches the host before the core powers down.
+    Serial.flush();
+
     esp_deep_sleep_start();
 
     // Unreachable, but needed for compiler

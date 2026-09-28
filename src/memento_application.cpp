@@ -8,6 +8,7 @@
 #include "power_manager.hpp"
 #include "rtc_clock.hpp"
 #include "sd_card_manager.hpp"
+#include "logging.hpp"
 #include "state_store.hpp"
 
 namespace memento
@@ -15,6 +16,8 @@ namespace memento
 
 namespace
 {
+
+constexpr char tag[] = "App";
 
 constexpr std::uint32_t default_interval_seconds = 6 * 3600;
 constexpr std::uint32_t low_battery_recheck_seconds = 45 * 60;
@@ -48,20 +51,24 @@ MementoApplication::MementoApplication(
 
 void MementoApplication::setup()
 {
-    // Initialize display
     display.initialize();
 
-    // Initialize SD card
-    sd_card_manager.initialize();
+    if (!sd_card_manager.initialize())
+    {
+        LOGE(tag, "SD card unavailable; persistence and images will not work");
+    }
 
-    // Configure power management and detect wake reason
     power_manager.configure_ext_wake_sources();
     wake_reason = power_manager.get_wake_reason();
+
+    LOGI(tag, "wake reason %s", to_string(wake_reason));
 }
 
 void MementoApplication::run()
 {
     application_mode = decide_mode();
+
+    LOGI(tag, "running mode %s", to_string(application_mode));
 
     switch (application_mode)
     {
@@ -96,6 +103,9 @@ ApplicationMode MementoApplication::decide_mode()
             return ApplicationMode::Portal;
 
         case WakeReason::WatchdogReset:
+            LOGW(tag, "recovered from watchdog reset; skipping cycle");
+            return ApplicationMode::SleepOnly;
+
         case WakeReason::PowerOn:
         case WakeReason::Unknown:
             return ApplicationMode::SleepOnly;
@@ -106,6 +116,8 @@ ApplicationMode MementoApplication::decide_mode()
 
 void MementoApplication::run_cycle()
 {
+    LOGD(tag, "cycle start");
+
     // TODO:
     // 1. Arm watchdog.
     // 2. Read battery state and apply low-battery hysteresis.
@@ -118,6 +130,8 @@ void MementoApplication::run_cycle()
 
 void MementoApplication::run_portal()
 {
+    LOGD(tag, "portal start");
+
     // TODO:
     // 1. Arm the RTC hard-deadline backstop before enabling Wi-Fi.
     // 2. Start the captive portal.
@@ -130,11 +144,17 @@ void MementoApplication::run_portal()
 {
     if (next_alarm_epoch != 0)
     {
+        LOGI(tag, "next alarm at epoch %u", next_alarm_epoch);
         rtc_clock.set_alarm_epoch(next_alarm_epoch);
     }
+    else
+    {
+        LOGI(tag, "keeping existing alarm schedule");
+    }
 
-    // Power down SD card before sleep
     sd_card_manager.sleep();
+
+    LOGI(tag, "entering deep sleep");
 
     // Nothing may execute after this call.
     power_manager.enter_deep_sleep();

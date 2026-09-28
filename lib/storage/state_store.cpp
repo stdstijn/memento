@@ -1,4 +1,5 @@
 #include "state_store.hpp"
+#include "logging.hpp"
 #include "sd_card_manager.hpp"
 
 #include <etl/crc32.h>
@@ -12,6 +13,8 @@ namespace memento
 
 namespace
 {
+
+constexpr char tag[] = "StateStore";
 
 constexpr char slot_a_path[] = "/memento/state_a.bin";
 constexpr char slot_b_path[] = "/memento/state_b.bin";
@@ -86,14 +89,17 @@ FrameState StateStore::load()
 
     if (slot_a.is_valid)
     {
+        LOGW(tag, "slot B invalid, using slot A");
         return slot_a.state;
     }
 
     if (slot_b.is_valid)
     {
+        LOGW(tag, "slot A invalid, using slot B");
         return slot_b.state;
     }
 
+    LOGW(tag, "no valid state found, using defaults");
     return default_state();
 }
 
@@ -122,22 +128,39 @@ bool StateStore::save(const FrameState& state)
     FrameState state_to_write = state;
     state_to_write.sequence_number = newest_sequence + 1;
 
-    return write_slot(target_slot, state_to_write);
+    LOGD(tag, "writing sequence %u to %s", state_to_write.sequence_number, slot_path(target_slot));
+
+    if (!write_slot(target_slot, state_to_write))
+    {
+        LOGE(tag, "failed to save state to %s", slot_path(target_slot));
+        return false;
+    }
+
+    return true;
 }
 
 StateStore::SlotResult StateStore::read_slot(Slot slot)
 {
     SlotResult result{};
 
-    File file = sd_card_manager.get_filesystem().open(slot_path(slot), FILE_READ);
+    const char* path = slot_path(slot);
+
+    File file = sd_card_manager.get_filesystem().open(path, FILE_READ);
 
     if (!file)
     {
+        LOGD(tag, "%s not found", path);
         return result;
     }
 
     if (file.size() != sizeof(StoredFrameState))
     {
+        LOGW(
+            tag,
+            "%s has size %u, expected %u",
+            path,
+            static_cast<unsigned>(file.size()),
+            static_cast<unsigned>(sizeof(StoredFrameState)));
         file.close();
         return result;
     }
@@ -151,14 +174,17 @@ StateStore::SlotResult StateStore::read_slot(Slot slot)
 
     if (bytes_read != sizeof(stored))
     {
+        LOGW(tag, "short read on %s", path);
         return result;
     }
     if (stored.magic != state_magic)
     {
+        LOGW(tag, "bad magic in %s", path);
         return result;
     }
     if (stored.version != state_version)
     {
+        LOGW(tag, "unsupported version %u in %s", static_cast<unsigned>(stored.version), path);
         return result;
     }
 
@@ -170,6 +196,7 @@ StateStore::SlotResult StateStore::read_slot(Slot slot)
 
     if (stored_checksum != calculated_checksum)
     {
+        LOGW(tag, "checksum mismatch in %s", path);
         return result;
     }
 
@@ -204,10 +231,13 @@ bool StateStore::write_slot(Slot slot, const FrameState& state)
     stored.checksum =
         calculate_checksum(reinterpret_cast<const std::uint8_t*>(&stored), sizeof(stored));
 
-    File file = sd_card_manager.get_filesystem().open(slot_path(slot), FILE_WRITE);
+    const char* path = slot_path(slot);
+
+    File file = sd_card_manager.get_filesystem().open(path, FILE_WRITE);
 
     if (!file)
     {
+        LOGE(tag, "cannot open %s for writing", path);
         return false;
     }
 
@@ -219,12 +249,24 @@ bool StateStore::write_slot(Slot slot, const FrameState& state)
 
     if (bytes_written != sizeof(stored))
     {
+        LOGE(
+            tag,
+            "wrote %u of %u bytes to %s",
+            static_cast<unsigned>(bytes_written),
+            static_cast<unsigned>(sizeof(stored)),
+            path);
         return false;
     }
 
     const SlotResult verification = read_slot(slot);
 
-    return verification.is_valid && verification.state.sequence_number == state.sequence_number;
+    if (!verification.is_valid || verification.state.sequence_number != state.sequence_number)
+    {
+        LOGE(tag, "read-back verification failed for %s", path);
+        return false;
+    }
+
+    return true;
 }
 
 StateStore::Slot StateStore::choose_write_slot(

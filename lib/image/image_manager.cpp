@@ -1,8 +1,17 @@
 #include "image_manager.hpp"
 #include "frame_state.hpp"
+#include "logging.hpp"
+
 
 namespace memento
 {
+
+namespace
+{
+
+constexpr char tag[] = "ImageManager";
+
+} // namespace
 
 ImageManager::ImageManager(ImageManifest& manifest)
     : m_manifest(manifest)
@@ -13,6 +22,7 @@ const ImageEntry* ImageManager::get_next_image(const FrameState& current_state)
 {
     if (m_manifest.count() == 0)
     {
+        LOGW(tag, "manifest is empty, nothing to display");
         return nullptr;
     }
 

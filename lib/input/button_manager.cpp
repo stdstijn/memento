@@ -1,7 +1,16 @@
 #include "button_manager.hpp"
+#include "logging.hpp"
+
 
 namespace memento
 {
+
+namespace
+{
+
+constexpr char tag[] = "Button";
+
+} // namespace
 
 ButtonManager::ButtonManager()
 {
@@ -22,15 +31,19 @@ std::uint32_t ButtonManager::sample_press_duration(std::uint32_t window_ms)
 
 ButtonAction ButtonManager::classify_press(std::uint32_t duration_ms) const
 {
+    ButtonAction action = ButtonAction::Long;
+
     if (duration_ms < SHORT_PRESS_THRESHOLD_MS)
     {
-        return ButtonAction::None;
+        action = ButtonAction::None;
     }
-    if (duration_ms < LONG_PRESS_THRESHOLD_MS)
+    else if (duration_ms < LONG_PRESS_THRESHOLD_MS)
     {
-        return ButtonAction::Short;
+        action = ButtonAction::Short;
     }
-    return ButtonAction::Long;
+
+    LOGD(tag, "pressed %u ms -> %s", duration_ms, to_string(action));
+    return action;
 }
 
 } // namespace memento
