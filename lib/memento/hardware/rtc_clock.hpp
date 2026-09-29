@@ -1,8 +1,8 @@
 #pragma once
 
-#include "memento_types.hpp"
-
 #include <cstdint>
+
+class Inkplate;
 
 namespace memento
 {
@@ -10,22 +10,20 @@ namespace memento
 class RtcClock
 {
 public:
-    RtcClock();
+    explicit RtcClock(Inkplate& inkplate);
 
-    // Gets current Unix epoch time from RTC
+    [[nodiscard]] bool is_set() const;
+
     [[nodiscard]] std::uint32_t get_epoch() const;
+    void set_epoch(std::uint32_t epoch);
 
-    // Sets an alarm to trigger at the given epoch
-    void set_alarm_epoch(std::uint32_t epoch);
+    // RTC alarm support is reserved for future calendar-aware scheduling
+    [[nodiscard]] bool set_alarm_epoch(std::uint32_t epoch);
 
-    // Sets an interval alarm (e.g., every N seconds)
-    void arm_interval_alarm(std::uint32_t interval_sec);
-
-    // Clears the alarm flag
     void clear_alarm_flag();
 
 private:
-    // TODO: Wrap PCF85063A via I2C
+    Inkplate& inkplate;
 };
 
 } // namespace memento

@@ -12,23 +12,20 @@ class PowerManager
 public:
     PowerManager();
 
-    // Detects the wake reason from the ESP32's wakeup cause register
+    // Reads the cause before configuring the next sleep
     WakeReason get_wake_reason() const;
 
-    // Configures external wake sources (RTC alarm, button)
-    void configure_ext_wake_sources();
+    // Arm a relative timer and, when released, the active-low wake button
+    [[nodiscard]] bool configure_wake_sources(std::uint32_t interval_seconds, bool button_released);
 
     // Enables the hardware watchdog with timeout
-    void arm_watchdog(std::uint32_t timeout_ms);
+    [[nodiscard]] bool arm_watchdog(std::uint32_t timeout_ms);
 
     // Disables the hardware watchdog
-    void disarm_watchdog();
+    [[nodiscard]] bool disarm_watchdog();
 
     // Enters deep sleep (no return from this call)
     [[noreturn]] void enter_deep_sleep();
-
-private:
-    WakeReason wake_reason = WakeReason::Unknown;
 };
 
 } // namespace memento

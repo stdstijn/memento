@@ -12,19 +12,16 @@ class ButtonManager
 public:
     ButtonManager();
 
+    void initialize();
+
     // Returns true if button is currently pressed
     [[nodiscard]] bool is_pressed() const;
 
-    // Samples button press duration over a window
-    // Returns duration in milliseconds
-    [[nodiscard]] std::uint32_t sample_press_duration(std::uint32_t window_ms);
+    // Measures the observed press until a debounced release or the long-press threshold.
+    [[nodiscard]] std::uint32_t sample_press_duration();
 
-    // Classifies a press duration into an action
-    [[nodiscard]] ButtonAction classify_press(std::uint32_t duration_ms) const;
-
-private:
-    static constexpr std::uint32_t SHORT_PRESS_THRESHOLD_MS = 500;
-    static constexpr std::uint32_t LONG_PRESS_THRESHOLD_MS = 3000;
+    // Called for a confirmed button wake; even zero observed time is a short press.
+    [[nodiscard]] ButtonAction classify_press(std::uint32_t duration_miliseconds) const;
 };
 
 } // namespace memento

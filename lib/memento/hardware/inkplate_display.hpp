@@ -12,6 +12,8 @@ public:
 
     void initialize();
 
+    void show_diagnostic_pattern();
+
 private:
     Inkplate& inkplate;
 };

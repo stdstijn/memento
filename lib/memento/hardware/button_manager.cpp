@@ -1,4 +1,5 @@
 #include "button_manager.hpp"
+#include "board_pins.hpp"
 
 #include <Arduino.h>
 
@@ -10,39 +11,78 @@ namespace
 
 constexpr char tag[] = "Button";
 
+constexpr std::uint32_t debounce_miliseconds = 50;
+constexpr std::uint32_t long_press_threshold_miliseconds = 5000;
+constexpr std::uint32_t sample_interval_miliseconds = 10;
+
 } // namespace
 
-ButtonManager::ButtonManager()
+ButtonManager::ButtonManager() = default;
+
+void ButtonManager::initialize()
 {
+    pinMode(wake_button_pin, INPUT);
+
+    ESP_LOGD(tag, "wake button GPIO%u initialized", wake_button_pin);
 }
 
 bool ButtonManager::is_pressed() const
 {
-    // TODO: Read GPIO pin status
-    return false;
+    return digitalRead(wake_button_pin) == LOW;
 }
 
-std::uint32_t ButtonManager::sample_press_duration(std::uint32_t window_ms)
+std::uint32_t ButtonManager::sample_press_duration()
 {
-    // TODO: Sample button state over time window
-    // Return total press duration in ms
-    return 0;
+    if (!is_pressed())
+    {
+        return 0;
+    }
+
+    const std::uint32_t press_start_miliseconds = millis();
+    std::uint32_t release_start_miliseconds = 0;
+
+    bool release_pending = false;
+
+    while (true)
+    {
+        const std::uint32_t now_ms = millis();
+
+        if (is_pressed())
+        {
+            release_pending = false;
+        }
+        else if (!release_pending)
+        {
+            release_start_miliseconds = now_ms;
+            release_pending = true;
+        }
+        else if (static_cast<std::uint32_t>(now_ms - release_start_miliseconds) >=
+                 debounce_miliseconds)
+        {
+            return release_start_miliseconds - press_start_miliseconds;
+        }
+
+        if (!release_pending && static_cast<std::uint32_t>(now_ms - press_start_miliseconds) >=
+                                    long_press_threshold_miliseconds)
+        {
+            return long_press_threshold_miliseconds;
+        }
+
+        delay(sample_interval_miliseconds);
+    }
 }
 
-ButtonAction ButtonManager::classify_press(std::uint32_t duration_ms) const
+ButtonAction ButtonManager::classify_press(std::uint32_t duration_miliseconds) const
 {
-    ButtonAction action = ButtonAction::Long;
+    ButtonAction action = ButtonAction::Short;
 
-    if (duration_ms < SHORT_PRESS_THRESHOLD_MS)
+    if (duration_miliseconds >= long_press_threshold_miliseconds)
     {
-        action = ButtonAction::None;
-    }
-    else if (duration_ms < LONG_PRESS_THRESHOLD_MS)
-    {
-        action = ButtonAction::Short;
+        action = ButtonAction::Long;
     }
 
-    ESP_LOGD(tag, "pressed %u ms -> %s", duration_ms, to_string(action));
+    ESP_LOGD(tag, "pressed %u ms -> %s", duration_miliseconds, to_string(action));
+
     return action;
 }
 

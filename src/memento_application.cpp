@@ -20,9 +20,10 @@ namespace
 
 constexpr char tag[] = "App";
 
-constexpr std::uint32_t default_interval_seconds = 6 * 3600;
-constexpr std::uint32_t low_battery_recheck_seconds = 45 * 60;
-constexpr std::uint32_t portal_hard_deadline_seconds = 40 * 60;
+#ifdef MEMENTO_HARDWARE_POC
+constexpr std::uint32_t diagnostic_interval_seconds = 60;
+constexpr std::uint32_t diagnostic_watchdog_timeout_miliseconds = 120000;
+#endif
 
 } // namespace
 
@@ -46,27 +47,39 @@ MementoApplication::MementoApplication(
       captive_portal(captive_portal),
       battery_monitor(battery_monitor),
       wake_reason(WakeReason::Unknown),
+      button_action(ButtonAction::None),
       application_mode(ApplicationMode::SleepOnly)
 {
 }
 
 void MementoApplication::setup()
 {
+    button_manager.initialize();
+
+    wake_reason = power_manager.get_wake_reason();
+
+    if (wake_reason == WakeReason::Button)
+    {
+        button_action = button_manager.classify_press(button_manager.sample_press_duration());
+    }
+
+    ESP_LOGI(tag, "wake reason %s", to_string(wake_reason));
+
     display.initialize();
 
     if (!sd_card_manager.initialize())
     {
         ESP_LOGE(tag, "SD card unavailable; persistence and images will not work");
     }
-
-    power_manager.configure_ext_wake_sources();
-    wake_reason = power_manager.get_wake_reason();
-
-    ESP_LOGI(tag, "wake reason %s", to_string(wake_reason));
 }
 
 void MementoApplication::run()
 {
+#ifdef MEMENTO_HARDWARE_POC
+    run_hardware_diagnostics();
+    go_to_sleep(diagnostic_interval_seconds);
+#endif
+
     application_mode = decide_mode();
 
     ESP_LOGI(tag, "running mode %s", to_string(application_mode));
@@ -82,26 +95,31 @@ void MementoApplication::run()
             break;
 
         case ApplicationMode::SleepOnly:
-            // Leave the existing alarm schedule intact.
             break;
     }
 
-    go_to_sleep(0);
+    go_to_sleep(default_interval_seconds);
 }
 
 ApplicationMode MementoApplication::decide_mode()
 {
     switch (wake_reason)
     {
-        case WakeReason::RtcAlarm:
+        case WakeReason::Timer:
             // TODO: A low-battery hold may turn this into a recheck-only wake.
             return ApplicationMode::Cycle;
 
-        case WakeReason::ButtonShort:
-            return ApplicationMode::Cycle;
-
-        case WakeReason::ButtonLong:
-            return ApplicationMode::Portal;
+        case WakeReason::Button:
+        {
+            if (button_action == ButtonAction::Long)
+            {
+                return ApplicationMode::Portal;
+            }
+            else
+            {
+                return ApplicationMode::Cycle;
+            }
+        }
 
         case WakeReason::WatchdogReset:
             ESP_LOGW(tag, "recovered from watchdog reset; skipping cycle");
@@ -125,7 +143,7 @@ void MementoApplication::run_cycle()
     // 3. Load persisted state.
     // 4. Select and display the next image.
     // 5. Save updated state.
-    // 6. Arm the next RTC interval.
+    // 6. Arm the next timer interval.
     // 7. Disarm watchdog.
 }
 
@@ -134,30 +152,82 @@ void MementoApplication::run_portal()
     ESP_LOGD(tag, "portal start");
 
     // TODO:
-    // 1. Arm the RTC hard-deadline backstop before enabling Wi-Fi.
+    // 1. Set an independent portal deadline before enabling Wi-Fi.
     // 2. Start the captive portal.
     // 3. Run until inactive or the hard deadline is reached.
     // 4. Stop the captive portal.
-    // 5. Arm the real next-cycle alarm.
+    // 5. Arm the next cycle timer.
 }
 
-[[noreturn]] void MementoApplication::go_to_sleep(std::uint32_t next_alarm_epoch)
+void MementoApplication::run_hardware_diagnostics()
 {
-    if (next_alarm_epoch != 0)
+#ifdef MEMENTO_HARDWARE_POC
+    ESP_LOGI(tag, "hardware POC; wake=%s", to_string(wake_reason));
+
+    if (wake_reason == WakeReason::Button)
     {
-        ESP_LOGI(tag, "next alarm at epoch %u", next_alarm_epoch);
-        rtc_clock.set_alarm_epoch(next_alarm_epoch);
+        ESP_LOGI(tag, "button action=%s (duration after boot only)", to_string(button_action));
+    }
+
+    const std::uint32_t voltage_mv = battery_monitor.read_voltage_mv();
+    ESP_LOGI(tag, "battery=%u mV (percentage not calibrated)", voltage_mv);
+
+    if (rtc_clock.is_set())
+    {
+        ESP_LOGI(tag, "external RTC epoch=%u (not used for interval wake)", rtc_clock.get_epoch());
     }
     else
     {
-        ESP_LOGI(tag, "keeping existing alarm schedule");
+        ESP_LOGW(tag, "external RTC unset; portal time sync deferred");
     }
 
+    if (sd_card_manager.is_initialized())
+    {
+        FsFile root = sd_card_manager.get_filesystem().open("/");
+        if (!root || !root.isDirectory())
+        {
+            ESP_LOGW(tag, "SD mounted but root directory cannot be read");
+        }
+        else
+        {
+            ESP_LOGI(tag, "SD root directory readable");
+        }
+        root.close();
+    }
+
+    if (wake_reason == WakeReason::PowerOn || wake_reason == WakeReason::Button)
+    {
+        if (power_manager.arm_watchdog(diagnostic_watchdog_timeout_miliseconds))
+        {
+            display.show_diagnostic_pattern();
+            if (!power_manager.disarm_watchdog())
+            {
+                ESP_LOGE(tag, "watchdog remained active");
+            }
+        }
+        else
+        {
+            ESP_LOGW(tag, "display refresh without dedicated task watchdog");
+            display.show_diagnostic_pattern();
+        }
+    }
+#endif
+}
+
+[[noreturn]] void MementoApplication::go_to_sleep(std::uint32_t interval_seconds)
+{
     sd_card_manager.sleep();
 
-    ESP_LOGI(tag, "entering deep sleep");
+    const bool button_released = !button_manager.is_pressed();
+    const bool configured = power_manager.configure_wake_sources(interval_seconds, button_released);
 
-    // Nothing may execute after this call.
+    if (!configured)
+    {
+        ESP_LOGE(tag, "wake configuration failed; entering sleep with available sources");
+    }
+
+    ESP_LOGI(tag, "entering deep sleep; requested timer interval=%u s", interval_seconds);
+
     power_manager.enter_deep_sleep();
 }
 

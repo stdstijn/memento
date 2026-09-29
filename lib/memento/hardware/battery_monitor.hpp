@@ -2,22 +2,24 @@
 
 #include <cstdint>
 
+class Inkplate;
+
 namespace memento
 {
 
 class BatteryMonitor
 {
 public:
-    BatteryMonitor();
+    explicit BatteryMonitor(Inkplate& inkplate);
 
     // Reads raw battery voltage in millivolts
     [[nodiscard]] std::uint32_t read_voltage_mv() const;
 
-    // Estimates battery percentage from voltage (0-100)
-    [[nodiscard]] std::uint8_t estimate_percent(std::uint32_t voltage_mv) const;
+    // Provisional linear estimate (0-100); not calibrated for battery status decisions.
+    [[nodiscard]] std::uint8_t estimate_percent(std::uint32_t milivolt) const;
 
 private:
-    // TODO: ADC pin and lookup table for Li-ion discharge curve
+    Inkplate& inkplate;
 };
 
 } // namespace memento

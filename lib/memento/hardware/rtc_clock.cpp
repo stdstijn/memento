@@ -1,31 +1,71 @@
 #include "rtc_clock.hpp"
 
+#include <Arduino.h>
+#include <Inkplate.h>
+
 namespace memento
 {
 
-RtcClock::RtcClock()
+namespace
 {
+
+constexpr char tag[] = "RTC";
+
+} // namespace
+
+RtcClock::RtcClock(Inkplate& inkplate)
+    : inkplate(inkplate)
+{
+}
+
+bool RtcClock::is_set() const
+{
+    return inkplate.rtc.isSet();
 }
 
 std::uint32_t RtcClock::get_epoch() const
 {
-    // TODO: Read from PCF85063A
-    return 0;
+    if (!is_set())
+    {
+        ESP_LOGE(tag, "clock unset; cannot read epoch");
+        return 0;
+    }
+
+    return inkplate.rtc.getEpoch();
 }
 
-void RtcClock::set_alarm_epoch(std::uint32_t epoch)
+void RtcClock::set_epoch(std::uint32_t epoch)
 {
-    // TODO: Set alarm in PCF85063A
+    inkplate.rtc.setEpoch(epoch);
+    ESP_LOGI(tag, "RTC epoch set to %u", epoch);
 }
 
-void RtcClock::arm_interval_alarm(std::uint32_t interval_sec)
+bool RtcClock::set_alarm_epoch(std::uint32_t epoch)
 {
-    // TODO: Set interval-based alarm
+    if (!is_set())
+    {
+        ESP_LOGE(tag, "clock unset; cannot set alarm");
+        return false;
+    }
+
+    const std::uint32_t current_epoch = get_epoch();
+    if (epoch <= current_epoch)
+    {
+        ESP_LOGE(tag, "alarm epoch %u is not later than current epoch %u", epoch, current_epoch);
+        return false;
+    }
+
+    inkplate.rtc.clearAlarmFlag();
+    inkplate.rtc.setAlarmEpoch(epoch, RTC_ALARM_MATCH_DHHMMSS);
+
+    ESP_LOGD(tag, "RTC alarm requested for epoch %u", epoch);
+
+    return true;
 }
 
 void RtcClock::clear_alarm_flag()
 {
-    // TODO: Clear alarm flag in PCF85063A
+    inkplate.rtc.clearAlarmFlag();
 }
 
 } // namespace memento

@@ -6,11 +6,13 @@
 namespace memento
 {
 
+inline constexpr std::uint32_t default_interval_seconds = 6 * 60 * 60;
+
 struct FrameState
 {
     std::string current_image_id;
 
-    std::uint32_t interval_seconds = 6 * 3600;
+    std::uint32_t interval_seconds = default_interval_seconds;
     std::uint32_t sequence_number = 0;
 
     bool low_battery_hold = false;
@@ -19,9 +21,8 @@ struct FrameState
 enum class WakeReason
 {
     PowerOn,
-    RtcAlarm,
-    ButtonShort,
-    ButtonLong,
+    Timer,
+    Button,
     WatchdogReset,
     Unknown,
 };
@@ -46,12 +47,10 @@ enum class ButtonAction
     {
         case WakeReason::PowerOn:
             return "PowerOn";
-        case WakeReason::RtcAlarm:
-            return "RtcAlarm";
-        case WakeReason::ButtonShort:
-            return "ButtonShort";
-        case WakeReason::ButtonLong:
-            return "ButtonLong";
+        case WakeReason::Timer:
+            return "Timer";
+        case WakeReason::Button:
+            return "Button";
         case WakeReason::WatchdogReset:
             return "WatchdogReset";
         case WakeReason::Unknown:

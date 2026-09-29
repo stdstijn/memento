@@ -1,6 +1,5 @@
 #pragma once
 
-#include <FS.h>
 #include <Inkplate.h>
 
 namespace memento
@@ -17,7 +16,7 @@ public:
     bool initialize();
 
     // Get reference to the SD filesystem
-    fs::FS& get_filesystem();
+    SdFat& get_filesystem();
 
     // Sleep the SD card (power-saving)
     void sleep();

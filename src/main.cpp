@@ -19,6 +19,8 @@ namespace
 
 constexpr char tag[] = "Main";
 
+constexpr unsigned long serial_baud = 115200;
+
 // Hardware singleton
 Inkplate inkplate;
 
@@ -32,8 +34,8 @@ memento::StateStore state_store(sd_card_manager);
 memento::InkplateDisplay display(inkplate);
 memento::PowerManager power_manager;
 memento::ButtonManager button_manager;
-memento::RtcClock rtc_clock;
-memento::BatteryMonitor battery_monitor;
+memento::RtcClock rtc_clock(inkplate);
+memento::BatteryMonitor battery_monitor(inkplate);
 
 // Image management
 memento::ImageManifest image_manifest;
@@ -58,7 +60,7 @@ memento::MementoApplication application(
 
 void setup()
 {
-    Serial.begin(115200);
+    Serial.begin(serial_baud);
 
     ESP_LOGI(tag, "Memento starting");
 

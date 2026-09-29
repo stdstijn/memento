@@ -16,13 +16,12 @@ namespace
 
 constexpr char tag[] = "StateStore";
 
+constexpr char memento_directory[] = "/memento";
 constexpr char slot_a_path[] = "/memento/state_a.bin";
 constexpr char slot_b_path[] = "/memento/state_b.bin";
 
 constexpr std::uint32_t state_magic = 0x4D454D4F; // "MEMO"
 constexpr std::uint16_t state_version = 1;
-
-constexpr std::uint32_t default_interval_seconds = 6 * 3600;
 
 constexpr std::size_t max_image_id_length = 63;
 constexpr std::size_t image_id_buffer_size = max_image_id_length + 1;
@@ -46,11 +45,7 @@ struct StoredFrameState
 
 FrameState default_state()
 {
-    FrameState state{};
-
-    state.interval_seconds = default_interval_seconds;
-
-    return state;
+    return {};
 }
 
 [[nodiscard]] std::uint32_t calculate_checksum(const std::uint8_t* data, std::size_t length)
@@ -74,6 +69,12 @@ StateStore::StateStore(SDCardManager& sd_card_manager)
 
 FrameState StateStore::load()
 {
+    if (!sd_card_manager.is_initialized())
+    {
+        ESP_LOGE(tag, "cannot load state: SD card unavailable");
+        return default_state();
+    }
+
     const SlotResult slot_a = read_slot(Slot::A);
     const SlotResult slot_b = read_slot(Slot::B);
 
@@ -105,6 +106,12 @@ FrameState StateStore::load()
 
 bool StateStore::save(const FrameState& state)
 {
+    if (!sd_card_manager.is_initialized())
+    {
+        ESP_LOGE(tag, "cannot save state: SD card unavailable");
+        return false;
+    }
+
     const SlotResult slot_a = read_slot(Slot::A);
     const SlotResult slot_b = read_slot(Slot::B);
 
@@ -149,11 +156,19 @@ StateStore::SlotResult StateStore::read_slot(Slot slot)
 
     const char* path = slot_path(slot);
 
-    File file = sd_card_manager.get_filesystem().open(path, FILE_READ);
+    FsFile file = sd_card_manager.get_filesystem().open(path, O_RDONLY);
 
     if (!file)
     {
-        ESP_LOGD(tag, "%s not found", path);
+        if (sd_card_manager.get_filesystem().exists(path))
+        {
+            ESP_LOGW(tag, "cannot open existing state slot %s", path);
+        }
+        else
+        {
+            ESP_LOGD(tag, "state slot %s not found", path);
+        }
+
         return result;
     }
 
@@ -237,7 +252,14 @@ bool StateStore::write_slot(Slot slot, const FrameState& state)
 
     const char* path = slot_path(slot);
 
-    File file = sd_card_manager.get_filesystem().open(path, FILE_WRITE);
+    if (!sd_card_manager.get_filesystem().exists(memento_directory) &&
+        !sd_card_manager.get_filesystem().mkdir(memento_directory))
+    {
+        ESP_LOGE(tag, "cannot create %s directory", memento_directory);
+        return false;
+    }
+
+    FsFile file = sd_card_manager.get_filesystem().open(path, O_WRONLY | O_CREAT | O_TRUNC);
 
     if (!file)
     {

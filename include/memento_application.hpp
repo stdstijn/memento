@@ -13,7 +13,6 @@ class RtcClock;
 class StateStore;
 class ImageManager;
 class CaptivePortal;
-class InkplateDisplay;
 class BatteryMonitor;
 class SDCardManager;
 class InkplateDisplay;
@@ -46,9 +45,10 @@ private:
     void run_cycle();
     void run_portal();
 
+    void run_hardware_diagnostics();
+
     // The only function allowed to enter deep sleep.
-    // An epoch of 0 leaves the currently configured alarm unchanged.
-    [[noreturn]] void go_to_sleep(std::uint32_t next_alarm_epoch);
+    [[noreturn]] void go_to_sleep(std::uint32_t interval_seconds);
 
     InkplateDisplay& display;
     SDCardManager& sd_card_manager;
@@ -61,6 +61,7 @@ private:
     BatteryMonitor& battery_monitor;
 
     WakeReason wake_reason;
+    ButtonAction button_action;
     ApplicationMode application_mode;
 };
 

@@ -1,7 +1,6 @@
 #include "sd_card_manager.hpp"
 
 #include <Arduino.h>
-#include <SD.h>
 
 namespace memento
 {
@@ -30,19 +29,19 @@ bool SDCardManager::initialize()
 
     initialized = true;
 
-    ESP_LOGD(tag, "initialized");
-    return initialized;
+    ESP_LOGI(tag, "card mounted");
+
+    return true;
 }
 
-fs::FS& SDCardManager::get_filesystem()
+SdFat& SDCardManager::get_filesystem()
 {
     if (!initialized)
     {
-        ESP_LOGW(tag, "filesystem accessed before initialization");
+        ESP_LOGE(tag, "filesystem accessed before initialization");
     }
 
-    // Return reference to SD filesystem
-    return SD;
+    return inkplate.getSdFat();
 }
 
 void SDCardManager::sleep()
@@ -54,6 +53,8 @@ void SDCardManager::sleep()
 
     inkplate.sdCardSleep();
     initialized = false;
+
+    ESP_LOGD(tag, "card powered down");
 }
 
 bool SDCardManager::is_initialized() const
