@@ -12,9 +12,6 @@ public:
 
     void initialize();
 
-    bool init_sd_card();
-    void sleep_sd_card();
-
 private:
     Inkplate& inkplate;
 };

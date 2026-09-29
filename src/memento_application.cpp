@@ -8,8 +8,9 @@
 #include "power_manager.hpp"
 #include "rtc_clock.hpp"
 #include "sd_card_manager.hpp"
-#include "logging.hpp"
 #include "state_store.hpp"
+
+#include <Arduino.h>
 
 namespace memento
 {
@@ -55,20 +56,20 @@ void MementoApplication::setup()
 
     if (!sd_card_manager.initialize())
     {
-        LOGE(tag, "SD card unavailable; persistence and images will not work");
+        ESP_LOGE(tag, "SD card unavailable; persistence and images will not work");
     }
 
     power_manager.configure_ext_wake_sources();
     wake_reason = power_manager.get_wake_reason();
 
-    LOGI(tag, "wake reason %s", to_string(wake_reason));
+    ESP_LOGI(tag, "wake reason %s", to_string(wake_reason));
 }
 
 void MementoApplication::run()
 {
     application_mode = decide_mode();
 
-    LOGI(tag, "running mode %s", to_string(application_mode));
+    ESP_LOGI(tag, "running mode %s", to_string(application_mode));
 
     switch (application_mode)
     {
@@ -103,7 +104,7 @@ ApplicationMode MementoApplication::decide_mode()
             return ApplicationMode::Portal;
 
         case WakeReason::WatchdogReset:
-            LOGW(tag, "recovered from watchdog reset; skipping cycle");
+            ESP_LOGW(tag, "recovered from watchdog reset; skipping cycle");
             return ApplicationMode::SleepOnly;
 
         case WakeReason::PowerOn:
@@ -116,7 +117,7 @@ ApplicationMode MementoApplication::decide_mode()
 
 void MementoApplication::run_cycle()
 {
-    LOGD(tag, "cycle start");
+    ESP_LOGD(tag, "cycle start");
 
     // TODO:
     // 1. Arm watchdog.
@@ -130,7 +131,7 @@ void MementoApplication::run_cycle()
 
 void MementoApplication::run_portal()
 {
-    LOGD(tag, "portal start");
+    ESP_LOGD(tag, "portal start");
 
     // TODO:
     // 1. Arm the RTC hard-deadline backstop before enabling Wi-Fi.
@@ -144,17 +145,17 @@ void MementoApplication::run_portal()
 {
     if (next_alarm_epoch != 0)
     {
-        LOGI(tag, "next alarm at epoch %u", next_alarm_epoch);
+        ESP_LOGI(tag, "next alarm at epoch %u", next_alarm_epoch);
         rtc_clock.set_alarm_epoch(next_alarm_epoch);
     }
     else
     {
-        LOGI(tag, "keeping existing alarm schedule");
+        ESP_LOGI(tag, "keeping existing alarm schedule");
     }
 
     sd_card_manager.sleep();
 
-    LOGI(tag, "entering deep sleep");
+    ESP_LOGI(tag, "entering deep sleep");
 
     // Nothing may execute after this call.
     power_manager.enter_deep_sleep();

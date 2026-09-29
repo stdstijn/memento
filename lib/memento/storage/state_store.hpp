@@ -1,6 +1,6 @@
 #pragma once
 
-#include "frame_state.hpp"
+#include "memento_types.hpp"
 
 namespace memento
 {

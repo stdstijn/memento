@@ -28,7 +28,7 @@ public:
     [[noreturn]] void enter_deep_sleep();
 
 private:
-    WakeReason m_wake_reason = WakeReason::Unknown;
+    WakeReason wake_reason = WakeReason::Unknown;
 };
 
 } // namespace memento

@@ -1,6 +1,6 @@
 #include "sd_card_manager.hpp"
-#include "logging.hpp"
 
+#include <Arduino.h>
 #include <SD.h>
 
 namespace memento
@@ -13,18 +13,24 @@ constexpr char tag[] = "SD";
 
 } // namespace
 
-SDCardManager::SDCardManager()
-    : initialized(false)
+SDCardManager::SDCardManager(Inkplate& inkplate)
+    : inkplate(inkplate),
+      initialized(false)
 {
 }
 
 bool SDCardManager::initialize()
 {
-    // TODO: Initialize SD card via Inkplate library
-    // For now, assume SD is already initialized by Inkplate::begin()
+    if (!inkplate.sdCardInit())
+    {
+        ESP_LOGE(tag, "card init failed");
+        initialized = false;
+        return false;
+    }
+
     initialized = true;
 
-    LOGD(tag, "initialized");
+    ESP_LOGD(tag, "initialized");
     return initialized;
 }
 
@@ -32,7 +38,7 @@ fs::FS& SDCardManager::get_filesystem()
 {
     if (!initialized)
     {
-        LOGW(tag, "filesystem accessed before initialization");
+        ESP_LOGW(tag, "filesystem accessed before initialization");
     }
 
     // Return reference to SD filesystem
@@ -41,7 +47,13 @@ fs::FS& SDCardManager::get_filesystem()
 
 void SDCardManager::sleep()
 {
-    // TODO: Power down SD card
+    if (!initialized)
+    {
+        return;
+    }
+
+    inkplate.sdCardSleep();
+    initialized = false;
 }
 
 bool SDCardManager::is_initialized() const

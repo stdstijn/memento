@@ -1,19 +1,18 @@
 #include "power_manager.hpp"
 
-#include <Arduino.h>
 #include <esp_sleep.h>
 
 namespace memento
 {
 
 PowerManager::PowerManager()
-    : m_wake_reason(WakeReason::Unknown)
+    : wake_reason(WakeReason::Unknown)
 {
 }
 
 WakeReason PowerManager::get_wake_reason() const
 {
-    return m_wake_reason;
+    return wake_reason;
 }
 
 void PowerManager::configure_ext_wake_sources()
@@ -35,9 +34,6 @@ void PowerManager::disarm_watchdog()
 
 [[noreturn]] void PowerManager::enter_deep_sleep()
 {
-    // Make sure pending log output reaches the host before the core powers down.
-    Serial.flush();
-
     esp_deep_sleep_start();
 
     // Unreachable, but needed for compiler

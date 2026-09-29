@@ -6,7 +6,6 @@
 #include "image_manager.hpp"
 #include "image_manifest.hpp"
 #include "inkplate_display.hpp"
-#include "logging.hpp"
 #include "power_manager.hpp"
 #include "rtc_clock.hpp"
 #include "sd_card_manager.hpp"
@@ -24,7 +23,7 @@ constexpr char tag[] = "Main";
 Inkplate inkplate;
 
 // Storage manager
-memento::SDCardManager sd_card_manager;
+memento::SDCardManager sd_card_manager(inkplate);
 
 // Persistent state
 memento::StateStore state_store(sd_card_manager);
@@ -61,8 +60,7 @@ void setup()
 {
     Serial.begin(115200);
 
-    memento::logging::initialize(Serial);
-    LOGI(tag, "Memento starting");
+    ESP_LOGI(tag, "Memento starting");
 
     application.setup();
 }

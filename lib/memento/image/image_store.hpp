@@ -1,6 +1,7 @@
 #pragma once
 
 #include "image_entry.hpp"
+#include "memento_types.hpp"
 
 #include <string>
 
@@ -8,7 +9,6 @@ namespace memento
 {
 
 class ImageManifest;
-class FrameState;
 
 class ImageStore
 {
@@ -32,7 +32,7 @@ private:
     // Ensure at least one image remains
     bool guard_last_image() const;
 
-    ImageManifest& m_manifest;
+    ImageManifest& manifest;
 };
 
 } // namespace memento

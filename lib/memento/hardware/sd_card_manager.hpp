@@ -1,6 +1,7 @@
 #pragma once
 
 #include <FS.h>
+#include <Inkplate.h>
 
 namespace memento
 {
@@ -8,9 +9,10 @@ namespace memento
 class SDCardManager
 {
 public:
-    SDCardManager();
+    explicit SDCardManager(Inkplate& inkplate);
 
-    // Initialize SD card and return filesystem
+    // Power up the SD card and mount its filesystem.
+    // Must be called after the Inkplate itself has been initialized.
     // Returns true if initialization successful
     bool initialize();
 
@@ -24,6 +26,7 @@ public:
     [[nodiscard]] bool is_initialized() const;
 
 private:
+    Inkplate& inkplate;
     bool initialized = false;
 };
 

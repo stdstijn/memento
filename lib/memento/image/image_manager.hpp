@@ -2,11 +2,10 @@
 
 #include "image_entry.hpp"
 #include "image_manifest.hpp"
+#include "memento_types.hpp"
 
 namespace memento
 {
-
-class FrameState;
 
 class ImageManager
 {
@@ -21,7 +20,7 @@ public:
     void display_image(const ImageEntry& entry);
 
 private:
-    ImageManifest& m_manifest;
+    ImageManifest& manifest;
 };
 
 } // namespace memento

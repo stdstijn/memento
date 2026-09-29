@@ -1,7 +1,7 @@
 #include "state_store.hpp"
-#include "logging.hpp"
 #include "sd_card_manager.hpp"
 
+#include <Arduino.h>
 #include <etl/crc32.h>
 
 #include <algorithm>
@@ -89,17 +89,17 @@ FrameState StateStore::load()
 
     if (slot_a.is_valid)
     {
-        LOGW(tag, "slot B invalid, using slot A");
+        ESP_LOGW(tag, "slot B invalid, using slot A");
         return slot_a.state;
     }
 
     if (slot_b.is_valid)
     {
-        LOGW(tag, "slot A invalid, using slot B");
+        ESP_LOGW(tag, "slot A invalid, using slot B");
         return slot_b.state;
     }
 
-    LOGW(tag, "no valid state found, using defaults");
+    ESP_LOGW(tag, "no valid state found, using defaults");
     return default_state();
 }
 
@@ -128,11 +128,15 @@ bool StateStore::save(const FrameState& state)
     FrameState state_to_write = state;
     state_to_write.sequence_number = newest_sequence + 1;
 
-    LOGD(tag, "writing sequence %u to %s", state_to_write.sequence_number, slot_path(target_slot));
+    ESP_LOGD(
+        tag,
+        "writing sequence %u to %s",
+        state_to_write.sequence_number,
+        slot_path(target_slot));
 
     if (!write_slot(target_slot, state_to_write))
     {
-        LOGE(tag, "failed to save state to %s", slot_path(target_slot));
+        ESP_LOGE(tag, "failed to save state to %s", slot_path(target_slot));
         return false;
     }
 
@@ -149,13 +153,13 @@ StateStore::SlotResult StateStore::read_slot(Slot slot)
 
     if (!file)
     {
-        LOGD(tag, "%s not found", path);
+        ESP_LOGD(tag, "%s not found", path);
         return result;
     }
 
     if (file.size() != sizeof(StoredFrameState))
     {
-        LOGW(
+        ESP_LOGW(
             tag,
             "%s has size %u, expected %u",
             path,
@@ -174,17 +178,17 @@ StateStore::SlotResult StateStore::read_slot(Slot slot)
 
     if (bytes_read != sizeof(stored))
     {
-        LOGW(tag, "short read on %s", path);
+        ESP_LOGW(tag, "short read on %s", path);
         return result;
     }
     if (stored.magic != state_magic)
     {
-        LOGW(tag, "bad magic in %s", path);
+        ESP_LOGW(tag, "bad magic in %s", path);
         return result;
     }
     if (stored.version != state_version)
     {
-        LOGW(tag, "unsupported version %u in %s", static_cast<unsigned>(stored.version), path);
+        ESP_LOGW(tag, "unsupported version %u in %s", static_cast<unsigned>(stored.version), path);
         return result;
     }
 
@@ -196,7 +200,7 @@ StateStore::SlotResult StateStore::read_slot(Slot slot)
 
     if (stored_checksum != calculated_checksum)
     {
-        LOGW(tag, "checksum mismatch in %s", path);
+        ESP_LOGW(tag, "checksum mismatch in %s", path);
         return result;
     }
 
@@ -237,7 +241,7 @@ bool StateStore::write_slot(Slot slot, const FrameState& state)
 
     if (!file)
     {
-        LOGE(tag, "cannot open %s for writing", path);
+        ESP_LOGE(tag, "cannot open %s for writing", path);
         return false;
     }
 
@@ -249,7 +253,7 @@ bool StateStore::write_slot(Slot slot, const FrameState& state)
 
     if (bytes_written != sizeof(stored))
     {
-        LOGE(
+        ESP_LOGE(
             tag,
             "wrote %u of %u bytes to %s",
             static_cast<unsigned>(bytes_written),
@@ -262,7 +266,7 @@ bool StateStore::write_slot(Slot slot, const FrameState& state)
 
     if (!verification.is_valid || verification.state.sequence_number != state.sequence_number)
     {
-        LOGE(tag, "read-back verification failed for %s", path);
+        ESP_LOGE(tag, "read-back verification failed for %s", path);
         return false;
     }
 

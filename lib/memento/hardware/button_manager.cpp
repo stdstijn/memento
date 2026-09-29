@@ -1,6 +1,6 @@
 #include "button_manager.hpp"
-#include "logging.hpp"
 
+#include <Arduino.h>
 
 namespace memento
 {
@@ -42,7 +42,7 @@ ButtonAction ButtonManager::classify_press(std::uint32_t duration_ms) const
         action = ButtonAction::Short;
     }
 
-    LOGD(tag, "pressed %u ms -> %s", duration_ms, to_string(action));
+    ESP_LOGD(tag, "pressed %u ms -> %s", duration_ms, to_string(action));
     return action;
 }
 
