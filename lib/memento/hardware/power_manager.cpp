@@ -63,7 +63,7 @@ bool PowerManager::configure_wake_sources(std::uint32_t interval_seconds, bool b
         return false;
     }
 
-    const std::uint64_t interval_microseconds =
+    const std::uint64_t microseconds =
         static_cast<std::uint64_t>(interval_seconds) * microseconds_per_second;
 
     const esp_err_t disable_result = esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
@@ -73,7 +73,7 @@ bool PowerManager::configure_wake_sources(std::uint32_t interval_seconds, bool b
         return false;
     }
 
-    const esp_err_t timer_result = esp_sleep_enable_timer_wakeup(interval_microseconds);
+    const esp_err_t timer_result = esp_sleep_enable_timer_wakeup(microseconds);
     if (timer_result != ESP_OK)
     {
         ESP_LOGE(tag, "timer wake configuration failed: %d", timer_result);
@@ -101,9 +101,9 @@ bool PowerManager::configure_wake_sources(std::uint32_t interval_seconds, bool b
     return true;
 }
 
-bool PowerManager::arm_watchdog(std::uint32_t timeout_ms)
+bool PowerManager::arm_watchdog(std::uint32_t timeout_miliseconds)
 {
-    if (timeout_ms < minimum_watchdog_timeout_ms)
+    if (timeout_miliseconds < minimum_watchdog_timeout_ms)
     {
         ESP_LOGE(
             tag,
@@ -112,10 +112,10 @@ bool PowerManager::arm_watchdog(std::uint32_t timeout_ms)
         return false;
     }
 
-    const std::uint32_t timeout_seconds =
-        timeout_ms / milliseconds_per_second + (timeout_ms % milliseconds_per_second != 0);
+    const std::uint32_t seconds =
+        (timeout_miliseconds + milliseconds_per_second - 1) / milliseconds_per_second;
 
-    const esp_err_t init_result = esp_task_wdt_init(timeout_seconds, true);
+    const esp_err_t init_result = esp_task_wdt_init(seconds, true);
     if (init_result != ESP_OK)
     {
         ESP_LOGE(
@@ -132,7 +132,7 @@ bool PowerManager::arm_watchdog(std::uint32_t timeout_ms)
         return false;
     }
 
-    ESP_LOGD(tag, "task watchdog armed for %u s", timeout_seconds);
+    ESP_LOGD(tag, "task watchdog armed for %u s", seconds);
 
     return true;
 }
@@ -154,11 +154,6 @@ bool PowerManager::disarm_watchdog()
 [[noreturn]] void PowerManager::enter_deep_sleep()
 {
     esp_deep_sleep_start();
-
-    // Unreachable, but needed for compiler
-    while (true)
-    {
-    }
 }
 
 } // namespace memento

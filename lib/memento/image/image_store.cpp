@@ -1,5 +1,6 @@
 #include "image_store.hpp"
 #include "image_manifest.hpp"
+#include "shuffle_bag.hpp"
 
 #include <Arduino.h>
 
@@ -11,6 +12,13 @@ namespace
 
 constexpr char tag[] = "ImageStore";
 
+using Unexpected = etl::unexpected<ImageStoreError>;
+
+[[nodiscard]] int log_length(etl::string_view text)
+{
+    return static_cast<int>(text.size());
+}
+
 } // namespace
 
 ImageStore::ImageStore(ImageManifest& manifest)
@@ -18,57 +26,81 @@ ImageStore::ImageStore(ImageManifest& manifest)
 {
 }
 
-ImageEntry ImageStore::add_image(
-    const std::string& raw_path,
-    const std::string& thumb_path,
-    std::uint32_t size_bytes)
+etl::expected<ImageEntry, ImageStoreError> ImageStore::add_image(
+    etl::string_view id,
+    std::uint32_t size_bytes,
+    std::uint32_t uploaded_at)
 {
-    // TODO: Verify paths exist, add to manifest
-    ImageEntry entry;
-    entry.raw_path = raw_path;
-    entry.thumb_path = thumb_path;
-    entry.size_bytes = size_bytes;
-    entry.uploaded_at = 0; // TODO: Use actual timestamp
+    if (!is_valid_image_id(id))
+    {
+        ESP_LOGW(tag, "rejecting invalid image id '%.*s'", log_length(id), id.data());
+        return Unexpected(ImageStoreError::InvalidId);
+    }
 
-    manifest.add(entry);
+    if (manifest.contains(id))
+    {
+        ESP_LOGW(tag, "image %.*s already exists", log_length(id), id.data());
+        return Unexpected(ImageStoreError::DuplicateId);
+    }
+
+    // TODO: Verify raw_image_path(id) and thumb_image_path(id) exist on the SD card
+    ImageEntry entry;
+    entry.id.assign(id.data(), id.size());
+    entry.size_bytes = size_bytes;
+    entry.uploaded_at = uploaded_at;
+
+    if (!manifest.add(entry))
+    {
+        ESP_LOGW(tag, "manifest full (%u images)", static_cast<unsigned>(max_images));
+        return Unexpected(ImageStoreError::ManifestFull);
+    }
+
     return entry;
 }
 
-bool ImageStore::delete_image(const std::string& id)
+etl::expected<void, ImageStoreError> ImageStore::delete_image(
+    etl::string_view id,
+    FrameState& state)
 {
+    if (!manifest.contains(id))
+    {
+        ESP_LOGW(tag, "image %.*s not found in manifest", log_length(id), id.data());
+        return Unexpected(ImageStoreError::NotFound);
+    }
+
     if (!guard_last_image())
     {
-        ESP_LOGW(tag, "refusing to delete last image %s", id.c_str());
-        return false;
+        ESP_LOGW(tag, "refusing to delete last image %.*s", log_length(id), id.data());
+        return Unexpected(ImageStoreError::LastImage);
     }
 
     // TODO: Delete files from SD card
 
-    if (!manifest.remove(id))
+    const etl::optional<std::size_t> deleted_index = manifest.remove(id);
+    if (!deleted_index)
     {
-        ESP_LOGW(tag, "image %s not found in manifest", id.c_str());
-        return false;
+        ESP_LOGE(tag, "image %.*s disappeared while removing it", log_length(id), id.data());
+        return Unexpected(ImageStoreError::NotFound);
     }
 
-    ESP_LOGI(tag, "deleted image %s", id.c_str());
-    return true;
+    reconcile_state(state, *deleted_index, id);
+
+    ESP_LOGI(tag, "deleted image %.*s", log_length(id), id.data());
+    return {};
 }
 
-void ImageStore::reconcile_current_index(FrameState& state, const std::string& deleted_id)
+void ImageStore::reconcile_state(
+    FrameState& state,
+    std::size_t deleted_index,
+    etl::string_view deleted_id)
 {
-    // TODO: If current image is deleted, pick next image
-    if (state.current_image_id == deleted_id)
-    {
-        ESP_LOGD(tag, "current image %s was deleted, reselecting", deleted_id.c_str());
+    remove_from_shuffle_bag(state.shown_images, deleted_index);
 
-        if (manifest.count() > 0)
-        {
-            state.current_image_id = manifest.list()[0].id;
-        }
-        else
-        {
-            state.current_image_id.clear();
-        }
+    if (etl::string_view(state.current_image_id) == deleted_id)
+    {
+        // The next cycle draws a fresh image from the bag.
+        ESP_LOGD(tag, "current image %.*s was deleted", log_length(deleted_id), deleted_id.data());
+        state.current_image_id.clear();
     }
 }
 

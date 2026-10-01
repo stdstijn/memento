@@ -1,16 +1,28 @@
 #pragma once
 
+#include <etl/bitset.h>
+#include <etl/enum_type.h>
+#include <etl/string.h>
+
+#include <cstddef>
 #include <cstdint>
-#include <string>
 
 namespace memento
 {
 
 inline constexpr std::uint32_t default_interval_seconds = 6 * 60 * 60;
 
+inline constexpr std::size_t max_image_id_length = 63;
+inline constexpr std::size_t max_images = 128;
+
+using ImageId = etl::string<max_image_id_length>;
+
+using ShownImages = etl::bitset<max_images>;
+
 struct FrameState
 {
-    std::string current_image_id;
+    ImageId current_image_id;
+    ShownImages shown_images;
 
     std::uint32_t interval_seconds = default_interval_seconds;
     std::uint32_t sequence_number = 0;
@@ -18,76 +30,56 @@ struct FrameState
     bool low_battery_hold = false;
 };
 
-enum class WakeReason
+struct WakeReason
 {
-    PowerOn,
-    Timer,
-    Button,
-    WatchdogReset,
-    Unknown,
+    enum enum_type
+    {
+        PowerOn,
+        Timer,
+        Button,
+        WatchdogReset,
+        Unknown,
+    };
+
+    ETL_DECLARE_ENUM_TYPE(WakeReason, std::uint8_t)
+    ETL_ENUM_TYPE(PowerOn, "PowerOn")
+    ETL_ENUM_TYPE(Timer, "Timer")
+    ETL_ENUM_TYPE(Button, "Button")
+    ETL_ENUM_TYPE(WatchdogReset, "WatchdogReset")
+    ETL_ENUM_TYPE(Unknown, "Unknown")
+    ETL_END_ENUM_TYPE
 };
 
-enum class ApplicationMode
+struct ApplicationMode
 {
-    Cycle,
-    Portal,
-    SleepOnly,
+    enum enum_type
+    {
+        Cycle,
+        Portal,
+        SleepOnly,
+    };
+
+    ETL_DECLARE_ENUM_TYPE(ApplicationMode, std::uint8_t)
+    ETL_ENUM_TYPE(Cycle, "Cycle")
+    ETL_ENUM_TYPE(Portal, "Portal")
+    ETL_ENUM_TYPE(SleepOnly, "SleepOnly")
+    ETL_END_ENUM_TYPE
 };
 
-enum class ButtonAction
+struct ButtonAction
 {
-    Short,
-    Long,
-    None,
+    enum enum_type
+    {
+        Short,
+        Long,
+        None,
+    };
+
+    ETL_DECLARE_ENUM_TYPE(ButtonAction, std::uint8_t)
+    ETL_ENUM_TYPE(Short, "Short")
+    ETL_ENUM_TYPE(Long, "Long")
+    ETL_ENUM_TYPE(None, "None")
+    ETL_END_ENUM_TYPE
 };
-
-[[nodiscard]] inline const char* to_string(WakeReason reason)
-{
-    switch (reason)
-    {
-        case WakeReason::PowerOn:
-            return "PowerOn";
-        case WakeReason::Timer:
-            return "Timer";
-        case WakeReason::Button:
-            return "Button";
-        case WakeReason::WatchdogReset:
-            return "WatchdogReset";
-        case WakeReason::Unknown:
-            return "Unknown";
-    }
-
-    return "Invalid";
-}
-
-[[nodiscard]] inline const char* to_string(ApplicationMode mode)
-{
-    switch (mode)
-    {
-        case ApplicationMode::Cycle:
-            return "Cycle";
-        case ApplicationMode::Portal:
-            return "Portal";
-        case ApplicationMode::SleepOnly:
-            return "SleepOnly";
-    }
-
-    return "Invalid";
-}
-
-[[nodiscard]] inline const char* to_string(ButtonAction action)
-{
-    switch (action)
-    {
-        case ButtonAction::Short:
-            return "Short";
-        case ButtonAction::Long:
-            return "Long";
-        case ButtonAction::None:
-            return "None";
-    }
-
-    return "Invalid";
-}
 
 } // namespace memento

@@ -7,12 +7,13 @@
 #include "image_manifest.hpp"
 #include "inkplate_display.hpp"
 #include "power_manager.hpp"
-#include "rtc_clock.hpp"
+#include "rtc_manager.hpp"
 #include "sd_card_manager.hpp"
 #include "state_store.hpp"
 
 #include <Arduino.h>
 #include <Inkplate.h>
+#include <etl/error_handler.h>
 
 namespace
 {
@@ -34,7 +35,7 @@ memento::StateStore state_store(sd_card_manager);
 memento::InkplateDisplay display(inkplate);
 memento::PowerManager power_manager;
 memento::ButtonManager button_manager;
-memento::RtcClock rtc_clock(inkplate);
+memento::RTCManager rtc_clock(inkplate);
 memento::BatteryMonitor battery_monitor(inkplate);
 
 // Image management
@@ -56,11 +57,23 @@ memento::MementoApplication application(
     captive_portal,
     battery_monitor);
 
+void log_etl_error(const etl::exception& error)
+{
+    ESP_LOGE(
+        "ETL",
+        "%s (%s:%d)",
+        error.what(),
+        error.file_name(),
+        static_cast<int>(error.line_number()));
+}
+
 } // namespace
 
 void setup()
 {
     Serial.begin(serial_baud);
+
+    etl::error_handler::set_callback<log_etl_error>();
 
     ESP_LOGI(tag, "Memento starting");
 

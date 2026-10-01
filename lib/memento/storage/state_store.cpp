@@ -1,10 +1,9 @@
 #include "state_store.hpp"
 #include "sd_card_manager.hpp"
+#include "state_codec.hpp"
 
 #include <Arduino.h>
-#include <etl/crc32.h>
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 
@@ -20,39 +19,9 @@ constexpr char memento_directory[] = "/memento";
 constexpr char slot_a_path[] = "/memento/state_a.bin";
 constexpr char slot_b_path[] = "/memento/state_b.bin";
 
-constexpr std::uint32_t state_magic = 0x4D454D4F; // "MEMO"
-constexpr std::uint16_t state_version = 1;
-
-constexpr std::size_t max_image_id_length = 63;
-constexpr std::size_t image_id_buffer_size = max_image_id_length + 1;
-
-struct StoredFrameState
-{
-    std::uint32_t magic;
-    std::uint16_t version;
-    std::uint16_t reserved;
-
-    std::uint32_t sequence_number;
-    std::uint32_t interval_seconds;
-
-    std::uint8_t low_battery_hold;
-    std::uint8_t reserved_bytes[3];
-
-    char current_image_id[image_id_buffer_size];
-
-    std::uint32_t checksum;
-};
-
 FrameState default_state()
 {
     return {};
-}
-
-[[nodiscard]] std::uint32_t calculate_checksum(const std::uint8_t* data, std::size_t length)
-{
-    const etl::crc32 crc{data, data + length};
-
-    return crc.value();
 }
 
 [[nodiscard]] bool sequence_is_newer(std::uint32_t lhs, std::uint32_t rhs)
@@ -78,29 +47,37 @@ FrameState StateStore::load()
     const SlotResult slot_a = read_slot(Slot::A);
     const SlotResult slot_b = read_slot(Slot::B);
 
-    if (slot_a.is_valid && slot_b.is_valid)
+    if (slot_a && slot_b)
     {
-        if (sequence_is_newer(slot_a.state.sequence_number, slot_b.state.sequence_number))
+        if (sequence_is_newer(slot_a->sequence_number, slot_b->sequence_number))
         {
-            return slot_a.state;
+            return *slot_a;
         }
 
-        return slot_b.state;
+        return *slot_b;
     }
 
-    if (slot_a.is_valid)
+    if (slot_a)
     {
         ESP_LOGW(tag, "slot B invalid, using slot A");
-        return slot_a.state;
+        return *slot_a;
     }
 
-    if (slot_b.is_valid)
+    if (slot_b)
     {
         ESP_LOGW(tag, "slot A invalid, using slot B");
-        return slot_b.state;
+        return *slot_b;
     }
 
-    ESP_LOGW(tag, "no valid state found, using defaults");
+    if (slot_a.error() == SlotError::Missing && slot_b.error() == SlotError::Missing)
+    {
+        ESP_LOGI(tag, "no saved state yet, using defaults");
+    }
+    else
+    {
+        ESP_LOGW(tag, "no valid state found, using defaults");
+    }
+
     return default_state();
 }
 
@@ -119,17 +96,14 @@ bool StateStore::save(const FrameState& state)
 
     std::uint32_t newest_sequence = 0;
 
-    if (slot_a.is_valid)
+    if (slot_a)
     {
-        newest_sequence = slot_a.state.sequence_number;
+        newest_sequence = slot_a->sequence_number;
     }
 
-    const bool slot_b_is_newer =
-        !slot_a.is_valid || sequence_is_newer(slot_b.state.sequence_number, newest_sequence);
-
-    if (slot_b.is_valid && slot_b_is_newer)
+    if (slot_b && (!slot_a || sequence_is_newer(slot_b->sequence_number, newest_sequence)))
     {
-        newest_sequence = slot_b.state.sequence_number;
+        newest_sequence = slot_b->sequence_number;
     }
 
     FrameState state_to_write = state;
@@ -152,8 +126,6 @@ bool StateStore::save(const FrameState& state)
 
 StateStore::SlotResult StateStore::read_slot(Slot slot)
 {
-    SlotResult result{};
-
     const char* path = slot_path(slot);
 
     FsFile file = sd_card_manager.get_filesystem().open(path, O_RDONLY);
@@ -163,92 +135,53 @@ StateStore::SlotResult StateStore::read_slot(Slot slot)
         if (sd_card_manager.get_filesystem().exists(path))
         {
             ESP_LOGW(tag, "cannot open existing state slot %s", path);
-        }
-        else
-        {
-            ESP_LOGD(tag, "state slot %s not found", path);
+            return etl::unexpected<SlotError>(SlotError::Unreadable);
         }
 
-        return result;
+        ESP_LOGD(tag, "state slot %s not found", path);
+        return etl::unexpected<SlotError>(SlotError::Missing);
     }
 
-    if (file.size() != sizeof(StoredFrameState))
+    if (file.size() != encoded_state_size)
     {
         ESP_LOGW(
             tag,
             "%s has size %u, expected %u",
             path,
             static_cast<unsigned>(file.size()),
-            static_cast<unsigned>(sizeof(StoredFrameState)));
+            static_cast<unsigned>(encoded_state_size));
+
         file.close();
-        return result;
+
+        return etl::unexpected<SlotError>(SlotError::Corrupt);
     }
 
-    StoredFrameState stored{};
+    EncodedState encoded{};
 
-    const std::size_t bytes_read =
-        file.read(reinterpret_cast<std::uint8_t*>(&stored), sizeof(stored));
+    const std::size_t bytes_read = file.read(encoded.data(), encoded.size());
 
     file.close();
 
-    if (bytes_read != sizeof(stored))
+    if (bytes_read != encoded.size())
     {
         ESP_LOGW(tag, "short read on %s", path);
-        return result;
+        return etl::unexpected<SlotError>(SlotError::Unreadable);
     }
-    if (stored.magic != state_magic)
+
+    const etl::expected<FrameState, StateDecodeError> decoded = decode_state(encoded);
+
+    if (!decoded)
     {
-        ESP_LOGW(tag, "bad magic in %s", path);
-        return result;
-    }
-    if (stored.version != state_version)
-    {
-        ESP_LOGW(tag, "unsupported version %u in %s", static_cast<unsigned>(stored.version), path);
-        return result;
+        ESP_LOGW(tag, "%s rejected: %s", path, decoded.error().c_str());
+        return etl::unexpected<SlotError>(SlotError::Corrupt);
     }
 
-    const std::uint32_t stored_checksum = stored.checksum;
-    stored.checksum = 0;
-
-    const std::uint32_t calculated_checksum =
-        calculate_checksum(reinterpret_cast<const std::uint8_t*>(&stored), sizeof(stored));
-
-    if (stored_checksum != calculated_checksum)
-    {
-        ESP_LOGW(tag, "checksum mismatch in %s", path);
-        return result;
-    }
-
-    stored.current_image_id[max_image_id_length] = '\0';
-
-    result.state.current_image_id = stored.current_image_id;
-    result.state.interval_seconds = stored.interval_seconds;
-    result.state.sequence_number = stored.sequence_number;
-    result.state.low_battery_hold = stored.low_battery_hold != 0;
-
-    result.is_valid = true;
-
-    return result;
+    return *decoded;
 }
 
 bool StateStore::write_slot(Slot slot, const FrameState& state)
 {
-    StoredFrameState stored{};
-
-    stored.magic = state_magic;
-    stored.version = state_version;
-    stored.sequence_number = state.sequence_number;
-    stored.interval_seconds = state.interval_seconds;
-    stored.low_battery_hold = static_cast<std::uint8_t>(state.low_battery_hold);
-
-    const std::size_t image_id_length =
-        std::min(state.current_image_id.length(), max_image_id_length);
-
-    state.current_image_id.copy(stored.current_image_id, image_id_length);
-    stored.current_image_id[image_id_length] = '\0';
-
-    stored.checksum =
-        calculate_checksum(reinterpret_cast<const std::uint8_t*>(&stored), sizeof(stored));
+    const EncodedState encoded = encode_state(state);
 
     const char* path = slot_path(slot);
 
@@ -267,26 +200,25 @@ bool StateStore::write_slot(Slot slot, const FrameState& state)
         return false;
     }
 
-    const std::size_t bytes_written =
-        file.write(reinterpret_cast<const std::uint8_t*>(&stored), sizeof(stored));
+    const std::size_t bytes_written = file.write(encoded.data(), encoded.size());
 
     file.flush();
     file.close();
 
-    if (bytes_written != sizeof(stored))
+    if (bytes_written != encoded.size())
     {
         ESP_LOGE(
             tag,
             "wrote %u of %u bytes to %s",
             static_cast<unsigned>(bytes_written),
-            static_cast<unsigned>(sizeof(stored)),
+            static_cast<unsigned>(encoded.size()),
             path);
         return false;
     }
 
     const SlotResult verification = read_slot(slot);
 
-    if (!verification.is_valid || verification.state.sequence_number != state.sequence_number)
+    if (!verification || verification->sequence_number != state.sequence_number)
     {
         ESP_LOGE(tag, "read-back verification failed for %s", path);
         return false;
@@ -299,15 +231,15 @@ StateStore::Slot StateStore::choose_write_slot(
     const SlotResult& slot_a,
     const SlotResult& slot_b) const
 {
-    if (!slot_a.is_valid)
+    if (!slot_a)
     {
         return Slot::A;
     }
-    if (!slot_b.is_valid)
+    if (!slot_b)
     {
         return Slot::B;
     }
-    if (sequence_is_newer(slot_a.state.sequence_number, slot_b.state.sequence_number))
+    if (sequence_is_newer(slot_a->sequence_number, slot_b->sequence_number))
     {
         return Slot::B;
     }

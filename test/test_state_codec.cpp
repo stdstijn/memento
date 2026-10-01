@@ -1,0 +1,235 @@
+#include "state_codec.hpp"
+
+#include <etl/crc32.h>
+#include <unity.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+
+void test_state_codec_round_trips_and_uses_documented_layout();
+void test_state_codec_preserves_all_shown_image_bits();
+void test_state_codec_round_trips_empty_and_maximum_length_ids();
+void test_state_codec_rejects_invalid_records();
+void test_state_codec_accepts_noncanonical_fields();
+void test_crc32_matches_standard_check_value();
+
+namespace
+{
+
+std::uint32_t calculate_standard_crc32(const std::uint8_t* bytes, std::size_t size)
+{
+    std::uint32_t crc = 0xFFFFFFFFU;
+
+    for (std::size_t index = 0; index < size; ++index)
+    {
+        crc ^= bytes[index];
+
+        for (unsigned bit = 0; bit < 8; ++bit)
+        {
+            if ((crc & 1U) != 0)
+            {
+                crc = (crc >> 1U) ^ 0xEDB88320U;
+            }
+            else
+            {
+                crc >>= 1U;
+            }
+        }
+    }
+
+    return crc ^ 0xFFFFFFFFU;
+}
+
+std::uint32_t get_stored_checksum(const memento::EncodedState& encoded)
+{
+    constexpr std::size_t checksum_offset = memento::encoded_state_size - sizeof(std::uint32_t);
+
+    return static_cast<std::uint32_t>(encoded[checksum_offset]) |
+           (static_cast<std::uint32_t>(encoded[checksum_offset + 1]) << 8U) |
+           (static_cast<std::uint32_t>(encoded[checksum_offset + 2]) << 16U) |
+           (static_cast<std::uint32_t>(encoded[checksum_offset + 3]) << 24U);
+}
+
+void rewrite_checksum(memento::EncodedState& encoded)
+{
+    constexpr std::size_t checksum_offset = memento::encoded_state_size - sizeof(std::uint32_t);
+    const std::uint32_t checksum = calculate_standard_crc32(encoded.data(), checksum_offset);
+
+    encoded[checksum_offset] = static_cast<std::uint8_t>(checksum);
+    encoded[checksum_offset + 1] = static_cast<std::uint8_t>(checksum >> 8U);
+    encoded[checksum_offset + 2] = static_cast<std::uint8_t>(checksum >> 16U);
+    encoded[checksum_offset + 3] = static_cast<std::uint8_t>(checksum >> 24U);
+}
+
+bool has_decode_error(const memento::EncodedState& encoded, const char* expected_error)
+{
+    const auto decoded = memento::decode_state(encoded);
+    return !decoded && std::strcmp(decoded.error().c_str(), expected_error) == 0;
+}
+
+memento::EncodedState make_valid_record()
+{
+    memento::FrameState state;
+    state.current_image_id = "image_01";
+    return memento::encode_state(state);
+}
+
+} // namespace
+
+void test_state_codec_round_trips_and_uses_documented_layout()
+{
+    memento::FrameState original;
+    original.current_image_id = "holiday_01";
+    original.interval_seconds = 12345;
+    original.sequence_number = 0x12345678U;
+    original.low_battery_hold = true;
+    original.shown_images.set(0);
+    original.shown_images.set(7);
+
+    const memento::EncodedState encoded = memento::encode_state(original);
+
+    TEST_ASSERT_EQUAL_UINT32(104, encoded.size());
+    TEST_ASSERT_EQUAL_UINT8(0x4F, encoded[0]);
+    TEST_ASSERT_EQUAL_UINT8(0x4D, encoded[1]);
+    TEST_ASSERT_EQUAL_UINT8(0x45, encoded[2]);
+    TEST_ASSERT_EQUAL_UINT8(0x4D, encoded[3]);
+    TEST_ASSERT_EQUAL_UINT8(2, encoded[4]);
+    TEST_ASSERT_EQUAL_UINT8(0, encoded[5]);
+    TEST_ASSERT_EQUAL_UINT8(0x78, encoded[8]);
+    TEST_ASSERT_EQUAL_UINT8(0x56, encoded[9]);
+    TEST_ASSERT_EQUAL_UINT8(0x34, encoded[10]);
+    TEST_ASSERT_EQUAL_UINT8(0x12, encoded[11]);
+    TEST_ASSERT_EQUAL_UINT8(0x39, encoded[12]);
+    TEST_ASSERT_EQUAL_UINT8(0x30, encoded[13]);
+    TEST_ASSERT_EQUAL_UINT8(1, encoded[16]);
+    TEST_ASSERT_EQUAL_UINT8('h', encoded[20]);
+    TEST_ASSERT_EQUAL_UINT8(0x81, encoded[84]);
+    TEST_ASSERT_EQUAL_UINT32(
+        calculate_standard_crc32(encoded.data(), 100),
+        get_stored_checksum(encoded));
+
+    const auto decoded = memento::decode_state(encoded);
+    TEST_ASSERT_TRUE(decoded.has_value());
+
+    TEST_ASSERT_EQUAL_STRING(original.current_image_id.c_str(), decoded->current_image_id.c_str());
+    TEST_ASSERT_EQUAL_UINT32(original.interval_seconds, decoded->interval_seconds);
+    TEST_ASSERT_EQUAL_UINT32(original.sequence_number, decoded->sequence_number);
+    TEST_ASSERT_EQUAL(original.low_battery_hold, decoded->low_battery_hold);
+    TEST_ASSERT_TRUE(original.shown_images == decoded->shown_images);
+}
+
+void test_state_codec_preserves_all_shown_image_bits()
+{
+    memento::FrameState original;
+    constexpr std::size_t test_indices[]{0, 7, 8, 63, 64, 127};
+
+    for (const std::size_t index : test_indices)
+    {
+        original.shown_images.set(index);
+    }
+
+    const auto decoded = memento::decode_state(memento::encode_state(original));
+    TEST_ASSERT_TRUE(decoded.has_value());
+
+    for (std::size_t index = 0; index < memento::max_images; ++index)
+    {
+        bool expected = false;
+
+        for (const std::size_t test_index : test_indices)
+        {
+            if (index == test_index)
+            {
+                expected = true;
+            }
+        }
+
+        TEST_ASSERT_EQUAL(expected, decoded->shown_images.test(index));
+    }
+}
+
+void test_state_codec_round_trips_empty_and_maximum_length_ids()
+{
+    memento::FrameState empty_state;
+    const auto decoded_empty = memento::decode_state(memento::encode_state(empty_state));
+
+    TEST_ASSERT_TRUE(decoded_empty.has_value());
+    TEST_ASSERT_TRUE(decoded_empty->current_image_id.empty());
+
+    memento::FrameState maximum_id_state;
+    for (std::size_t index = 0; index < memento::max_image_id_length; ++index)
+    {
+        maximum_id_state.current_image_id.push_back('x');
+    }
+
+    const auto decoded_maximum = memento::decode_state(memento::encode_state(maximum_id_state));
+
+    TEST_ASSERT_TRUE(decoded_maximum.has_value());
+    TEST_ASSERT_EQUAL_UINT32(
+        memento::max_image_id_length,
+        decoded_maximum->current_image_id.size());
+    TEST_ASSERT_EQUAL_STRING(
+        maximum_id_state.current_image_id.c_str(),
+        decoded_maximum->current_image_id.c_str());
+}
+
+void test_state_codec_rejects_invalid_records()
+{
+    const memento::EncodedState valid = make_valid_record();
+
+    auto bad_magic = valid;
+    bad_magic[0] ^= 0x01;
+    rewrite_checksum(bad_magic);
+    TEST_ASSERT_TRUE(has_decode_error(bad_magic, "BadMagic"));
+
+    auto old_version = valid;
+    old_version[4] = 1;
+    rewrite_checksum(old_version);
+    TEST_ASSERT_TRUE(has_decode_error(old_version, "UnsupportedVersion"));
+
+    auto bad_checksum = valid;
+    bad_checksum[20] ^= 0x01;
+    TEST_ASSERT_TRUE(has_decode_error(bad_checksum, "ChecksumMismatch"));
+
+    auto unterminated_image_id = valid;
+    for (std::size_t index = 20; index < 84; ++index)
+    {
+        unterminated_image_id[index] = 'x';
+    }
+    rewrite_checksum(unterminated_image_id);
+    TEST_ASSERT_TRUE(has_decode_error(unterminated_image_id, "InvalidField"));
+}
+
+void test_state_codec_accepts_noncanonical_fields()
+{
+    auto encoded = make_valid_record();
+    encoded[6] = 1;
+    encoded[19] = 1;
+    encoded[16] = 2;
+    encoded[30] = 'x';
+    encoded[83] = 'x';
+    rewrite_checksum(encoded);
+
+    const auto decoded = memento::decode_state(encoded);
+    TEST_ASSERT_TRUE(decoded.has_value());
+    TEST_ASSERT_TRUE(decoded->low_battery_hold);
+    TEST_ASSERT_EQUAL_STRING("image_01", decoded->current_image_id.c_str());
+}
+
+void test_crc32_matches_standard_check_value()
+{
+    constexpr char input[] = "123456789";
+    const etl::crc32 checksum(input, input + sizeof(input) - 1);
+
+    TEST_ASSERT_EQUAL_HEX32(0xCBF43926U, checksum.value());
+}
+
+void run_state_codec_tests()
+{
+    RUN_TEST(test_state_codec_round_trips_and_uses_documented_layout);
+    RUN_TEST(test_state_codec_preserves_all_shown_image_bits);
+    RUN_TEST(test_state_codec_round_trips_empty_and_maximum_length_ids);
+    RUN_TEST(test_state_codec_rejects_invalid_records);
+    RUN_TEST(test_state_codec_accepts_noncanonical_fields);
+    RUN_TEST(test_crc32_matches_standard_check_value);
+}

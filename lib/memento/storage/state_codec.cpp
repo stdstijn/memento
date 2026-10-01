@@ -1,0 +1,227 @@
+#include "state_codec.hpp"
+
+#include <etl/algorithm.h>
+#include <etl/byte_stream.h>
+#include <etl/crc32.h>
+#include <etl/endianness.h>
+
+namespace memento
+{
+
+namespace
+{
+
+using ReservedBytes = etl::array<std::uint8_t, 3>;
+using StoredImageId = etl::array<char, max_image_id_length + 1>;
+using StoredShownImages = etl::array<std::uint8_t, max_images / 8>;
+
+// The state record exactly as it appears on disk: field order is byte order (see the table in
+// state_codec.hpp). It is never copied to disk as raw memory; write_record/read_record serialise
+// it field by field in little-endian, so padding and host byte order do not matter.
+struct StoredState
+{
+    std::uint32_t magic = state_magic;
+    std::uint16_t version = state_version;
+
+    std::uint16_t reserved_word = 0;
+
+    std::uint32_t sequence_number = 0;
+    std::uint32_t interval_seconds = 0;
+
+    std::uint8_t low_battery_hold = 0;
+
+    ReservedBytes reserved_bytes{};
+
+    StoredImageId current_image_id{}; // NUL terminated, zero padded
+    StoredShownImages shown_images{}; // bit i = byte i/8, bit i%8
+
+    std::uint32_t checksum = 0; // CRC-32 of every byte before this field
+};
+
+static_assert(
+    max_images % 8 == 0,
+    "shown_images must encode to whole bytes; max_images must be a multiple of 8");
+
+static_assert(
+    sizeof(StoredState) == encoded_state_size,
+    "StoredState no longer matches encoded_state_size; update the format table");
+
+constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState::checksum);
+
+[[nodiscard]] EncodedState write_record(const StoredState& record)
+{
+    EncodedState encoded{};
+
+    etl::byte_stream_writer writer(encoded.data(), encoded.size(), etl::endian::little);
+
+    writer.write_unchecked(record.magic);
+    writer.write_unchecked(record.version);
+
+    writer.write_unchecked(record.reserved_word);
+
+    writer.write_unchecked(record.sequence_number);
+    writer.write_unchecked(record.interval_seconds);
+
+    writer.write_unchecked(record.low_battery_hold);
+
+    writer.write_unchecked(record.reserved_bytes.data(), record.reserved_bytes.size());
+
+    writer.write_unchecked(record.current_image_id.data(), record.current_image_id.size());
+    writer.write_unchecked(record.shown_images.data(), record.shown_images.size());
+
+    writer.write_unchecked(record.checksum);
+
+    return encoded;
+}
+
+[[nodiscard]] StoredState read_record(const EncodedState& encoded)
+{
+    etl::byte_stream_reader reader(encoded.data(), encoded.size(), etl::endian::little);
+
+    StoredState record;
+
+    const auto read_array = [&reader](auto& destination)
+    {
+        const etl::span<const std::uint8_t> bytes =
+            reader.read_unchecked<std::uint8_t>(destination.size());
+
+        etl::copy(bytes.begin(), bytes.end(), destination.begin());
+    };
+
+    record.magic = reader.read_unchecked<std::uint32_t>();
+    record.version = reader.read_unchecked<std::uint16_t>();
+
+    record.reserved_word = reader.read_unchecked<std::uint16_t>();
+
+    record.sequence_number = reader.read_unchecked<std::uint32_t>();
+    record.interval_seconds = reader.read_unchecked<std::uint32_t>();
+
+    record.low_battery_hold = reader.read_unchecked<std::uint8_t>();
+
+    read_array(record.reserved_bytes);
+
+    read_array(record.current_image_id);
+    read_array(record.shown_images);
+
+    record.checksum = reader.read_unchecked<std::uint32_t>();
+
+    return record;
+}
+
+[[nodiscard]] std::uint32_t checksum_of(const EncodedState& encoded)
+{
+    return etl::crc32{encoded.begin(), encoded.begin() + checksum_offset}.value();
+}
+
+[[nodiscard]] StoredShownImages pack_bits(const ShownImages& shown)
+{
+    StoredShownImages bytes{};
+
+    for (std::size_t index = 0; index < max_images; ++index)
+    {
+        if (shown.test(index))
+        {
+            bytes[index / 8] |= static_cast<std::uint8_t>(1U << (index % 8));
+        }
+    }
+
+    return bytes;
+}
+
+[[nodiscard]] ShownImages unpack_bits(const StoredShownImages& bytes)
+{
+    ShownImages shown;
+
+    for (std::size_t index = 0; index < max_images; ++index)
+    {
+        shown.set(index, ((bytes[index / 8] >> (index % 8)) & 1U) != 0);
+    }
+
+    return shown;
+}
+
+[[nodiscard]] StoredState to_record(const FrameState& state)
+{
+    StoredState record;
+
+    record.sequence_number = state.sequence_number;
+    record.interval_seconds = state.interval_seconds;
+
+    record.low_battery_hold = state.low_battery_hold;
+
+    etl::ranges::copy(state.current_image_id, record.current_image_id.begin());
+
+    record.shown_images = pack_bits(state.shown_images);
+
+    return record;
+}
+
+[[nodiscard]] FrameState from_record(const StoredState& record)
+{
+    FrameState state;
+
+    state.sequence_number = record.sequence_number;
+    state.interval_seconds = record.interval_seconds;
+
+    state.low_battery_hold = record.low_battery_hold != 0;
+
+    state.current_image_id.assign(record.current_image_id.data());
+
+    state.shown_images = unpack_bits(record.shown_images);
+
+    return state;
+}
+
+[[nodiscard]] bool has_valid_fields(const StoredState& record)
+{
+    const bool reserved_are_zero =
+        record.reserved_word == 0 &&
+        etl::ranges::all_of(record.reserved_bytes, [](std::uint8_t byte) { return byte == 0; });
+
+    const bool flag_is_boolean = record.low_battery_hold <= 1;
+
+    const bool image_id_is_terminated = record.current_image_id.back() == '\0';
+
+    return reserved_are_zero && flag_is_boolean && image_id_is_terminated;
+}
+
+} // namespace
+
+EncodedState encode_state(const FrameState& state)
+{
+    StoredState record = to_record(state);
+
+    // The checksum excludes its own field, so encode once to compute it and again to store it.
+    record.checksum = checksum_of(write_record(record));
+
+    return write_record(record);
+}
+
+etl::expected<FrameState, StateDecodeError> decode_state(const EncodedState& encoded)
+{
+    const StoredState record = read_record(encoded);
+
+    if (record.magic != state_magic)
+    {
+        return etl::unexpected<StateDecodeError>(StateDecodeError::BadMagic);
+    }
+
+    if (record.version != state_version)
+    {
+        return etl::unexpected<StateDecodeError>(StateDecodeError::UnsupportedVersion);
+    }
+
+    if (record.checksum != checksum_of(encoded))
+    {
+        return etl::unexpected<StateDecodeError>(StateDecodeError::ChecksumMismatch);
+    }
+
+    if (!has_valid_fields(record))
+    {
+        return etl::unexpected<StateDecodeError>(StateDecodeError::InvalidField);
+    }
+
+    return from_record(record);
+}
+
+} // namespace memento

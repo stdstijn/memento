@@ -1,4 +1,4 @@
-#include "rtc_clock.hpp"
+#include "rtc_manager.hpp"
 
 #include <Arduino.h>
 #include <Inkplate.h>
@@ -13,17 +13,17 @@ constexpr char tag[] = "RTC";
 
 } // namespace
 
-RtcClock::RtcClock(Inkplate& inkplate)
+RTCManager::RTCManager(Inkplate& inkplate)
     : inkplate(inkplate)
 {
 }
 
-bool RtcClock::is_set() const
+bool RTCManager::is_set() const
 {
     return inkplate.rtc.isSet();
 }
 
-std::uint32_t RtcClock::get_epoch() const
+std::uint32_t RTCManager::get_epoch() const
 {
     if (!is_set())
     {
@@ -34,13 +34,13 @@ std::uint32_t RtcClock::get_epoch() const
     return inkplate.rtc.getEpoch();
 }
 
-void RtcClock::set_epoch(std::uint32_t epoch)
+void RTCManager::set_epoch(std::uint32_t epoch)
 {
     inkplate.rtc.setEpoch(epoch);
     ESP_LOGI(tag, "RTC epoch set to %u", epoch);
 }
 
-bool RtcClock::set_alarm_epoch(std::uint32_t epoch)
+bool RTCManager::set_alarm_epoch(std::uint32_t epoch)
 {
     if (!is_set())
     {
@@ -63,7 +63,7 @@ bool RtcClock::set_alarm_epoch(std::uint32_t epoch)
     return true;
 }
 
-void RtcClock::clear_alarm_flag()
+void RTCManager::clear_alarm_flag()
 {
     inkplate.rtc.clearAlarmFlag();
 }

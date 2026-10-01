@@ -6,7 +6,7 @@
 #include "image_manager.hpp"
 #include "inkplate_display.hpp"
 #include "power_manager.hpp"
-#include "rtc_clock.hpp"
+#include "rtc_manager.hpp"
 #include "sd_card_manager.hpp"
 #include "state_store.hpp"
 
@@ -32,7 +32,7 @@ MementoApplication::MementoApplication(
     SDCardManager& sd_card_manager,
     PowerManager& power_manager,
     ButtonManager& button_manager,
-    RtcClock& rtc_clock,
+    RTCManager& rtc_clock,
     StateStore& state_store,
     ImageManager& image_manager,
     CaptivePortal& captive_portal,
@@ -63,7 +63,7 @@ void MementoApplication::setup()
         button_action = button_manager.classify_press(button_manager.sample_press_duration());
     }
 
-    ESP_LOGI(tag, "wake reason %s", to_string(wake_reason));
+    ESP_LOGI(tag, "wake reason %s", wake_reason.c_str());
 
     display.initialize();
 
@@ -82,20 +82,24 @@ void MementoApplication::run()
 
     application_mode = decide_mode();
 
-    ESP_LOGI(tag, "running mode %s", to_string(application_mode));
+    ESP_LOGI(tag, "running mode %s", application_mode.c_str());
 
     switch (application_mode)
     {
         case ApplicationMode::Cycle:
+        {
             run_cycle();
             break;
-
+        }
         case ApplicationMode::Portal:
+        {
             run_portal();
             break;
-
+        }
         case ApplicationMode::SleepOnly:
+        {
             break;
+        }
     }
 
     go_to_sleep(default_interval_seconds);
@@ -106,9 +110,10 @@ ApplicationMode MementoApplication::decide_mode()
     switch (wake_reason)
     {
         case WakeReason::Timer:
+        {
             // TODO: A low-battery hold may turn this into a recheck-only wake.
             return ApplicationMode::Cycle;
-
+        }
         case WakeReason::Button:
         {
             if (button_action == ButtonAction::Long)
@@ -120,14 +125,16 @@ ApplicationMode MementoApplication::decide_mode()
                 return ApplicationMode::Cycle;
             }
         }
-
         case WakeReason::WatchdogReset:
+        {
             ESP_LOGW(tag, "recovered from watchdog reset; skipping cycle");
             return ApplicationMode::SleepOnly;
-
+        }
         case WakeReason::PowerOn:
         case WakeReason::Unknown:
+        {
             return ApplicationMode::SleepOnly;
+        }
     }
 
     return ApplicationMode::SleepOnly;
@@ -162,11 +169,11 @@ void MementoApplication::run_portal()
 void MementoApplication::run_hardware_diagnostics()
 {
 #ifdef MEMENTO_HARDWARE_POC
-    ESP_LOGI(tag, "hardware POC; wake=%s", to_string(wake_reason));
+    ESP_LOGI(tag, "hardware POC; wake=%s", wake_reason.c_str());
 
     if (wake_reason == WakeReason::Button)
     {
-        ESP_LOGI(tag, "button action=%s (duration after boot only)", to_string(button_action));
+        ESP_LOGI(tag, "button action=%s (duration after boot only)", button_action.c_str());
     }
 
     const std::uint32_t voltage_mv = battery_monitor.read_voltage_mv();
@@ -184,6 +191,7 @@ void MementoApplication::run_hardware_diagnostics()
     if (sd_card_manager.is_initialized())
     {
         FsFile root = sd_card_manager.get_filesystem().open("/");
+
         if (!root || !root.isDirectory())
         {
             ESP_LOGW(tag, "SD mounted but root directory cannot be read");
@@ -192,6 +200,7 @@ void MementoApplication::run_hardware_diagnostics()
         {
             ESP_LOGI(tag, "SD root directory readable");
         }
+
         root.close();
     }
 

@@ -9,7 +9,7 @@ namespace memento
 
 class PowerManager;
 class ButtonManager;
-class RtcClock;
+class RTCManager;
 class StateStore;
 class ImageManager;
 class CaptivePortal;
@@ -25,7 +25,7 @@ public:
         SDCardManager& sd_card_manager,
         PowerManager& power_manager,
         ButtonManager& button_manager,
-        RtcClock& rtc_clock,
+        RTCManager& rtc_clock,
         StateStore& state_store,
         ImageManager& image_manager,
         CaptivePortal& captive_portal,
@@ -54,7 +54,7 @@ private:
     SDCardManager& sd_card_manager;
     PowerManager& power_manager;
     ButtonManager& button_manager;
-    RtcClock& rtc_clock;
+    RTCManager& rtc_clock;
     StateStore& state_store;
     ImageManager& image_manager;
     CaptivePortal& captive_portal;

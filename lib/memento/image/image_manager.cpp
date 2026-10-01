@@ -1,6 +1,9 @@
 #include "image_manager.hpp"
+#include "shuffle_bag.hpp"
 
 #include <Arduino.h>
+#include <esp_random.h>
+#include <etl/random.h>
 
 namespace memento
 {
@@ -17,7 +20,7 @@ ImageManager::ImageManager(ImageManifest& manifest)
 {
 }
 
-const ImageEntry* ImageManager::get_next_image(const FrameState& current_state)
+const ImageEntry* ImageManager::get_next_image(FrameState& state)
 {
     if (manifest.count() == 0)
     {
@@ -25,25 +28,36 @@ const ImageEntry* ImageManager::get_next_image(const FrameState& current_state)
         return nullptr;
     }
 
-    // TODO: Replace the deterministic placeholder with a shuffle bag.
-    const auto& entries = manifest.list();
+    etl::random_xorshift random(esp_random());
 
-    if (current_state.current_image_id.empty())
+    const etl::optional<std::size_t> next_index = draw_from_shuffle_bag(
+        state.shown_images,
+        manifest.count(),
+        manifest.index_of(state.current_image_id),
+        random);
+
+    if (!next_index)
     {
-        return &entries[0];
+        ESP_LOGE(tag, "shuffle bag returned no image");
+        return nullptr;
     }
 
-    if (entries.size() == 1)
-    {
-        return &entries[0];
-    }
+    const ImageEntry& entry = manifest.list()[*next_index];
+    state.current_image_id = entry.id;
 
-    return &entries[1];
+    ESP_LOGD(
+        tag,
+        "next image %s (%u of %u shown this round)",
+        entry.id.c_str(),
+        static_cast<unsigned>(state.shown_images.count()),
+        static_cast<unsigned>(manifest.count()));
+
+    return &entry;
 }
 
 void ImageManager::display_image(const ImageEntry& entry)
 {
-    // TODO: Load image from entry.raw_path and display via Inkplate
+    // TODO: Load image from raw_image_path(entry.id) and display via Inkplate
 }
 
 } // namespace memento

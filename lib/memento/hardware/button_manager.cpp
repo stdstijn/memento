@@ -45,27 +45,29 @@ std::uint32_t ButtonManager::sample_press_duration()
 
     while (true)
     {
-        const std::uint32_t now_ms = millis();
+        const std::uint32_t now_miliseconds = millis();
 
         if (is_pressed())
         {
+            if (now_miliseconds - press_start_miliseconds >= long_press_threshold_miliseconds)
+            {
+                return long_press_threshold_miliseconds;
+            }
+
+            // Any pending release is canceled because the button is pressed again.
             release_pending = false;
         }
         else if (!release_pending)
         {
-            release_start_miliseconds = now_ms;
+            // Start timing a possible release.
+            release_start_miliseconds = now_miliseconds;
+
             release_pending = true;
         }
-        else if (static_cast<std::uint32_t>(now_ms - release_start_miliseconds) >=
-                 debounce_miliseconds)
+        else if (now_miliseconds - release_start_miliseconds >= debounce_miliseconds)
         {
+            // The release stayed stable long enough to count.
             return release_start_miliseconds - press_start_miliseconds;
-        }
-
-        if (!release_pending && static_cast<std::uint32_t>(now_ms - press_start_miliseconds) >=
-                                    long_press_threshold_miliseconds)
-        {
-            return long_press_threshold_miliseconds;
         }
 
         delay(sample_interval_miliseconds);
@@ -81,7 +83,7 @@ ButtonAction ButtonManager::classify_press(std::uint32_t duration_miliseconds) c
         action = ButtonAction::Long;
     }
 
-    ESP_LOGD(tag, "pressed %u ms -> %s", duration_miliseconds, to_string(action));
+    ESP_LOGD(tag, "pressed %u ms -> %s", duration_miliseconds, action.c_str());
 
     return action;
 }

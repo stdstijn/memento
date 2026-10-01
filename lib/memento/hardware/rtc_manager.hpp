@@ -7,10 +7,10 @@ class Inkplate;
 namespace memento
 {
 
-class RtcClock
+class RTCManager
 {
 public:
-    explicit RtcClock(Inkplate& inkplate);
+    explicit RTCManager(Inkplate& inkplate);
 
     [[nodiscard]] bool is_set() const;
 

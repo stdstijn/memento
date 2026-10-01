@@ -1,6 +1,6 @@
 #include "image_manifest.hpp"
 
-#include <algorithm>
+#include <etl/algorithm.h>
 
 namespace memento
 {
@@ -21,43 +21,58 @@ bool ImageManifest::persist()
     return true;
 }
 
-void ImageManifest::add(const ImageEntry& entry)
+bool ImageManifest::add(const ImageEntry& entry)
 {
-    m_entries.push_back(entry);
-}
-
-bool ImageManifest::remove(const std::string& id)
-{
-    auto it = std::find_if(
-        m_entries.begin(),
-        m_entries.end(),
-        [&id](const ImageEntry& e) { return e.id == id; });
-
-    if (it != m_entries.end())
+    if (entries.full())
     {
-        m_entries.erase(it);
-        return true;
+        return false;
     }
-    return false;
+
+    entries.push_back(entry);
+    return true;
 }
 
-const ImageEntry* ImageManifest::get(const std::string& id) const
+etl::optional<std::size_t> ImageManifest::remove(etl::string_view id)
 {
-    auto it = std::find_if(
-        m_entries.begin(),
-        m_entries.end(),
-        [&id](const ImageEntry& e) { return e.id == id; });
+    const etl::optional<std::size_t> index = index_of(id);
 
-    if (it != m_entries.end())
+    if (index)
     {
-        return &(*it);
+        entries.erase(entries.begin() + *index);
     }
-    return nullptr;
+
+    return index;
 }
 
-bool ImageManifest::contains(const std::string& id) const
+const ImageEntry* ImageManifest::get(etl::string_view id) const
 {
-    return get(id) != nullptr;
+    const etl::optional<std::size_t> index = index_of(id);
+
+    if (!index)
+    {
+        return nullptr;
+    }
+
+    return &entries[*index];
+}
+
+etl::optional<std::size_t> ImageManifest::index_of(etl::string_view id) const
+{
+    const auto it = etl::ranges::find_if(
+        entries,
+        [&id](const ImageEntry& e) { return etl::string_view(e.id) == id; });
+
+    if (it == entries.end())
+    {
+        return etl::nullopt;
+    }
+
+    return static_cast<std::size_t>(it - entries.begin());
+}
+
+bool ImageManifest::contains(etl::string_view id) const
+{
+    return index_of(id).has_value();
 }
 
 } // namespace memento

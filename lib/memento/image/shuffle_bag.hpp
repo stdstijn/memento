@@ -1,0 +1,25 @@
+#pragma once
+
+#include "memento_types.hpp"
+
+#include <etl/optional.h>
+#include <etl/random.h>
+
+#include <cstddef>
+
+namespace memento
+{
+
+// Picks a random index in [0, image_count) that was not shown yet in the current round and marks
+// it as shown. When every image was shown, a new round starts; `current_index` is then excluded
+// so the image on screen is not repeated immediately.
+[[nodiscard]] etl::optional<std::size_t> draw_from_shuffle_bag(
+    ShownImages& shown,
+    std::size_t image_count,
+    etl::optional<std::size_t> current_index,
+    etl::random_xorshift& random);
+
+// Keeps the bag aligned with the manifest after the entry at `removed_index` was erased.
+void remove_from_shuffle_bag(ShownImages& shown, std::size_t removed_index);
+
+} // namespace memento

@@ -2,6 +2,8 @@
 
 #include "memento_types.hpp"
 
+#include <etl/expected.h>
+
 namespace memento
 {
 
@@ -22,11 +24,14 @@ private:
         B
     };
 
-    struct SlotResult
+    enum class SlotError
     {
-        bool is_valid = false;
-        FrameState state;
+        Missing,
+        Unreadable,
+        Corrupt,
     };
+
+    using SlotResult = etl::expected<FrameState, SlotError>;
 
     SlotResult read_slot(Slot slot);
     bool write_slot(Slot slot, const FrameState& state);

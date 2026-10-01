@@ -19,7 +19,7 @@ public:
     [[nodiscard]] bool configure_wake_sources(std::uint32_t interval_seconds, bool button_released);
 
     // Enables the hardware watchdog with timeout
-    [[nodiscard]] bool arm_watchdog(std::uint32_t timeout_ms);
+    [[nodiscard]] bool arm_watchdog(std::uint32_t timeout_miliseconds);
 
     // Disables the hardware watchdog
     [[nodiscard]] bool disarm_watchdog();
