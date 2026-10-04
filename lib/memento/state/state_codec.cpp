@@ -34,6 +34,7 @@ struct StoredState
 
     StoredImageId current_image_id{}; // NUL terminated, zero padded
     StoredShownImages shown_images{}; // bit i = byte i/8, bit i%8
+    std::uint32_t manifest_fingerprint = 0;
 
     std::uint32_t checksum = 0; // CRC-32 of every byte before this field
 };
@@ -41,7 +42,6 @@ struct StoredState
 static_assert(
     max_images % 8 == 0,
     "shown_images must encode to whole bytes; max_images must be a multiple of 8");
-
 static_assert(
     sizeof(StoredState) == encoded_state_size,
     "StoredState no longer matches encoded_state_size; update the format table");
@@ -68,6 +68,7 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
 
     writer.write_unchecked(record.current_image_id.data(), record.current_image_id.size());
     writer.write_unchecked(record.shown_images.data(), record.shown_images.size());
+    writer.write_unchecked(record.manifest_fingerprint);
 
     writer.write_unchecked(record.checksum);
 
@@ -102,6 +103,7 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
 
     read_array(record.current_image_id);
     read_array(record.shown_images);
+    record.manifest_fingerprint = reader.read_unchecked<std::uint32_t>();
 
     record.checksum = reader.read_unchecked<std::uint32_t>();
 
@@ -145,6 +147,7 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
     StoredState record;
 
     record.sequence_number = state.sequence_number;
+    record.manifest_fingerprint = state.manifest_fingerprint;
     record.interval_seconds = state.interval_seconds;
 
     record.low_battery_hold = state.low_battery_hold;
@@ -161,6 +164,7 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
     FrameState state;
 
     state.sequence_number = record.sequence_number;
+    state.manifest_fingerprint = record.manifest_fingerprint;
     state.interval_seconds = record.interval_seconds;
 
     state.low_battery_hold = record.low_battery_hold != 0;

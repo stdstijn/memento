@@ -26,7 +26,9 @@ public:
 
 private:
     Inkplate& inkplate;
-    bool initialized = false;
+
+    bool initialized;
+    bool power_requested;
 };
 
 } // namespace memento

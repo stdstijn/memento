@@ -13,39 +13,38 @@ void test_shuffle_bag_removal_keeps_indices_aligned();
 
 void test_shuffle_bag_draws_each_image_once_per_round()
 {
-    constexpr std::size_t image_counts[]{1, 2, 3, 7, 16, memento::max_images};
+    constexpr std::size_t image_counts[]{1, 2, 3, 4, 7, 16, memento::max_images};
 
     for (const std::size_t image_count : image_counts)
     {
         memento::ShownImages shown;
         etl::random_xorshift random(0x12345678U);
-        std::array<bool, memento::max_images> selected{};
-
-        for (std::size_t draw = 0; draw < image_count; ++draw)
+        etl::optional<std::size_t> current_index;
+        for (std::size_t round = 0; round < 5; ++round)
         {
-            const auto index =
-                memento::draw_from_shuffle_bag(shown, image_count, etl::nullopt, random);
+            std::array<bool, memento::max_images> selected{};
+            for (std::size_t draw = 0; draw < image_count; ++draw)
+            {
+                const auto index =
+                    memento::draw_from_shuffle_bag(shown, image_count, current_index, random);
 
-            TEST_ASSERT_TRUE(index.has_value());
-            TEST_ASSERT_TRUE(*index < image_count);
-            TEST_ASSERT_FALSE(selected[*index]);
+                TEST_ASSERT_TRUE(index.has_value());
+                TEST_ASSERT_TRUE(*index < image_count);
+                TEST_ASSERT_FALSE(selected[*index]);
+                TEST_ASSERT_EQUAL_UINT32(draw + 1, shown.count());
+                if (draw == 0 && current_index && image_count > 1)
+                {
+                    TEST_ASSERT_NOT_EQUAL(*current_index, *index);
+                }
 
-            selected[*index] = true;
-        }
+                selected[*index] = true;
+                current_index = index;
+            }
 
-        for (std::size_t index = 0; index < image_count; ++index)
-        {
-            TEST_ASSERT_TRUE(selected[index]);
-        }
-
-        constexpr std::size_t current_index = 0;
-        const auto next_index =
-            memento::draw_from_shuffle_bag(shown, image_count, current_index, random);
-
-        TEST_ASSERT_TRUE(next_index.has_value());
-        if (image_count > 1)
-        {
-            TEST_ASSERT_NOT_EQUAL(current_index, *next_index);
+            for (std::size_t index = 0; index < image_count; ++index)
+            {
+                TEST_ASSERT_TRUE(selected[index]);
+            }
         }
     }
 }

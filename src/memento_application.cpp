@@ -1,16 +1,21 @@
 #include "memento_application.hpp"
+#include "memento_wake_policy.hpp"
 
 #include "battery_monitor.hpp"
 #include "button_manager.hpp"
 #include "captive_portal.hpp"
+#include "collection_state.hpp"
 #include "image_manager.hpp"
 #include "inkplate_display.hpp"
+#include "manifest_repository.hpp"
 #include "power_manager.hpp"
 #include "rtc_manager.hpp"
 #include "sd_card_manager.hpp"
 #include "state_store.hpp"
 
 #include <Arduino.h>
+
+#include <limits>
 
 namespace memento
 {
@@ -19,6 +24,17 @@ namespace
 {
 
 constexpr char tag[] = "App";
+
+constexpr std::uint32_t cycle_watchdog_timeout_miliseconds = 120000;
+
+#ifdef MEMENTO_CYCLE_TEST_INTERVAL_SECONDS
+static_assert(
+    MEMENTO_CYCLE_TEST_INTERVAL_SECONDS > std::numeric_limits<std::uint32_t>::lowest(),
+    "Cycle test interval must be positive");
+static_assert(
+    MEMENTO_CYCLE_TEST_INTERVAL_SECONDS <= std::numeric_limits<std::uint32_t>::max(),
+    "Cycle test interval must fit uint32_t");
+#endif
 
 #ifdef MEMENTO_HARDWARE_POC
 constexpr std::uint32_t diagnostic_interval_seconds = 60;
@@ -34,6 +50,8 @@ MementoApplication::MementoApplication(
     ButtonManager& button_manager,
     RTCManager& rtc_clock,
     StateStore& state_store,
+    ManifestRepository& manifest_repository,
+    ImageManifest& image_manifest,
     ImageManager& image_manager,
     CaptivePortal& captive_portal,
     BatteryMonitor& battery_monitor)
@@ -43,12 +61,16 @@ MementoApplication::MementoApplication(
       button_manager(button_manager),
       rtc_clock(rtc_clock),
       state_store(state_store),
+      manifest_repository(manifest_repository),
+      image_manifest(image_manifest),
       image_manager(image_manager),
       captive_portal(captive_portal),
       battery_monitor(battery_monitor),
       wake_reason(WakeReason::Unknown),
       button_action(ButtonAction::None),
-      application_mode(ApplicationMode::SleepOnly)
+      application_mode(ApplicationMode::SleepOnly),
+      sleep_interval_seconds(default_interval_seconds),
+      cycle_watchdog_armed(false)
 {
 }
 
@@ -65,6 +87,24 @@ void MementoApplication::setup()
 
     ESP_LOGI(tag, "wake reason %s", wake_reason.c_str());
 
+#ifndef MEMENTO_HARDWARE_POC
+    application_mode = decide_mode();
+
+    if (application_mode != ApplicationMode::Cycle)
+    {
+        return;
+    }
+
+    cycle_watchdog_armed = power_manager.arm_watchdog(cycle_watchdog_timeout_miliseconds);
+
+    if (!cycle_watchdog_armed)
+    {
+        ESP_LOGE(tag, "cannot safely start cycle without watchdog; sleeping");
+        application_mode = ApplicationMode::SleepOnly;
+        return;
+    }
+#endif
+
     display.initialize();
 
     if (!sd_card_manager.initialize())
@@ -79,8 +119,6 @@ void MementoApplication::run()
     run_hardware_diagnostics();
     go_to_sleep(diagnostic_interval_seconds);
 #endif
-
-    application_mode = decide_mode();
 
     ESP_LOGI(tag, "running mode %s", application_mode.c_str());
 
@@ -102,68 +140,110 @@ void MementoApplication::run()
         }
     }
 
-    go_to_sleep(default_interval_seconds);
+    go_to_sleep(sleep_interval_seconds);
 }
 
 ApplicationMode MementoApplication::decide_mode()
 {
-    switch (wake_reason)
+    if (wake_reason == WakeReason::WatchdogReset)
     {
-        case WakeReason::Timer:
-        {
-            // TODO: A low-battery hold may turn this into a recheck-only wake.
-            return ApplicationMode::Cycle;
-        }
-        case WakeReason::Button:
-        {
-            if (button_action == ButtonAction::Long)
-            {
-                return ApplicationMode::Portal;
-            }
-            else
-            {
-                return ApplicationMode::Cycle;
-            }
-        }
-        case WakeReason::WatchdogReset:
-        {
-            ESP_LOGW(tag, "recovered from watchdog reset; skipping cycle");
-            return ApplicationMode::SleepOnly;
-        }
-        case WakeReason::PowerOn:
-        case WakeReason::Unknown:
-        {
-            return ApplicationMode::SleepOnly;
-        }
+        ESP_LOGW(tag, "recovered from watchdog reset; skipping hardware initialization and cycle");
     }
 
-    return ApplicationMode::SleepOnly;
+    return mode_for_wake(wake_reason, button_action);
 }
 
 void MementoApplication::run_cycle()
 {
     ESP_LOGD(tag, "cycle start");
 
-    // TODO:
-    // 1. Arm watchdog.
-    // 2. Read battery state and apply low-battery hysteresis.
-    // 3. Load persisted state.
-    // 4. Select and display the next image.
-    // 5. Save updated state.
-    // 6. Arm the next timer interval.
-    // 7. Disarm watchdog.
+    // TODO: Apply calibrated battery hysteresis to the persisted low_battery_hold flag.
+    // While holding, show a charge message once and use a recheck interval without photo refresh.
+    // TODO: Replace the temporary BMP loader with the agreed display-ready pixel format;
+    // keep conversion/dithering in image preparation and, later, portal uploads.
+
+    if (!sd_card_manager.is_initialized())
+    {
+        ESP_LOGE(tag, "cycle skipped: SD unavailable");
+        return;
+    }
+
+    FrameState state = state_store.load();
+
+    if (state.interval_seconds == 0)
+    {
+        ESP_LOGW(tag, "saved interval is zero; using default %u s", default_interval_seconds);
+        state.interval_seconds = default_interval_seconds;
+    }
+
+    sleep_interval_seconds = state.interval_seconds;
+#ifdef MEMENTO_CYCLE_TEST_INTERVAL_SECONDS
+    sleep_interval_seconds = MEMENTO_CYCLE_TEST_INTERVAL_SECONDS;
+    ESP_LOGW(tag, "validation-only sleep interval override: %u s", sleep_interval_seconds);
+#endif
+
+    ESP_LOGI(tag, "battery hold policy disabled");
+
+    if (!manifest_repository.load())
+    {
+        ESP_LOGE(tag, "cycle skipped: manifest could not be loaded");
+        return;
+    }
+    if (image_manifest.count() == 0)
+    {
+        ESP_LOGW(tag, "cycle skipped: manifest is empty");
+        return;
+    }
+    if (reconcile_collection(state, image_manifest))
+    {
+        ESP_LOGI(tag, "collection changed; shuffle progress reset");
+    }
+
+    FrameState candidate = state;
+    const ImageEntry* entry = image_manager.get_next_image(candidate);
+
+    if (!entry)
+    {
+        ESP_LOGE(tag, "cycle skipped: no image selected");
+        return;
+    }
+
+    ESP_LOGI(tag, "selected photo %s", entry->id.c_str());
+
+    if (!image_manager.display_image(*entry))
+    {
+        ESP_LOGE(
+            tag,
+            "photo %s failed; visible image and saved progress unchanged",
+            entry->id.c_str());
+        return;
+    }
+    if (!state_store.save(candidate))
+    {
+        ESP_LOGE(tag, "photo refreshed but state save failed; a later cycle may repeat");
+        return;
+    }
+
+    ESP_LOGI(
+        tag,
+        "cycle saved: image=%s shown=%u/%u interval=%u s",
+        candidate.current_image_id.c_str(),
+        static_cast<unsigned>(candidate.shown_images.count()),
+        static_cast<unsigned>(image_manifest.count()),
+        candidate.interval_seconds);
 }
 
 void MementoApplication::run_portal()
 {
-    ESP_LOGD(tag, "portal start");
+    // TODO: Initialize portal dependencies here; setup currently skips display/SD for this mode.
+    // TODO: Load saved settings and establish a hard deadline with an independent backstop
+    // before enabling the AP, DNS and webserver; enforce an inactivity timeout as well.
+    // TODO: Wire uploads, previews, deletion and interval settings. Publish converted image
+    // files and manifest updates recoverably, then reconcile and persist frame state.
+    // TODO: Tear down the webserver, DNS and Wi-Fi on every exit, and pass the saved interval
+    // to the existing centralized sleep path.
 
-    // TODO:
-    // 1. Set an independent portal deadline before enabling Wi-Fi.
-    // 2. Start the captive portal.
-    // 3. Run until inactive or the hard deadline is reached.
-    // 4. Stop the captive portal.
-    // 5. Arm the next cycle timer.
+    ESP_LOGW(tag, "portal not implemented in MVP; sleeping without advancing photo");
 }
 
 void MementoApplication::run_hardware_diagnostics()
@@ -225,6 +305,10 @@ void MementoApplication::run_hardware_diagnostics()
 
 [[noreturn]] void MementoApplication::go_to_sleep(std::uint32_t interval_seconds)
 {
+#if defined(MEMENTO_CYCLE_TEST_INTERVAL_SECONDS) && !defined(MEMENTO_HARDWARE_POC)
+    interval_seconds = MEMENTO_CYCLE_TEST_INTERVAL_SECONDS;
+#endif
+
     sd_card_manager.sleep();
 
     const bool button_released = !button_manager.is_pressed();
@@ -233,6 +317,16 @@ void MementoApplication::run_hardware_diagnostics()
     if (!configured)
     {
         ESP_LOGE(tag, "wake configuration failed; entering sleep with available sources");
+    }
+
+    if (cycle_watchdog_armed)
+    {
+        if (!power_manager.disarm_watchdog())
+        {
+            ESP_LOGE(tag, "cycle watchdog could not be disarmed");
+        }
+
+        cycle_watchdog_armed = false;
     }
 
     ESP_LOGI(tag, "entering deep sleep; requested timer interval=%u s", interval_seconds);

@@ -19,11 +19,9 @@ public:
 
     ImageManifest();
 
-    // Load manifest from SD card
-    bool load();
+    void clear();
 
-    // Persist manifest to SD card
-    bool persist();
+    [[nodiscard]] std::uint32_t fingerprint() const;
 
     // Add an image entry, returns false if the manifest is full
     [[nodiscard]] bool add(const ImageEntry& entry);

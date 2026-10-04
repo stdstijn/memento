@@ -27,6 +27,7 @@ struct ImageEntry
 [[nodiscard]] bool is_valid_image_id(etl::string_view id);
 
 [[nodiscard]] ImagePath raw_image_path(etl::string_view id);
+[[nodiscard]] ImagePath display_image_path(etl::string_view id);
 [[nodiscard]] ImagePath thumb_image_path(etl::string_view id);
 
 } // namespace memento

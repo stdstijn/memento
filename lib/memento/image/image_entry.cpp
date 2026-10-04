@@ -10,6 +10,7 @@ namespace
 
 constexpr etl::string_view raw_image_directory{"/memento/images/"};
 constexpr etl::string_view raw_image_extension{".raw"};
+constexpr etl::string_view display_image_extension{".bmp"};
 constexpr etl::string_view thumb_image_directory{"/memento/thumbs/"};
 constexpr etl::string_view thumb_image_extension{".thumb"};
 
@@ -66,6 +67,11 @@ bool is_valid_image_id(etl::string_view id)
 ImagePath raw_image_path(etl::string_view id)
 {
     return make_path(raw_image_directory, id, raw_image_extension);
+}
+
+ImagePath display_image_path(etl::string_view id)
+{
+    return make_path(raw_image_directory, id, display_image_extension);
 }
 
 ImagePath thumb_image_path(etl::string_view id)

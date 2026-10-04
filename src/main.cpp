@@ -6,6 +6,7 @@
 #include "image_manager.hpp"
 #include "image_manifest.hpp"
 #include "inkplate_display.hpp"
+#include "manifest_repository.hpp"
 #include "power_manager.hpp"
 #include "rtc_manager.hpp"
 #include "sd_card_manager.hpp"
@@ -40,7 +41,8 @@ memento::BatteryMonitor battery_monitor(inkplate);
 
 // Image management
 memento::ImageManifest image_manifest;
-memento::ImageManager image_manager(image_manifest);
+memento::ManifestRepository manifest_repository(sd_card_manager, image_manifest);
+memento::ImageManager image_manager(image_manifest, display, sd_card_manager);
 
 // UI/Portal
 memento::CaptivePortal captive_portal;
@@ -53,6 +55,8 @@ memento::MementoApplication application(
     button_manager,
     rtc_clock,
     state_store,
+    manifest_repository,
+    image_manifest,
     image_manager,
     captive_portal,
     battery_monitor);

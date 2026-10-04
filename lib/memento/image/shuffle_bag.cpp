@@ -47,24 +47,27 @@ etl::optional<std::size_t> draw_from_shuffle_bag(
 
     std::size_t unshown = count_unshown(shown, image_count);
 
+    etl::optional<std::size_t> excluded_index;
+
     if (unshown == 0)
     {
         shown.reset();
 
+        unshown = image_count;
+
         if (current_index && *current_index < image_count && image_count > 1)
         {
-            shown.set(*current_index);
-        }
+            --unshown;
 
-        unshown = count_unshown(shown, image_count);
+            excluded_index = current_index;
+        }
     }
 
-    std::size_t remaining =
-        random.range(0, static_cast<std::uint32_t>(unshown - 1));
+    std::size_t remaining = random.range(0, unshown - 1);
 
     for (std::size_t index = 0; index < image_count; ++index)
     {
-        if (shown.test(index))
+        if (shown.test(index) || (excluded_index && index == *excluded_index))
         {
             continue;
         }

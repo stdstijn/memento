@@ -1,4 +1,5 @@
 #include "image_manager.hpp"
+#include "display_bmp_loader.hpp"
 #include "shuffle_bag.hpp"
 
 #include <Arduino.h>
@@ -15,8 +16,13 @@ constexpr char tag[] = "ImageManager";
 
 } // namespace
 
-ImageManager::ImageManager(ImageManifest& manifest)
-    : manifest(manifest)
+ImageManager::ImageManager(
+    ImageManifest& manifest,
+    InkplateDisplay& display,
+    SDCardManager& sd_card_manager)
+    : manifest(manifest),
+      display(display),
+      sd_card_manager(sd_card_manager)
 {
 }
 
@@ -55,9 +61,11 @@ const ImageEntry* ImageManager::get_next_image(FrameState& state)
     return &entry;
 }
 
-void ImageManager::display_image(const ImageEntry& entry)
+bool ImageManager::display_image(const ImageEntry& entry)
 {
-    // TODO: Load image from raw_image_path(entry.id) and display via Inkplate
+    // TODO: Replace this temporary BMP path/loader with the final display-ready pixel format;
+    // conversion and dithering stay in image preparation/upload, not the wake cycle.
+    return display_bmp(display_image_path(entry.id).c_str(), sd_card_manager, display);
 }
 
 } // namespace memento

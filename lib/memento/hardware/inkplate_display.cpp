@@ -1,6 +1,7 @@
 #include "inkplate_display.hpp"
 
 #include <Arduino.h>
+#include <Inkplate.h>
 #include <etl/array.h>
 #include <etl/ranges.h>
 
@@ -11,6 +12,20 @@ namespace
 {
 
 constexpr char tag[] = "Display";
+
+constexpr etl::array colors{
+    INKPLATE_BLACK,
+    INKPLATE_WHITE,
+    INKPLATE_GREEN,
+    INKPLATE_BLUE,
+    INKPLATE_RED,
+    INKPLATE_YELLOW,
+    INKPLATE_ORANGE,
+};
+
+static_assert(
+    colors.size() == static_cast<std::size_t>(DisplayColor::Count),
+    "Display colors must match the panel palette");
 
 } // namespace
 
@@ -26,18 +41,33 @@ void InkplateDisplay::initialize()
     ESP_LOGD(tag, "initialized");
 }
 
+void InkplateDisplay::clear()
+{
+    inkplate.clearDisplay();
+}
+
+void InkplateDisplay::refresh()
+{
+    inkplate.display();
+}
+
+bool InkplateDisplay::draw_pixel(int x, int y, DisplayColor color)
+{
+    const auto index = static_cast<std::size_t>(color);
+
+    if (x < 0 || y < 0 || x >= inkplate.width() || y >= inkplate.height() || index >= colors.size())
+    {
+        ESP_LOGE(tag, "invalid pixel: x=%d y=%d color=%u", x, y, static_cast<unsigned>(index));
+        return false;
+    }
+
+    inkplate.drawPixel(x, y, colors[index]);
+
+    return true;
+}
+
 void InkplateDisplay::show_diagnostic_pattern()
 {
-    constexpr etl::array colors{
-        INKPLATE_BLACK,
-        INKPLATE_WHITE,
-        INKPLATE_GREEN,
-        INKPLATE_BLUE,
-        INKPLATE_RED,
-        INKPLATE_YELLOW,
-        INKPLATE_ORANGE,
-    };
-
     inkplate.clearDisplay();
 
     const int display_width_pixel = inkplate.width();

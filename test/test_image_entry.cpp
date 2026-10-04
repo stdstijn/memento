@@ -30,9 +30,11 @@ void test_image_id_validation_covers_boundaries_and_invalid_characters()
 void test_image_paths_are_derived_from_ids()
 {
     const auto raw_path = memento::raw_image_path("abc_01");
+    const auto display_path = memento::display_image_path("abc_01");
     const auto thumbnail_path = memento::thumb_image_path("abc_01");
 
     TEST_ASSERT_EQUAL_STRING("/memento/images/abc_01.raw", raw_path.c_str());
+    TEST_ASSERT_EQUAL_STRING("/memento/images/abc_01.bmp", display_path.c_str());
     TEST_ASSERT_EQUAL_STRING("/memento/thumbs/abc_01.thumb", thumbnail_path.c_str());
 
     const std::string maximum_id(memento::max_image_id_length, 'a');
@@ -42,6 +44,9 @@ void test_image_paths_are_derived_from_ids()
         memento::thumb_image_path(etl::string_view(maximum_id.data(), maximum_id.size()));
 
     TEST_ASSERT_LESS_OR_EQUAL(memento::max_image_path_length, maximum_path.size());
+    TEST_ASSERT_LESS_OR_EQUAL(
+        memento::max_image_path_length,
+        memento::display_image_path(etl::string_view(maximum_id.data(), maximum_id.size())).size());
     TEST_ASSERT_LESS_OR_EQUAL(memento::max_image_path_length, maximum_thumbnail_path.size());
 }
 

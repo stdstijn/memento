@@ -12,6 +12,8 @@ class ButtonManager;
 class RTCManager;
 class StateStore;
 class ImageManager;
+class ImageManifest;
+class ManifestRepository;
 class CaptivePortal;
 class BatteryMonitor;
 class SDCardManager;
@@ -27,6 +29,8 @@ public:
         ButtonManager& button_manager,
         RTCManager& rtc_clock,
         StateStore& state_store,
+        ManifestRepository& manifest_repository,
+        ImageManifest& image_manifest,
         ImageManager& image_manager,
         CaptivePortal& captive_portal,
         BatteryMonitor& battery_monitor);
@@ -56,6 +60,8 @@ private:
     ButtonManager& button_manager;
     RTCManager& rtc_clock;
     StateStore& state_store;
+    ManifestRepository& manifest_repository;
+    ImageManifest& image_manifest;
     ImageManager& image_manager;
     CaptivePortal& captive_portal;
     BatteryMonitor& battery_monitor;
@@ -63,6 +69,9 @@ private:
     WakeReason wake_reason;
     ButtonAction button_action;
     ApplicationMode application_mode;
+
+    std::uint32_t sleep_interval_seconds;
+    bool cycle_watchdog_armed;
 };
 
 } // namespace memento

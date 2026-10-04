@@ -11,7 +11,7 @@ void test_state_codec_round_trips_and_uses_documented_layout();
 void test_state_codec_preserves_all_shown_image_bits();
 void test_state_codec_round_trips_empty_and_maximum_length_ids();
 void test_state_codec_rejects_invalid_records();
-void test_state_codec_accepts_noncanonical_fields();
+void test_state_codec_accepts_nonzero_padding_before_final_nul();
 void test_crc32_matches_standard_check_value();
 
 namespace
@@ -83,18 +83,19 @@ void test_state_codec_round_trips_and_uses_documented_layout()
     original.current_image_id = "holiday_01";
     original.interval_seconds = 12345;
     original.sequence_number = 0x12345678U;
+    original.manifest_fingerprint = 0x89ABCDEFU;
     original.low_battery_hold = true;
     original.shown_images.set(0);
     original.shown_images.set(7);
 
     const memento::EncodedState encoded = memento::encode_state(original);
 
-    TEST_ASSERT_EQUAL_UINT32(104, encoded.size());
+    TEST_ASSERT_EQUAL_UINT32(108, encoded.size());
     TEST_ASSERT_EQUAL_UINT8(0x4F, encoded[0]);
     TEST_ASSERT_EQUAL_UINT8(0x4D, encoded[1]);
     TEST_ASSERT_EQUAL_UINT8(0x45, encoded[2]);
     TEST_ASSERT_EQUAL_UINT8(0x4D, encoded[3]);
-    TEST_ASSERT_EQUAL_UINT8(2, encoded[4]);
+    TEST_ASSERT_EQUAL_UINT8(3, encoded[4]);
     TEST_ASSERT_EQUAL_UINT8(0, encoded[5]);
     TEST_ASSERT_EQUAL_UINT8(0x78, encoded[8]);
     TEST_ASSERT_EQUAL_UINT8(0x56, encoded[9]);
@@ -105,8 +106,12 @@ void test_state_codec_round_trips_and_uses_documented_layout()
     TEST_ASSERT_EQUAL_UINT8(1, encoded[16]);
     TEST_ASSERT_EQUAL_UINT8('h', encoded[20]);
     TEST_ASSERT_EQUAL_UINT8(0x81, encoded[84]);
+    TEST_ASSERT_EQUAL_UINT8(0xEF, encoded[100]);
+    TEST_ASSERT_EQUAL_UINT8(0xCD, encoded[101]);
+    TEST_ASSERT_EQUAL_UINT8(0xAB, encoded[102]);
+    TEST_ASSERT_EQUAL_UINT8(0x89, encoded[103]);
     TEST_ASSERT_EQUAL_UINT32(
-        calculate_standard_crc32(encoded.data(), 100),
+        calculate_standard_crc32(encoded.data(), 104),
         get_stored_checksum(encoded));
 
     const auto decoded = memento::decode_state(encoded);
@@ -115,6 +120,7 @@ void test_state_codec_round_trips_and_uses_documented_layout()
     TEST_ASSERT_EQUAL_STRING(original.current_image_id.c_str(), decoded->current_image_id.c_str());
     TEST_ASSERT_EQUAL_UINT32(original.interval_seconds, decoded->interval_seconds);
     TEST_ASSERT_EQUAL_UINT32(original.sequence_number, decoded->sequence_number);
+    TEST_ASSERT_EQUAL_UINT32(original.manifest_fingerprint, decoded->manifest_fingerprint);
     TEST_ASSERT_EQUAL(original.low_battery_hold, decoded->low_battery_hold);
     TEST_ASSERT_TRUE(original.shown_images == decoded->shown_images);
 }
@@ -183,13 +189,33 @@ void test_state_codec_rejects_invalid_records()
     TEST_ASSERT_TRUE(has_decode_error(bad_magic, "BadMagic"));
 
     auto old_version = valid;
-    old_version[4] = 1;
+    old_version[4] = 2;
     rewrite_checksum(old_version);
     TEST_ASSERT_TRUE(has_decode_error(old_version, "UnsupportedVersion"));
 
     auto bad_checksum = valid;
     bad_checksum[20] ^= 0x01;
     TEST_ASSERT_TRUE(has_decode_error(bad_checksum, "ChecksumMismatch"));
+
+    auto invalid_flag = valid;
+    invalid_flag[16] = 2;
+    rewrite_checksum(invalid_flag);
+    TEST_ASSERT_TRUE(has_decode_error(invalid_flag, "InvalidField"));
+
+    auto invalid_reserved_word = valid;
+    invalid_reserved_word[6] = 1;
+    rewrite_checksum(invalid_reserved_word);
+    TEST_ASSERT_TRUE(has_decode_error(invalid_reserved_word, "InvalidField"));
+
+    auto invalid_reserved_bytes = valid;
+    invalid_reserved_bytes[19] = 1;
+    rewrite_checksum(invalid_reserved_bytes);
+    TEST_ASSERT_TRUE(has_decode_error(invalid_reserved_bytes, "InvalidField"));
+
+    auto invalid_final_byte = valid;
+    invalid_final_byte[83] = 'x';
+    rewrite_checksum(invalid_final_byte);
+    TEST_ASSERT_TRUE(has_decode_error(invalid_final_byte, "InvalidField"));
 
     auto unterminated_image_id = valid;
     for (std::size_t index = 20; index < 84; ++index)
@@ -200,19 +226,15 @@ void test_state_codec_rejects_invalid_records()
     TEST_ASSERT_TRUE(has_decode_error(unterminated_image_id, "InvalidField"));
 }
 
-void test_state_codec_accepts_noncanonical_fields()
+void test_state_codec_accepts_nonzero_padding_before_final_nul()
 {
     auto encoded = make_valid_record();
-    encoded[6] = 1;
-    encoded[19] = 1;
-    encoded[16] = 2;
     encoded[30] = 'x';
-    encoded[83] = 'x';
     rewrite_checksum(encoded);
 
     const auto decoded = memento::decode_state(encoded);
     TEST_ASSERT_TRUE(decoded.has_value());
-    TEST_ASSERT_TRUE(decoded->low_battery_hold);
+    TEST_ASSERT_FALSE(decoded->low_battery_hold);
     TEST_ASSERT_EQUAL_STRING("image_01", decoded->current_image_id.c_str());
 }
 
@@ -230,6 +252,6 @@ void run_state_codec_tests()
     RUN_TEST(test_state_codec_preserves_all_shown_image_bits);
     RUN_TEST(test_state_codec_round_trips_empty_and_maximum_length_ids);
     RUN_TEST(test_state_codec_rejects_invalid_records);
-    RUN_TEST(test_state_codec_accepts_noncanonical_fields);
+    RUN_TEST(test_state_codec_accepts_nonzero_padding_before_final_nul);
     RUN_TEST(test_crc32_matches_standard_check_value);
 }

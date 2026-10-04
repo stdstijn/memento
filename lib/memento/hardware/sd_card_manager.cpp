@@ -14,12 +14,15 @@ constexpr char tag[] = "SD";
 
 SDCardManager::SDCardManager(Inkplate& inkplate)
     : inkplate(inkplate),
-      initialized(false)
+      initialized(false),
+      power_requested(false)
 {
 }
 
 bool SDCardManager::initialize()
 {
+    power_requested = true;
+
     if (!inkplate.sdCardInit())
     {
         ESP_LOGE(tag, "card init failed");
@@ -46,13 +49,15 @@ SdFat& SDCardManager::get_filesystem()
 
 void SDCardManager::sleep()
 {
-    if (!initialized)
+    if (!power_requested)
     {
         return;
     }
 
     inkplate.sdCardSleep();
+
     initialized = false;
+    power_requested = false;
 
     ESP_LOGD(tag, "card powered down");
 }

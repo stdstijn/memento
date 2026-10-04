@@ -1,6 +1,7 @@
 #include "state_store.hpp"
 #include "sd_card_manager.hpp"
 #include "state_codec.hpp"
+#include "state_sequence.hpp"
 
 #include <Arduino.h>
 
@@ -22,11 +23,6 @@ constexpr char slot_b_path[] = "/memento/state_b.bin";
 FrameState default_state()
 {
     return {};
-}
-
-[[nodiscard]] bool sequence_is_newer(std::uint32_t lhs, std::uint32_t rhs)
-{
-    return static_cast<std::int32_t>(lhs - rhs) > 0;
 }
 
 } // namespace
@@ -121,6 +117,12 @@ bool StateStore::save(const FrameState& state)
         return false;
     }
 
+    ESP_LOGI(
+        tag,
+        "saved sequence %u to %s",
+        state_to_write.sequence_number,
+        slot_path(target_slot));
+
     return true;
 }
 
@@ -146,7 +148,7 @@ StateStore::SlotResult StateStore::read_slot(Slot slot)
     {
         ESP_LOGW(
             tag,
-            "%s has size %u, expected %u",
+            "%s incompatible/corrupt size %u, expected %u; progress will reset if no valid slot",
             path,
             static_cast<unsigned>(file.size()),
             static_cast<unsigned>(encoded_state_size));
@@ -158,13 +160,12 @@ StateStore::SlotResult StateStore::read_slot(Slot slot)
 
     EncodedState encoded{};
 
-    const std::size_t bytes_read = file.read(encoded.data(), encoded.size());
+    const int bytes_read = file.read(encoded.data(), encoded.size());
+    const bool closed = file.close();
 
-    file.close();
-
-    if (bytes_read != encoded.size())
+    if (bytes_read != static_cast<int>(encoded.size()) || !closed)
     {
-        ESP_LOGW(tag, "short read on %s", path);
+        ESP_LOGW(tag, "read/close failed on %s", path);
         return etl::unexpected<SlotError>(SlotError::Unreadable);
     }
 
@@ -202,8 +203,14 @@ bool StateStore::write_slot(Slot slot, const FrameState& state)
 
     const std::size_t bytes_written = file.write(encoded.data(), encoded.size());
 
-    file.flush();
-    file.close();
+    const bool synced = file.sync();
+    const bool closed = file.close();
+
+    if (!synced || !closed)
+    {
+        ESP_LOGE(tag, "sync/close failed for %s", path);
+        return false;
+    }
 
     if (bytes_written != encoded.size())
     {

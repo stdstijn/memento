@@ -1,6 +1,7 @@
 #include "image_manifest.hpp"
 
 #include <etl/algorithm.h>
+#include <etl/crc32.h>
 
 namespace memento
 {
@@ -9,16 +10,23 @@ ImageManifest::ImageManifest()
 {
 }
 
-bool ImageManifest::load()
+void ImageManifest::clear()
 {
-    // TODO: Load manifest from /memento/manifest.json or similar
-    return true;
+    entries.clear();
 }
 
-bool ImageManifest::persist()
+std::uint32_t ImageManifest::fingerprint() const
 {
-    // TODO: Save manifest to /memento/manifest.json
-    return true;
+    etl::crc32 crc;
+    crc.add(std::uint8_t{1});
+
+    for (const auto& entry : entries)
+    {
+        crc.add(entry.id.begin(), entry.id.end());
+        crc.add(std::uint8_t{0});
+    }
+
+    return crc.value();
 }
 
 bool ImageManifest::add(const ImageEntry& entry)
