@@ -1,28 +1,23 @@
 #include "collection_state.hpp"
 #include "display_bmp.hpp"
-#include "manifest_parser.hpp"
+#include "image_manifest.hpp"
 
 #include <unity.h>
 
-#include <string>
+#include <initializer_list>
 
 namespace
 {
 
-etl::expected<void, memento::ManifestError> parse(
-    memento::ImageManifest& manifest,
-    const std::string& text)
+void fill(memento::ImageManifest& manifest, std::initializer_list<const char*> ids)
 {
-    memento::ManifestParser parser(manifest);
-    for (const char byte : text)
+    manifest.clear();
+    for (const char* id : ids)
     {
-        const auto result = parser.append(byte);
-        if (!result)
-        {
-            return result;
-        }
+        memento::ImageEntry entry;
+        entry.id = id;
+        TEST_ASSERT_TRUE(manifest.add(entry));
     }
-    return parser.finish();
 }
 
 void put_u32(
@@ -61,92 +56,23 @@ bool valid_header(const etl::array<std::uint8_t, memento::bmp_header_size>& head
 
 } // namespace
 
-void test_manifest_parser_validates_header_ids_and_termination()
+void test_manifest_fingerprint_follows_ordered_ids()
 {
     memento::ImageManifest manifest;
-    TEST_ASSERT_TRUE(parse(manifest, "MEMENTO_MANIFEST_V1\nfirst\nsecond\n").has_value());
-    TEST_ASSERT_EQUAL_UINT32(2, manifest.count());
-    TEST_ASSERT_EQUAL_STRING("first", manifest.list()[0].id.c_str());
-    TEST_ASSERT_EQUAL_STRING("second", manifest.list()[1].id.c_str());
-    TEST_ASSERT_TRUE(parse(manifest, "MEMENTO_MANIFEST_V1\n").has_value());
-    TEST_ASSERT_EQUAL_UINT32(0, manifest.count());
-
-    const std::string invalid[]{"",
-        "MEMENTO_MANIFEST_V2\n",
-        "MEMENTO_MANIFEST_V1",
-        "MEMENTO_MANIFEST_V1\nfirst",
-        "MEMENTO_MANIFEST_V1\n\n",
-        "MEMENTO_MANIFEST_V1\nfirst\nfirst\n",
-        "MEMENTO_MANIFEST_V1\n../unsafe\n",
-        "MEMENTO_MANIFEST_V1\nwhite space\n",
-        "MEMENTO_MANIFEST_V1\r\nfirst\r\n",
-        "MEMENTO_MANIFEST_V1\n" + std::string("ab\0cd", 5) + "\n",
-        "MEMENTO_MANIFEST_V1\n" + std::string(memento::max_image_id_length + 1, 'x') + "\n"};
-    for (const auto& text : invalid)
-    {
-        TEST_ASSERT_FALSE(parse(manifest, text).has_value());
-    }
-}
-
-void test_manifest_parser_capacity_and_fingerprint_order()
-{
-    memento::ImageManifest manifest;
-    std::string text = "MEMENTO_MANIFEST_V1\n";
-    for (std::size_t index = 0; index < memento::max_images; ++index)
-    {
-        text += "image" + std::to_string(index) + "\n";
-    }
-    TEST_ASSERT_TRUE(parse(manifest, text).has_value());
-    TEST_ASSERT_EQUAL_UINT32(memento::max_images, manifest.count());
-    TEST_ASSERT_FALSE(parse(manifest, text + "overflow\n").has_value());
-
-    TEST_ASSERT_TRUE(parse(manifest, "MEMENTO_MANIFEST_V1\nfirst\nsecond\n").has_value());
+    fill(manifest, {"first", "second"});
     const auto original = manifest.fingerprint();
-    TEST_ASSERT_TRUE(parse(manifest, "MEMENTO_MANIFEST_V1\nfirst\nsecond\n").has_value());
+    fill(manifest, {"first", "second"});
     TEST_ASSERT_EQUAL_HEX32(original, manifest.fingerprint());
-    TEST_ASSERT_TRUE(parse(manifest, "MEMENTO_MANIFEST_V1\nsecond\nfirst\n").has_value());
+    fill(manifest, {"second", "first"});
     TEST_ASSERT_NOT_EQUAL(original, manifest.fingerprint());
-    TEST_ASSERT_TRUE(parse(manifest, "MEMENTO_MANIFEST_V1\nfirst\n").has_value());
+    fill(manifest, {"first"});
     TEST_ASSERT_NOT_EQUAL(original, manifest.fingerprint());
-    TEST_ASSERT_TRUE(parse(
-        manifest,
-        "MEMENTO_MANIFEST_V1\n" + std::string(memento::max_image_id_length, 'x') + "\n")
-            .has_value());
-}
-
-void test_manifest_errors_expose_etl_names()
-{
-    memento::ImageManifest manifest;
-    const auto version = parse(manifest, "MEMENTO_MANIFEST_V2\n");
-    TEST_ASSERT_FALSE(version.has_value());
-    TEST_ASSERT_EQUAL_STRING("UnsupportedVersion", version.error().c_str());
-
-    const auto invalid = parse(manifest, "MEMENTO_MANIFEST_V1\n../unsafe\n");
-    TEST_ASSERT_FALSE(invalid.has_value());
-    TEST_ASSERT_EQUAL_STRING("InvalidId", invalid.error().c_str());
-
-    const auto duplicate = parse(manifest, "MEMENTO_MANIFEST_V1\nfirst\nfirst\n");
-    TEST_ASSERT_FALSE(duplicate.has_value());
-    TEST_ASSERT_EQUAL_STRING("DuplicateId", duplicate.error().c_str());
-
-    const auto truncated = parse(manifest, "MEMENTO_MANIFEST_V1\nfirst");
-    TEST_ASSERT_FALSE(truncated.has_value());
-    TEST_ASSERT_EQUAL_STRING("Truncated", truncated.error().c_str());
-
-    std::string text = "MEMENTO_MANIFEST_V1\n";
-    for (std::size_t index = 0; index <= memento::max_images; ++index)
-    {
-        text += "image" + std::to_string(index) + "\n";
-    }
-    const auto full = parse(manifest, text);
-    TEST_ASSERT_FALSE(full.has_value());
-    TEST_ASSERT_EQUAL_STRING("Full", full.error().c_str());
 }
 
 void test_collection_change_resets_only_collection_progress()
 {
     memento::ImageManifest manifest;
-    TEST_ASSERT_TRUE(parse(manifest, "MEMENTO_MANIFEST_V1\nfirst\nsecond\n").has_value());
+    fill(manifest, {"first", "second"});
     memento::FrameState state;
     state.interval_seconds = 60;
     state.sequence_number = 5;
@@ -160,7 +86,7 @@ void test_collection_change_resets_only_collection_progress()
     state.shown_images.set(1);
     TEST_ASSERT_FALSE(memento::reconcile_collection(state, manifest));
     TEST_ASSERT_TRUE(state.shown_images.test(1));
-    TEST_ASSERT_TRUE(parse(manifest, "MEMENTO_MANIFEST_V1\nfirst\n").has_value());
+    fill(manifest, {"first"});
     TEST_ASSERT_TRUE(memento::reconcile_collection(state, manifest));
     TEST_ASSERT_TRUE(state.current_image_id.empty());
     TEST_ASSERT_TRUE(state.shown_images.none());
@@ -214,9 +140,7 @@ void test_photo_colors_require_exact_preconverted_palette()
 
 void run_photo_cycle_tests()
 {
-    RUN_TEST(test_manifest_parser_validates_header_ids_and_termination);
-    RUN_TEST(test_manifest_parser_capacity_and_fingerprint_order);
-    RUN_TEST(test_manifest_errors_expose_etl_names);
+    RUN_TEST(test_manifest_fingerprint_follows_ordered_ids);
     RUN_TEST(test_collection_change_resets_only_collection_progress);
     RUN_TEST(test_bmp_contract_rejects_unsupported_and_truncated_headers);
     RUN_TEST(test_photo_colors_require_exact_preconverted_palette);

@@ -5,9 +5,9 @@
 #include "button_manager.hpp"
 #include "captive_portal.hpp"
 #include "collection_state.hpp"
+#include "image_directory.hpp"
 #include "image_manager.hpp"
 #include "inkplate_display.hpp"
-#include "manifest_repository.hpp"
 #include "power_manager.hpp"
 #include "rtc_manager.hpp"
 #include "sd_card_manager.hpp"
@@ -50,7 +50,7 @@ MementoApplication::MementoApplication(
     ButtonManager& button_manager,
     RTCManager& rtc_clock,
     StateStore& state_store,
-    ManifestRepository& manifest_repository,
+    ImageDirectory& image_directory,
     ImageManifest& image_manifest,
     ImageManager& image_manager,
     CaptivePortal& captive_portal,
@@ -61,7 +61,7 @@ MementoApplication::MementoApplication(
       button_manager(button_manager),
       rtc_clock(rtc_clock),
       state_store(state_store),
-      manifest_repository(manifest_repository),
+      image_directory(image_directory),
       image_manifest(image_manifest),
       image_manager(image_manager),
       captive_portal(captive_portal),
@@ -184,14 +184,14 @@ void MementoApplication::run_cycle()
 
     ESP_LOGI(tag, "battery hold policy disabled");
 
-    if (!manifest_repository.load())
+    if (!image_directory.load())
     {
-        ESP_LOGE(tag, "cycle skipped: manifest could not be loaded");
+        ESP_LOGE(tag, "cycle skipped: images could not be listed");
         return;
     }
     if (image_manifest.count() == 0)
     {
-        ESP_LOGW(tag, "cycle skipped: manifest is empty");
+        ESP_LOGW(tag, "cycle skipped: no images");
         return;
     }
     if (reconcile_collection(state, image_manifest))

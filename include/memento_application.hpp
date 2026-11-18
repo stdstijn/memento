@@ -13,7 +13,7 @@ class RTCManager;
 class StateStore;
 class ImageManager;
 class ImageManifest;
-class ManifestRepository;
+class ImageDirectory;
 class CaptivePortal;
 class BatteryMonitor;
 class SDCardManager;
@@ -29,7 +29,7 @@ public:
         ButtonManager& button_manager,
         RTCManager& rtc_clock,
         StateStore& state_store,
-        ManifestRepository& manifest_repository,
+        ImageDirectory& image_directory,
         ImageManifest& image_manifest,
         ImageManager& image_manager,
         CaptivePortal& captive_portal,
@@ -60,7 +60,7 @@ private:
     ButtonManager& button_manager;
     RTCManager& rtc_clock;
     StateStore& state_store;
-    ManifestRepository& manifest_repository;
+    ImageDirectory& image_directory;
     ImageManifest& image_manifest;
     ImageManager& image_manager;
     CaptivePortal& captive_portal;
