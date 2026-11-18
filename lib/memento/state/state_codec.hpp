@@ -15,30 +15,31 @@ namespace memento
 /**
  * On-disk state record (mirrored field by field by StoredState in state_codec.cpp).
  * Multi-byte integers are little-endian; CRC-32/ISO-HDLC
- * (poly 0x04C11DB7, init/xorout 0xFFFFFFFF, reflected input/output) covers bytes [0, 104).
+ * (poly 0x04C11DB7, init/xorout 0xFFFFFFFF, reflected input/output) covers bytes [0, 124).
  *
  * Offset  Size  Field                 Encoding
  *      0     4  magic                 u32 0x4D454D4F, stored as bytes 4F 4D 45 4D
- *      4     2  version               u16, currently 3
+ *      4     2  version               u16, currently 4
  *      6     2  reserved              u16, zero
  *      8     4  sequence_number       u32
  *     12     4  interval_seconds      u32
  *     16     1  low_battery_hold      u8, 0 or 1
  *     17     3  reserved              zero
- *     20    64  current_image_id      ASCII, NUL terminated and zero padded
- *     84    16  shown_images          bit i is byte i/8, bit i%8 (least-significant bit first)
- *    100     4  manifest_fingerprint  CRC-32 of manifest version and ordered NUL-delimited IDs
- *    104     4  checksum              CRC-32 of bytes [0, 104), little-endian
- *    108       End of record
+ *     20    33  current_image_id      ASCII, NUL terminated and zero padded
+ *     53     3  reserved              zero
+ *     56    64  shown_images          bit i is byte i/8, bit i%8 (least-significant bit first)
+ *    120     4  manifest_fingerprint  CRC-32 of manifest version and ordered NUL-delimited IDs
+ *    124     4  checksum              CRC-32 of bytes [0, 124), little-endian
+ *    128       End of record
  *
  * Decoder requires zero reserved fields, a 0/1 flag, and a NUL in the final ID byte.
  * Nonzero bytes after an earlier NUL are ignored. Older state versions reset to defaults.
  */
 
 inline constexpr std::uint32_t state_magic = 0x4D454D4F; // "MEMO"
-inline constexpr std::uint16_t state_version = 3;
+inline constexpr std::uint16_t state_version = 4;
 
-inline constexpr std::size_t encoded_state_size = 108;
+inline constexpr std::size_t encoded_state_size = 128;
 
 using EncodedState = etl::array<std::uint8_t, encoded_state_size>;
 

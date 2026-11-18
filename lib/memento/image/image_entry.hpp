@@ -23,7 +23,7 @@ struct ImageEntry
     std::uint32_t uploaded_at = 0;
 };
 
-// Ids end up in file paths: 1-63 characters from [A-Za-z0-9_-] only.
+// Ids end up in file paths: 1-32 characters from [A-Za-z0-9_-] only.
 [[nodiscard]] bool is_valid_image_id(etl::string_view id);
 
 [[nodiscard]] ImagePath raw_image_path(etl::string_view id);

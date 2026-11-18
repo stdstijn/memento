@@ -33,6 +33,7 @@ struct StoredState
     ReservedBytes reserved_bytes{};
 
     StoredImageId current_image_id{}; // NUL terminated, zero padded
+    ReservedBytes reserved_after_image_id{};
     StoredShownImages shown_images{}; // bit i = byte i/8, bit i%8
     std::uint32_t manifest_fingerprint = 0;
 
@@ -67,6 +68,9 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
     writer.write_unchecked(record.reserved_bytes.data(), record.reserved_bytes.size());
 
     writer.write_unchecked(record.current_image_id.data(), record.current_image_id.size());
+    writer.write_unchecked(
+        record.reserved_after_image_id.data(),
+        record.reserved_after_image_id.size());
     writer.write_unchecked(record.shown_images.data(), record.shown_images.size());
     writer.write_unchecked(record.manifest_fingerprint);
 
@@ -102,6 +106,7 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
     read_array(record.reserved_bytes);
 
     read_array(record.current_image_id);
+    read_array(record.reserved_after_image_id);
     read_array(record.shown_images);
     record.manifest_fingerprint = reader.read_unchecked<std::uint32_t>();
 
@@ -178,9 +183,11 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
 
 [[nodiscard]] bool has_valid_fields(const StoredState& record)
 {
-    const bool reserved_are_zero =
-        record.reserved_word == 0 &&
-        etl::ranges::all_of(record.reserved_bytes, [](std::uint8_t byte) { return byte == 0; });
+    const auto is_zero = [](std::uint8_t byte) { return byte == 0; };
+
+    const bool reserved_are_zero = record.reserved_word == 0 &&
+                                   etl::ranges::all_of(record.reserved_bytes, is_zero) &&
+                                   etl::ranges::all_of(record.reserved_after_image_id, is_zero);
 
     const bool flag_is_boolean = record.low_battery_hold <= 1;
 
