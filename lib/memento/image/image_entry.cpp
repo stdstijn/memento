@@ -26,8 +26,7 @@ static_assert(
 
 [[nodiscard]] bool is_valid_image_id_character(char character)
 {
-    return (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') ||
-           (character >= '0' && character <= '9') || character == '-' || character == '_';
+    return (character >= 'a' && character <= 'z') || (character >= '0' && character <= '9');
 }
 
 [[nodiscard]] ImagePath make_path(
@@ -72,6 +71,24 @@ ImagePath raw_image_path(etl::string_view id)
 ImagePath display_image_path(etl::string_view id)
 {
     return make_path(raw_image_directory, id, display_image_extension);
+}
+
+etl::optional<ImageId> image_id_from_display_file_name(etl::string_view file_name)
+{
+    if (!file_name.ends_with(display_image_extension))
+    {
+        return etl::nullopt;
+    }
+
+    const etl::string_view id =
+        file_name.substr(0, file_name.size() - display_image_extension.size());
+
+    if (!is_valid_image_id(id))
+    {
+        return etl::nullopt;
+    }
+
+    return ImageId(id.data(), id.size());
 }
 
 ImagePath thumb_image_path(etl::string_view id)

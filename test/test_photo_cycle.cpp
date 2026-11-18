@@ -94,7 +94,7 @@ void test_manifest_parser_capacity_and_fingerprint_order()
     std::string text = "MEMENTO_MANIFEST_V1\n";
     for (std::size_t index = 0; index < memento::max_images; ++index)
     {
-        text += "image_" + std::to_string(index) + "\n";
+        text += "image" + std::to_string(index) + "\n";
     }
     TEST_ASSERT_TRUE(parse(manifest, text).has_value());
     TEST_ASSERT_EQUAL_UINT32(memento::max_images, manifest.count());
@@ -136,7 +136,7 @@ void test_manifest_errors_expose_etl_names()
     std::string text = "MEMENTO_MANIFEST_V1\n";
     for (std::size_t index = 0; index <= memento::max_images; ++index)
     {
-        text += "image_" + std::to_string(index) + "\n";
+        text += "image" + std::to_string(index) + "\n";
     }
     const auto full = parse(manifest, text);
     TEST_ASSERT_FALSE(full.has_value());

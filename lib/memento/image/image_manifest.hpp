@@ -26,6 +26,10 @@ public:
     // Add an image entry, returns false if the manifest is full
     [[nodiscard]] bool add(const ImageEntry& entry);
 
+    // Insert an entry keeping entries sorted by id; an id that is already present is not added
+    // again. When full, the largest id is dropped (possibly the new entry) and false is returned.
+    [[nodiscard]] bool insert_sorted(const ImageEntry& entry);
+
     // Remove an image by id, returns the index it had if found and removed
     etl::optional<std::size_t> remove(etl::string_view id);
 
