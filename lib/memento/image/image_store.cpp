@@ -43,7 +43,8 @@ etl::expected<ImageEntry, ImageStoreError> ImageStore::add_image(
         return Unexpected(ImageStoreError::DuplicateId);
     }
 
-    // TODO: Verify raw_image_path(id) and thumb_image_path(id) exist on the SD card
+    // TODO: Portal: write the display image file first, then update the stored collection
+    // fingerprint so the next wake keeps the shuffle round.
     ImageEntry entry;
     entry.id.assign(id.data(), id.size());
     entry.size_bytes = size_bytes;
@@ -74,7 +75,7 @@ etl::expected<void, ImageStoreError> ImageStore::delete_image(
         return Unexpected(ImageStoreError::LastImage);
     }
 
-    // TODO: Delete files from SD card
+    // TODO: Portal: delete the display image file and update the stored collection fingerprint.
 
     const etl::optional<std::size_t> deleted_index = manifest.remove(id);
     if (!deleted_index)

@@ -40,7 +40,7 @@ class ImageStore
 public:
     ImageStore(ImageManifest& manifest);
 
-    // Register a new image whose raw and thumb files are stored at the paths derived from `id`
+    // Register a new image in the collection
     etl::expected<ImageEntry, ImageStoreError> add_image(
         etl::string_view id,
         std::uint32_t size_bytes,
