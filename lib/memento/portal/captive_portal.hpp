@@ -1,6 +1,9 @@
 #pragma once
 
+#include <DNSServer.h>
 #include <WebServer.h>
+
+#include <cstdint>
 
 namespace memento
 {
@@ -10,11 +13,16 @@ class CaptivePortal
 public:
     CaptivePortal();
 
-    // Starts the WPA2 access point and the web server; returns false when the AP did not start.
+    // Starts the WPA2 access point, DNS for every name and the web server; returns false when the
+    // AP or DNS did not start.
     [[nodiscard]] bool start(const char* ssid, const char* password);
 
-    // Serves at most one pending request; call it on every session loop iteration.
+    // Serves at most one pending DNS query and HTTP request; call it on every session loop
+    // iteration.
     void handle();
+
+    // The `millis()` of the last HTTP request, or of the start when none arrived yet.
+    [[nodiscard]] std::uint32_t last_request_milliseconds() const;
 
     // Stops the web server and turns Wi-Fi off; safe to call after a failed start.
     void stop();
@@ -22,7 +30,14 @@ public:
 private:
     void serve_hello_page();
 
+    // Captive-portal probes ask for other names and paths; sending them to the page lets the phone
+    // offer a sign-in pop-up.
+    void redirect_to_hello_page();
+
+    DNSServer dns_server;
     WebServer server;
+
+    std::uint32_t last_request_at_milliseconds = 0;
 };
 
 } // namespace memento

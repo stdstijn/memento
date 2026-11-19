@@ -309,8 +309,7 @@ void MementoApplication::run_cycle()
 
 void MementoApplication::run_portal()
 {
-    // TODO: Arm an independent restart backstop before enabling the AP; add DNS, the inactivity
-    // timeout and the button exit, and tear DNS down on every exit.
+    // TODO: Arm an independent restart backstop before enabling the AP.
     // TODO: Wire uploads, previews, deletion and interval settings. Write or delete the display
     // image file, then update the shuffle state and collection fingerprint and save it.
 
@@ -346,14 +345,18 @@ void MementoApplication::run_portal()
         captive_portal.handle();
         delay(portal_loop_delay_miliseconds);
 
-        // Requests are not tracked yet, so the session counts as active and only the hard cap
-        // ends it.
-        const std::uint32_t now_miliseconds = millis();
+        // Any press ends the session; sampling it waits for a debounced release.
+        ButtonAction button = ButtonAction::None;
+        if (button_manager.is_pressed())
+        {
+            button = button_manager.classify_press(button_manager.sample_press_duration());
+        }
+
         exit_reason = portal_exit_reason(
-            now_miliseconds,
+            millis(),
             session_start_miliseconds,
-            now_miliseconds,
-            ButtonAction::None);
+            captive_portal.last_request_milliseconds(),
+            button);
     }
 
     ESP_LOGI(tag, "portal exit: %s", exit_reason.c_str());
