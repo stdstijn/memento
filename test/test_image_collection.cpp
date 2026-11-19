@@ -1,4 +1,4 @@
-#include "image_manifest.hpp"
+#include "image_collection.hpp"
 #include "image_store.hpp"
 
 #include <unity.h>

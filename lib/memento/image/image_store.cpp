@@ -1,5 +1,5 @@
 #include "image_store.hpp"
-#include "image_manifest.hpp"
+#include "image_collection.hpp"
 #include "shuffle_bag.hpp"
 
 #include <Arduino.h>

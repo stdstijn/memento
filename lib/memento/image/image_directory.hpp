@@ -1,6 +1,6 @@
 #pragma once
 
-#include "image_manifest.hpp"
+#include "image_collection.hpp"
 
 namespace memento
 {

@@ -1,4 +1,4 @@
-#include "image_manifest.hpp"
+#include "image_collection.hpp"
 
 #include <etl/algorithm.h>
 #include <etl/crc32.h>

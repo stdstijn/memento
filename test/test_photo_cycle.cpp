@@ -1,6 +1,6 @@
 #include "collection_state.hpp"
 #include "display_bmp.hpp"
-#include "image_manifest.hpp"
+#include "image_collection.hpp"
 
 #include <unity.h>
 

@@ -1,7 +1,7 @@
 #pragma once
 
+#include "image_collection.hpp"
 #include "image_entry.hpp"
-#include "image_manifest.hpp"
 #include "memento_types.hpp"
 
 namespace memento
