@@ -40,9 +40,9 @@ memento::RTCManager rtc_clock(inkplate);
 memento::BatteryMonitor battery_monitor(inkplate);
 
 // Image management
-memento::ImageManifest image_manifest;
-memento::ImageDirectory image_directory(sd_card_manager, image_manifest);
-memento::ImageManager image_manager(image_manifest, display, sd_card_manager);
+memento::ImageCollection image_collection;
+memento::ImageDirectory image_directory(sd_card_manager, image_collection);
+memento::ImageManager image_manager(image_collection, display, sd_card_manager);
 
 // UI/Portal
 memento::CaptivePortal captive_portal;
@@ -56,7 +56,7 @@ memento::MementoApplication application(
     rtc_clock,
     state_store,
     image_directory,
-    image_manifest,
+    image_collection,
     image_manager,
     captive_portal,
     battery_monitor);

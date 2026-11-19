@@ -13,7 +13,10 @@ class SDCardManager;
 class ImageManager
 {
 public:
-    ImageManager(ImageManifest& manifest, InkplateDisplay& display, SDCardManager& sd_card_manager);
+    ImageManager(
+        ImageCollection& collection,
+        InkplateDisplay& display,
+        SDCardManager& sd_card_manager);
 
     // Draws the next image from the shuffle bag and records it in `state`
     // (current image id and shown images). Returns nullptr if no images available.
@@ -23,7 +26,7 @@ public:
     [[nodiscard]] bool display_image(const ImageEntry& entry);
 
 private:
-    ImageManifest& manifest;
+    ImageCollection& collection;
     InkplateDisplay& display;
     SDCardManager& sd_card_manager;
 };

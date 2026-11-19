@@ -26,7 +26,7 @@ struct FrameState
 
     std::uint32_t interval_seconds = default_interval_seconds;
     std::uint32_t sequence_number = 0;
-    std::uint32_t manifest_fingerprint = 0;
+    std::uint32_t collection_fingerprint = 0;
 
     bool low_battery_hold = false;
 };

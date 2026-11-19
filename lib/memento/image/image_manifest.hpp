@@ -12,18 +12,18 @@
 namespace memento
 {
 
-class ImageManifest
+class ImageCollection
 {
 public:
     using Entries = etl::vector<ImageEntry, max_images>;
 
-    ImageManifest();
+    ImageCollection();
 
     void clear();
 
     [[nodiscard]] std::uint32_t fingerprint() const;
 
-    // Add an image entry, returns false if the manifest is full
+    // Add an image entry, returns false if the collection is full
     [[nodiscard]] bool add(const ImageEntry& entry);
 
     // Insert an entry keeping entries sorted by id; an id that is already present is not added
@@ -34,10 +34,10 @@ public:
     etl::optional<std::size_t> remove(etl::string_view id);
 
     // Returns a borrowed pointer, or nullptr when absent. Erasing entries or destroying the
-    // manifest invalidates it; appending does not reallocate this fixed-capacity vector.
+    // collection invalidates it; appending does not reallocate this fixed-capacity vector.
     [[nodiscard]] const ImageEntry* get(etl::string_view id) const;
 
-    // Get the manifest index of an id
+    // Get the collection index of an id
     [[nodiscard]] etl::optional<std::size_t> index_of(etl::string_view id) const;
 
     // Get list of all entries

@@ -12,7 +12,7 @@ class ButtonManager;
 class RTCManager;
 class StateStore;
 class ImageManager;
-class ImageManifest;
+class ImageCollection;
 class ImageDirectory;
 class CaptivePortal;
 class BatteryMonitor;
@@ -30,7 +30,7 @@ public:
         RTCManager& rtc_clock,
         StateStore& state_store,
         ImageDirectory& image_directory,
-        ImageManifest& image_manifest,
+        ImageCollection& image_collection,
         ImageManager& image_manager,
         CaptivePortal& captive_portal,
         BatteryMonitor& battery_monitor);
@@ -61,7 +61,7 @@ private:
     RTCManager& rtc_clock;
     StateStore& state_store;
     ImageDirectory& image_directory;
-    ImageManifest& image_manifest;
+    ImageCollection& image_collection;
     ImageManager& image_manager;
     CaptivePortal& captive_portal;
     BatteryMonitor& battery_monitor;

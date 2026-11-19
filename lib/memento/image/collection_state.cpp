@@ -3,23 +3,23 @@
 namespace memento
 {
 
-bool reconcile_collection(FrameState& state, const ImageManifest& manifest)
+bool reconcile_collection(FrameState& state, const ImageCollection& collection)
 {
-    const auto fingerprint = manifest.fingerprint();
+    const auto fingerprint = collection.fingerprint();
 
-    if (state.manifest_fingerprint == fingerprint)
+    if (state.collection_fingerprint == fingerprint)
     {
         return false;
     }
 
     state.shown_images.reset();
 
-    if (!manifest.contains(state.current_image_id))
+    if (!collection.contains(state.current_image_id))
     {
         state.current_image_id.clear();
     }
 
-    state.manifest_fingerprint = fingerprint;
+    state.collection_fingerprint = fingerprint;
 
     return true;
 }

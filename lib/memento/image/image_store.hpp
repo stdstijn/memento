@@ -13,7 +13,7 @@
 namespace memento
 {
 
-class ImageManifest;
+class ImageCollection;
 
 struct ImageStoreError
 {
@@ -21,7 +21,7 @@ struct ImageStoreError
     {
         InvalidId,
         DuplicateId,
-        ManifestFull,
+        CollectionFull,
         NotFound,
         LastImage,
     };
@@ -29,7 +29,7 @@ struct ImageStoreError
     ETL_DECLARE_ENUM_TYPE(ImageStoreError, std::uint8_t)
     ETL_ENUM_TYPE(InvalidId, "InvalidId")
     ETL_ENUM_TYPE(DuplicateId, "DuplicateId")
-    ETL_ENUM_TYPE(ManifestFull, "ManifestFull")
+    ETL_ENUM_TYPE(CollectionFull, "CollectionFull")
     ETL_ENUM_TYPE(NotFound, "NotFound")
     ETL_ENUM_TYPE(LastImage, "LastImage")
     ETL_END_ENUM_TYPE
@@ -38,7 +38,7 @@ struct ImageStoreError
 class ImageStore
 {
 public:
-    ImageStore(ImageManifest& manifest);
+    ImageStore(ImageCollection& collection);
 
     // Register a new image in the collection
     etl::expected<ImageEntry, ImageStoreError> add_image(
@@ -46,7 +46,7 @@ public:
         std::uint32_t size_bytes,
         std::uint32_t uploaded_at);
 
-    // Delete an image by id and keep `state` consistent with the updated manifest
+    // Delete an image by id and keep `state` consistent with the updated collection
     etl::expected<void, ImageStoreError> delete_image(etl::string_view id, FrameState& state);
 
 private:
@@ -56,7 +56,7 @@ private:
     // Ensure at least one image remains
     bool guard_last_image() const;
 
-    ImageManifest& manifest;
+    ImageCollection& collection;
 };
 
 } // namespace memento

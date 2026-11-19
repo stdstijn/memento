@@ -6,16 +6,16 @@
 namespace memento
 {
 
-ImageManifest::ImageManifest()
+ImageCollection::ImageCollection()
 {
 }
 
-void ImageManifest::clear()
+void ImageCollection::clear()
 {
     entries.clear();
 }
 
-std::uint32_t ImageManifest::fingerprint() const
+std::uint32_t ImageCollection::fingerprint() const
 {
     etl::crc32 crc;
     crc.add(std::uint8_t{1});
@@ -29,7 +29,7 @@ std::uint32_t ImageManifest::fingerprint() const
     return crc.value();
 }
 
-bool ImageManifest::add(const ImageEntry& entry)
+bool ImageCollection::add(const ImageEntry& entry)
 {
     if (entries.full())
     {
@@ -40,7 +40,7 @@ bool ImageManifest::add(const ImageEntry& entry)
     return true;
 }
 
-bool ImageManifest::insert_sorted(const ImageEntry& entry)
+bool ImageCollection::insert_sorted(const ImageEntry& entry)
 {
     const etl::string_view id(entry.id);
 
@@ -72,7 +72,7 @@ bool ImageManifest::insert_sorted(const ImageEntry& entry)
     return false;
 }
 
-etl::optional<std::size_t> ImageManifest::remove(etl::string_view id)
+etl::optional<std::size_t> ImageCollection::remove(etl::string_view id)
 {
     const etl::optional<std::size_t> index = index_of(id);
 
@@ -84,7 +84,7 @@ etl::optional<std::size_t> ImageManifest::remove(etl::string_view id)
     return index;
 }
 
-const ImageEntry* ImageManifest::get(etl::string_view id) const
+const ImageEntry* ImageCollection::get(etl::string_view id) const
 {
     const etl::optional<std::size_t> index = index_of(id);
 
@@ -96,7 +96,7 @@ const ImageEntry* ImageManifest::get(etl::string_view id) const
     return &entries[*index];
 }
 
-etl::optional<std::size_t> ImageManifest::index_of(etl::string_view id) const
+etl::optional<std::size_t> ImageCollection::index_of(etl::string_view id) const
 {
     const auto it = etl::ranges::find_if(
         entries,
@@ -110,7 +110,7 @@ etl::optional<std::size_t> ImageManifest::index_of(etl::string_view id) const
     return static_cast<std::size_t>(it - entries.begin());
 }
 
-bool ImageManifest::contains(etl::string_view id) const
+bool ImageCollection::contains(etl::string_view id) const
 {
     return index_of(id).has_value();
 }

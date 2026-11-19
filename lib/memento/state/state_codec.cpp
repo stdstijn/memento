@@ -35,7 +35,7 @@ struct StoredState
     StoredImageId current_image_id{}; // NUL terminated, zero padded
     ReservedBytes reserved_after_image_id{};
     StoredShownImages shown_images{}; // bit i = byte i/8, bit i%8
-    std::uint32_t manifest_fingerprint = 0;
+    std::uint32_t collection_fingerprint = 0;
 
     std::uint32_t checksum = 0; // CRC-32 of every byte before this field
 };
@@ -72,7 +72,7 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
         record.reserved_after_image_id.data(),
         record.reserved_after_image_id.size());
     writer.write_unchecked(record.shown_images.data(), record.shown_images.size());
-    writer.write_unchecked(record.manifest_fingerprint);
+    writer.write_unchecked(record.collection_fingerprint);
 
     writer.write_unchecked(record.checksum);
 
@@ -108,7 +108,7 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
     read_array(record.current_image_id);
     read_array(record.reserved_after_image_id);
     read_array(record.shown_images);
-    record.manifest_fingerprint = reader.read_unchecked<std::uint32_t>();
+    record.collection_fingerprint = reader.read_unchecked<std::uint32_t>();
 
     record.checksum = reader.read_unchecked<std::uint32_t>();
 
@@ -152,7 +152,7 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
     StoredState record;
 
     record.sequence_number = state.sequence_number;
-    record.manifest_fingerprint = state.manifest_fingerprint;
+    record.collection_fingerprint = state.collection_fingerprint;
     record.interval_seconds = state.interval_seconds;
 
     record.low_battery_hold = state.low_battery_hold;
@@ -169,7 +169,7 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
     FrameState state;
 
     state.sequence_number = record.sequence_number;
-    state.manifest_fingerprint = record.manifest_fingerprint;
+    state.collection_fingerprint = record.collection_fingerprint;
     state.interval_seconds = record.interval_seconds;
 
     state.low_battery_hold = record.low_battery_hold != 0;

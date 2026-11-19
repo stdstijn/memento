@@ -83,7 +83,7 @@ void test_state_codec_round_trips_and_uses_documented_layout()
     original.current_image_id = "holiday_01";
     original.interval_seconds = 12345;
     original.sequence_number = 0x12345678U;
-    original.manifest_fingerprint = 0x89ABCDEFU;
+    original.collection_fingerprint = 0x89ABCDEFU;
     original.low_battery_hold = true;
     original.shown_images.set(0);
     original.shown_images.set(7);
@@ -120,7 +120,7 @@ void test_state_codec_round_trips_and_uses_documented_layout()
     TEST_ASSERT_EQUAL_STRING(original.current_image_id.c_str(), decoded->current_image_id.c_str());
     TEST_ASSERT_EQUAL_UINT32(original.interval_seconds, decoded->interval_seconds);
     TEST_ASSERT_EQUAL_UINT32(original.sequence_number, decoded->sequence_number);
-    TEST_ASSERT_EQUAL_UINT32(original.manifest_fingerprint, decoded->manifest_fingerprint);
+    TEST_ASSERT_EQUAL_UINT32(original.collection_fingerprint, decoded->collection_fingerprint);
     TEST_ASSERT_EQUAL(original.low_battery_hold, decoded->low_battery_hold);
     TEST_ASSERT_TRUE(original.shown_images == decoded->shown_images);
 }

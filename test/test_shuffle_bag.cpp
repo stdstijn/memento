@@ -8,7 +8,7 @@
 
 void test_shuffle_bag_draws_each_image_once_per_round();
 void test_shuffle_bag_handles_empty_and_single_image_sets();
-void test_shuffle_bag_clears_removed_images_after_manifest_shrink();
+void test_shuffle_bag_clears_removed_images_after_collection_shrink();
 void test_shuffle_bag_removal_keeps_indices_aligned();
 
 void test_shuffle_bag_draws_each_image_once_per_round()
@@ -65,7 +65,7 @@ void test_shuffle_bag_handles_empty_and_single_image_sets()
     TEST_ASSERT_EQUAL_UINT32(0, *next_round);
 }
 
-void test_shuffle_bag_clears_removed_images_after_manifest_shrink()
+void test_shuffle_bag_clears_removed_images_after_collection_shrink()
 {
     memento::ShownImages shown;
     etl::random_xorshift random(7);
@@ -104,6 +104,6 @@ void run_shuffle_bag_tests()
 {
     RUN_TEST(test_shuffle_bag_draws_each_image_once_per_round);
     RUN_TEST(test_shuffle_bag_handles_empty_and_single_image_sets);
-    RUN_TEST(test_shuffle_bag_clears_removed_images_after_manifest_shrink);
+    RUN_TEST(test_shuffle_bag_clears_removed_images_after_collection_shrink);
     RUN_TEST(test_shuffle_bag_removal_keeps_indices_aligned);
 }

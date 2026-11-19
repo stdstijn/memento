@@ -17,10 +17,10 @@ constexpr char tag[] = "ImageManager";
 } // namespace
 
 ImageManager::ImageManager(
-    ImageManifest& manifest,
+    ImageCollection& collection,
     InkplateDisplay& display,
     SDCardManager& sd_card_manager)
-    : manifest(manifest),
+    : collection(collection),
       display(display),
       sd_card_manager(sd_card_manager)
 {
@@ -28,9 +28,9 @@ ImageManager::ImageManager(
 
 const ImageEntry* ImageManager::get_next_image(FrameState& state)
 {
-    if (manifest.count() == 0)
+    if (collection.count() == 0)
     {
-        ESP_LOGW(tag, "manifest is empty, nothing to display");
+        ESP_LOGW(tag, "collection is empty, nothing to display");
         return nullptr;
     }
 
@@ -38,8 +38,8 @@ const ImageEntry* ImageManager::get_next_image(FrameState& state)
 
     const etl::optional<std::size_t> next_index = draw_from_shuffle_bag(
         state.shown_images,
-        manifest.count(),
-        manifest.index_of(state.current_image_id),
+        collection.count(),
+        collection.index_of(state.current_image_id),
         random);
 
     if (!next_index)
@@ -48,7 +48,7 @@ const ImageEntry* ImageManager::get_next_image(FrameState& state)
         return nullptr;
     }
 
-    const ImageEntry& entry = manifest.list()[*next_index];
+    const ImageEntry& entry = collection.list()[*next_index];
     state.current_image_id = entry.id;
 
     ESP_LOGD(
@@ -56,7 +56,7 @@ const ImageEntry* ImageManager::get_next_image(FrameState& state)
         "next image %s (%u of %u shown this round)",
         entry.id.c_str(),
         static_cast<unsigned>(state.shown_images.count()),
-        static_cast<unsigned>(manifest.count()));
+        static_cast<unsigned>(collection.count()));
 
     return &entry;
 }

@@ -19,7 +19,7 @@ namespace memento
     etl::optional<std::size_t> current_index,
     etl::random_xorshift& random);
 
-// Keeps the bag aligned with the manifest after the entry at `removed_index` was erased.
+// Keeps the bag aligned with the collection after the entry at `removed_index` was erased.
 void remove_from_shuffle_bag(ShownImages& shown, std::size_t removed_index);
 
 } // namespace memento

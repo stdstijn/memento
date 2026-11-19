@@ -24,7 +24,7 @@ constexpr std::size_t file_name_buffer_size = 64;
 
 using FileNameBuffer = etl::array<char, file_name_buffer_size>;
 
-void add_if_image(FsFile& entry, ImageManifest& manifest)
+void add_if_image(FsFile& entry, ImageCollection& collection)
 {
     if (entry.isDir())
     {
@@ -46,7 +46,7 @@ void add_if_image(FsFile& entry, ImageManifest& manifest)
     ImageEntry image;
     image.id = *id;
 
-    if (!manifest.insert_sorted(image))
+    if (!collection.insert_sorted(image))
     {
         ESP_LOGW(
             tag,
@@ -56,7 +56,7 @@ void add_if_image(FsFile& entry, ImageManifest& manifest)
     }
 }
 
-[[nodiscard]] bool list_images(FsFile& directory, ImageManifest& manifest)
+[[nodiscard]] bool list_images(FsFile& directory, ImageCollection& collection)
 {
     FsFile entry;
     std::size_t visited = 0;
@@ -75,7 +75,7 @@ void add_if_image(FsFile& entry, ImageManifest& manifest)
             return false;
         }
 
-        add_if_image(entry, manifest);
+        add_if_image(entry, collection);
         entry.close();
     }
 
@@ -131,9 +131,9 @@ void add_if_image(FsFile& entry, ImageManifest& manifest)
 
 } // namespace
 
-ImageDirectory::ImageDirectory(SDCardManager& sd_card_manager, ImageManifest& manifest)
+ImageDirectory::ImageDirectory(SDCardManager& sd_card_manager, ImageCollection& collection)
     : sd_card_manager(sd_card_manager),
-      manifest(manifest)
+      collection(collection)
 {
 }
 
@@ -141,7 +141,7 @@ bool ImageDirectory::load()
 {
     const auto start_milliseconds = millis();
 
-    manifest.clear();
+    collection.clear();
 
     if (!sd_card_manager.is_initialized())
     {
@@ -163,7 +163,7 @@ bool ImageDirectory::load()
         return false;
     }
 
-    const bool listed = list_images(directory, manifest);
+    const bool listed = list_images(directory, collection);
     const bool closed = directory.close();
 
     if (!listed || !closed)
@@ -173,16 +173,16 @@ bool ImageDirectory::load()
             ESP_LOGE(tag, "directory close failed");
         }
 
-        manifest.clear();
+        collection.clear();
         return false;
     }
 
     ESP_LOGI(
         tag,
         "listed %u images in %lu ms; fingerprint=%08x",
-        static_cast<unsigned>(manifest.count()),
+        static_cast<unsigned>(collection.count()),
         millis() - start_milliseconds,
-        manifest.fingerprint());
+        collection.fingerprint());
 
     return true;
 }

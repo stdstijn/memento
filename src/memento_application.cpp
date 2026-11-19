@@ -60,7 +60,7 @@ MementoApplication::MementoApplication(
     RTCManager& rtc_clock,
     StateStore& state_store,
     ImageDirectory& image_directory,
-    ImageManifest& image_manifest,
+    ImageCollection& image_collection,
     ImageManager& image_manager,
     CaptivePortal& captive_portal,
     BatteryMonitor& battery_monitor)
@@ -71,7 +71,7 @@ MementoApplication::MementoApplication(
       rtc_clock(rtc_clock),
       state_store(state_store),
       image_directory(image_directory),
-      image_manifest(image_manifest),
+      image_collection(image_collection),
       image_manager(image_manager),
       captive_portal(captive_portal),
       battery_monitor(battery_monitor),
@@ -203,7 +203,7 @@ void MementoApplication::run_cycle()
         ESP_LOGE(tag, "cycle skipped: images could not be listed");
         return;
     }
-    if (image_manifest.count() == 0)
+    if (image_collection.count() == 0)
     {
         ESP_LOGW(tag, "cycle skipped: no images");
 
@@ -215,7 +215,7 @@ void MementoApplication::run_cycle()
 
         return;
     }
-    if (reconcile_collection(state, image_manifest))
+    if (reconcile_collection(state, image_collection))
     {
         ESP_LOGI(tag, "collection changed; shuffle progress reset");
     }
@@ -250,7 +250,7 @@ void MementoApplication::run_cycle()
         "cycle saved: image=%s shown=%u/%u interval=%u s",
         candidate.current_image_id.c_str(),
         static_cast<unsigned>(candidate.shown_images.count()),
-        static_cast<unsigned>(image_manifest.count()),
+        static_cast<unsigned>(image_collection.count()),
         candidate.interval_seconds);
 }
 
@@ -259,8 +259,8 @@ void MementoApplication::run_portal()
     // TODO: Initialize portal dependencies here; setup currently skips display/SD for this mode.
     // TODO: Load saved settings and establish a hard deadline with an independent backstop
     // before enabling the AP, DNS and webserver; enforce an inactivity timeout as well.
-    // TODO: Wire uploads, previews, deletion and interval settings. Publish converted image
-    // files and manifest updates recoverably, then reconcile and persist frame state.
+    // TODO: Wire uploads, previews, deletion and interval settings. Write or delete the display
+    // image file, then update the shuffle state and collection fingerprint and save it.
     // TODO: Tear down the webserver, DNS and Wi-Fi on every exit, and pass the saved interval
     // to the existing centralized sleep path.
 

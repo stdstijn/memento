@@ -11,16 +11,16 @@ class SDCardManager;
 class ImageDirectory
 {
 public:
-    ImageDirectory(SDCardManager& sd_card_manager, ImageManifest& manifest);
+    ImageDirectory(SDCardManager& sd_card_manager, ImageCollection& collection);
 
-    // Lists "<id>.bmp" files into the manifest, sorted by id. Other names are ignored with a
+    // Lists "<id>.bmp" files into the collection, sorted by id. Other names are ignored with a
     // warning. A missing directory is created when the card reports no error, giving an empty
-    // collection. On an SD error the manifest is left empty and false is returned.
+    // collection. On an SD error the collection is left empty and false is returned.
     [[nodiscard]] bool load();
 
 private:
     SDCardManager& sd_card_manager;
-    ImageManifest& manifest;
+    ImageCollection& collection;
 };
 
 } // namespace memento

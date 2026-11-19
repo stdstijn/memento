@@ -6,6 +6,6 @@
 namespace memento
 {
 
-[[nodiscard]] bool reconcile_collection(FrameState& state, const ImageManifest& manifest);
+[[nodiscard]] bool reconcile_collection(FrameState& state, const ImageCollection& collection);
 
 } // namespace memento

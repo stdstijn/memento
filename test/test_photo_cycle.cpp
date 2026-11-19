@@ -9,14 +9,14 @@
 namespace
 {
 
-void fill(memento::ImageManifest& manifest, std::initializer_list<const char*> ids)
+void fill(memento::ImageCollection& collection, std::initializer_list<const char*> ids)
 {
-    manifest.clear();
+    collection.clear();
     for (const char* id : ids)
     {
         memento::ImageEntry entry;
         entry.id = id;
-        TEST_ASSERT_TRUE(manifest.add(entry));
+        TEST_ASSERT_TRUE(collection.add(entry));
     }
 }
 
@@ -56,38 +56,38 @@ bool valid_header(const etl::array<std::uint8_t, memento::bmp_header_size>& head
 
 } // namespace
 
-void test_manifest_fingerprint_follows_ordered_ids()
+void test_collection_fingerprint_follows_ordered_ids()
 {
-    memento::ImageManifest manifest;
-    fill(manifest, {"first", "second"});
-    const auto original = manifest.fingerprint();
-    fill(manifest, {"first", "second"});
-    TEST_ASSERT_EQUAL_HEX32(original, manifest.fingerprint());
-    fill(manifest, {"second", "first"});
-    TEST_ASSERT_NOT_EQUAL(original, manifest.fingerprint());
-    fill(manifest, {"first"});
-    TEST_ASSERT_NOT_EQUAL(original, manifest.fingerprint());
+    memento::ImageCollection collection;
+    fill(collection, {"first", "second"});
+    const auto original = collection.fingerprint();
+    fill(collection, {"first", "second"});
+    TEST_ASSERT_EQUAL_HEX32(original, collection.fingerprint());
+    fill(collection, {"second", "first"});
+    TEST_ASSERT_NOT_EQUAL(original, collection.fingerprint());
+    fill(collection, {"first"});
+    TEST_ASSERT_NOT_EQUAL(original, collection.fingerprint());
 }
 
 void test_collection_change_resets_only_collection_progress()
 {
-    memento::ImageManifest manifest;
-    fill(manifest, {"first", "second"});
+    memento::ImageCollection collection;
+    fill(collection, {"first", "second"});
     memento::FrameState state;
     state.interval_seconds = 60;
     state.sequence_number = 5;
     state.current_image_id = "second";
     state.shown_images.set(1);
-    TEST_ASSERT_TRUE(memento::reconcile_collection(state, manifest));
+    TEST_ASSERT_TRUE(memento::reconcile_collection(state, collection));
     TEST_ASSERT_TRUE(state.shown_images.none());
     TEST_ASSERT_EQUAL_STRING("second", state.current_image_id.c_str());
     TEST_ASSERT_EQUAL_UINT32(60, state.interval_seconds);
     TEST_ASSERT_EQUAL_UINT32(5, state.sequence_number);
     state.shown_images.set(1);
-    TEST_ASSERT_FALSE(memento::reconcile_collection(state, manifest));
+    TEST_ASSERT_FALSE(memento::reconcile_collection(state, collection));
     TEST_ASSERT_TRUE(state.shown_images.test(1));
-    fill(manifest, {"first"});
-    TEST_ASSERT_TRUE(memento::reconcile_collection(state, manifest));
+    fill(collection, {"first"});
+    TEST_ASSERT_TRUE(memento::reconcile_collection(state, collection));
     TEST_ASSERT_TRUE(state.current_image_id.empty());
     TEST_ASSERT_TRUE(state.shown_images.none());
 }
@@ -140,7 +140,7 @@ void test_photo_colors_require_exact_preconverted_palette()
 
 void run_photo_cycle_tests()
 {
-    RUN_TEST(test_manifest_fingerprint_follows_ordered_ids);
+    RUN_TEST(test_collection_fingerprint_follows_ordered_ids);
     RUN_TEST(test_collection_change_resets_only_collection_progress);
     RUN_TEST(test_bmp_contract_rejects_unsupported_and_truncated_headers);
     RUN_TEST(test_photo_colors_require_exact_preconverted_palette);

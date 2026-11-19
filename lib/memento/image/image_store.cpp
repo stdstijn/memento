@@ -21,8 +21,8 @@ using Unexpected = etl::unexpected<ImageStoreError>;
 
 } // namespace
 
-ImageStore::ImageStore(ImageManifest& manifest)
-    : manifest(manifest)
+ImageStore::ImageStore(ImageCollection& collection)
+    : collection(collection)
 {
 }
 
@@ -37,7 +37,7 @@ etl::expected<ImageEntry, ImageStoreError> ImageStore::add_image(
         return Unexpected(ImageStoreError::InvalidId);
     }
 
-    if (manifest.contains(id))
+    if (collection.contains(id))
     {
         ESP_LOGW(tag, "image %.*s already exists", log_length(id), id.data());
         return Unexpected(ImageStoreError::DuplicateId);
@@ -50,10 +50,10 @@ etl::expected<ImageEntry, ImageStoreError> ImageStore::add_image(
     entry.size_bytes = size_bytes;
     entry.uploaded_at = uploaded_at;
 
-    if (!manifest.add(entry))
+    if (!collection.add(entry))
     {
-        ESP_LOGW(tag, "manifest full (%u images)", static_cast<unsigned>(max_images));
-        return Unexpected(ImageStoreError::ManifestFull);
+        ESP_LOGW(tag, "collection full (%u images)", static_cast<unsigned>(max_images));
+        return Unexpected(ImageStoreError::CollectionFull);
     }
 
     return entry;
@@ -63,9 +63,9 @@ etl::expected<void, ImageStoreError> ImageStore::delete_image(
     etl::string_view id,
     FrameState& state)
 {
-    if (!manifest.contains(id))
+    if (!collection.contains(id))
     {
-        ESP_LOGW(tag, "image %.*s not found in manifest", log_length(id), id.data());
+        ESP_LOGW(tag, "image %.*s not found in collection", log_length(id), id.data());
         return Unexpected(ImageStoreError::NotFound);
     }
 
@@ -77,7 +77,7 @@ etl::expected<void, ImageStoreError> ImageStore::delete_image(
 
     // TODO: Portal: delete the display image file and update the stored collection fingerprint.
 
-    const etl::optional<std::size_t> deleted_index = manifest.remove(id);
+    const etl::optional<std::size_t> deleted_index = collection.remove(id);
     if (!deleted_index)
     {
         ESP_LOGE(tag, "image %.*s disappeared while removing it", log_length(id), id.data());
@@ -107,7 +107,7 @@ void ImageStore::reconcile_state(
 
 bool ImageStore::guard_last_image() const
 {
-    return manifest.count() > 1;
+    return collection.count() > 1;
 }
 
 } // namespace memento
