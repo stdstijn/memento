@@ -39,6 +39,40 @@ std::uint32_t ButtonManager::sample_press_duration()
     }
 
     const std::uint32_t press_start_miliseconds = millis();
+    const etl::optional<std::uint32_t> release_start_miliseconds =
+        wait_for_debounced_release(press_start_miliseconds, long_press_threshold_miliseconds);
+
+    if (!release_start_miliseconds)
+    {
+        return long_press_threshold_miliseconds;
+    }
+
+    return *release_start_miliseconds - press_start_miliseconds;
+}
+
+bool ButtonManager::wait_for_release(std::uint32_t timeout_miliseconds)
+{
+    return wait_for_debounced_release(millis(), timeout_miliseconds).has_value();
+}
+
+ButtonAction ButtonManager::classify_press(std::uint32_t duration_miliseconds) const
+{
+    ButtonAction action = ButtonAction::Short;
+
+    if (duration_miliseconds >= long_press_threshold_miliseconds)
+    {
+        action = ButtonAction::Long;
+    }
+
+    ESP_LOGD(tag, "pressed %u ms -> %s", duration_miliseconds, action.c_str());
+
+    return action;
+}
+
+etl::optional<std::uint32_t> ButtonManager::wait_for_debounced_release(
+    std::uint32_t start_miliseconds,
+    std::uint32_t timeout_miliseconds) const
+{
     std::uint32_t release_start_miliseconds = 0;
 
     bool release_pending = false;
@@ -49,9 +83,9 @@ std::uint32_t ButtonManager::sample_press_duration()
 
         if (is_pressed())
         {
-            if (now_miliseconds - press_start_miliseconds >= long_press_threshold_miliseconds)
+            if (now_miliseconds - start_miliseconds >= timeout_miliseconds)
             {
-                return long_press_threshold_miliseconds;
+                return etl::nullopt;
             }
 
             // Any pending release is canceled because the button is pressed again.
@@ -67,25 +101,11 @@ std::uint32_t ButtonManager::sample_press_duration()
         else if (now_miliseconds - release_start_miliseconds >= debounce_miliseconds)
         {
             // The release stayed stable long enough to count.
-            return release_start_miliseconds - press_start_miliseconds;
+            return release_start_miliseconds;
         }
 
         delay(sample_interval_miliseconds);
     }
-}
-
-ButtonAction ButtonManager::classify_press(std::uint32_t duration_miliseconds) const
-{
-    ButtonAction action = ButtonAction::Short;
-
-    if (duration_miliseconds >= long_press_threshold_miliseconds)
-    {
-        action = ButtonAction::Long;
-    }
-
-    ESP_LOGD(tag, "pressed %u ms -> %s", duration_miliseconds, action.c_str());
-
-    return action;
 }
 
 } // namespace memento

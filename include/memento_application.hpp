@@ -46,6 +46,9 @@ public:
 private:
     [[nodiscard]] ApplicationMode decide_mode();
 
+    // Loads the saved state and takes its interval as the next sleep interval.
+    FrameState load_frame_state();
+
     void run_cycle();
     void run_portal();
 

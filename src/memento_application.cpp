@@ -14,6 +14,7 @@
 #include "state_store.hpp"
 
 #include <Arduino.h>
+#include <esp_heap_caps.h>
 #include <etl/array.h>
 
 #include <limits>
@@ -27,6 +28,9 @@ namespace
 constexpr char tag[] = "App";
 
 constexpr std::uint32_t cycle_watchdog_timeout_miliseconds = 120000;
+
+// The long press is reported after 5 s while the button is still held.
+constexpr std::uint32_t portal_release_timeout_miliseconds = 10000;
 
 // TODO: Once the portal exists, tell the user how to add photos through it (long press and the
 // Wi-Fi name) instead of naming the SD card folder.
@@ -53,6 +57,17 @@ constexpr std::uint32_t watchdog_test_delay_miliseconds = 1000;
 constexpr std::uint32_t diagnostic_interval_seconds = 60;
 constexpr std::uint32_t diagnostic_watchdog_timeout_miliseconds = 120000;
 #endif
+
+void log_heap(const char* moment)
+{
+    ESP_LOGI(
+        tag,
+        "%s: free heap %u largest block %u PSRAM %u",
+        moment,
+        static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
+        static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)),
+        static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)));
+}
 
 } // namespace
 
@@ -103,9 +118,21 @@ void MementoApplication::setup()
 #ifndef MEMENTO_HARDWARE_POC
     application_mode = decide_mode();
 
-    if (application_mode != ApplicationMode::Cycle)
+    if (application_mode == ApplicationMode::SleepOnly)
     {
         return;
+    }
+
+    if (application_mode == ApplicationMode::Portal)
+    {
+        ESP_LOGI(tag, "portal: waiting for release");
+
+        if (!button_manager.wait_for_release(portal_release_timeout_miliseconds))
+        {
+            ESP_LOGW(tag, "portal skipped: button still held");
+            application_mode = ApplicationMode::SleepOnly;
+            return;
+        }
     }
 
     cycle_watchdog_armed = power_manager.arm_watchdog(cycle_watchdog_timeout_miliseconds);
@@ -171,6 +198,21 @@ ApplicationMode MementoApplication::decide_mode()
     return mode_for_wake(wake_reason, button_action);
 }
 
+FrameState MementoApplication::load_frame_state()
+{
+    FrameState state = state_store.load();
+
+    if (state.interval_seconds == 0)
+    {
+        ESP_LOGW(tag, "saved interval is zero; using default %u s", default_interval_seconds);
+        state.interval_seconds = default_interval_seconds;
+    }
+
+    sleep_interval_seconds = state.interval_seconds;
+
+    return state;
+}
+
 void MementoApplication::run_cycle()
 {
     ESP_LOGD(tag, "cycle start");
@@ -195,15 +237,7 @@ void MementoApplication::run_cycle()
     }
 #endif
 
-    FrameState state = state_store.load();
-
-    if (state.interval_seconds == 0)
-    {
-        ESP_LOGW(tag, "saved interval is zero; using default %u s", default_interval_seconds);
-        state.interval_seconds = default_interval_seconds;
-    }
-
-    sleep_interval_seconds = state.interval_seconds;
+    FrameState state = load_frame_state();
 #ifdef MEMENTO_CYCLE_TEST_INTERVAL_SECONDS
     sleep_interval_seconds = MEMENTO_CYCLE_TEST_INTERVAL_SECONDS;
     ESP_LOGW(tag, "validation-only sleep interval override: %u s", sleep_interval_seconds);
@@ -269,13 +303,21 @@ void MementoApplication::run_cycle()
 
 void MementoApplication::run_portal()
 {
-    // TODO: Initialize portal dependencies here; setup currently skips display/SD for this mode.
-    // TODO: Load saved settings and establish a hard deadline with an independent backstop
+    // TODO: Establish a hard deadline with an independent backstop
     // before enabling the AP, DNS and webserver; enforce an inactivity timeout as well.
     // TODO: Wire uploads, previews, deletion and interval settings. Write or delete the display
     // image file, then update the shuffle state and collection fingerprint and save it.
     // TODO: Tear down the webserver, DNS and Wi-Fi on every exit, and pass the saved interval
     // to the existing centralized sleep path.
+
+    if (!sd_card_manager.is_initialized())
+    {
+        ESP_LOGE(tag, "portal skipped: SD unavailable");
+        return;
+    }
+
+    load_frame_state();
+    log_heap("portal");
 
     ESP_LOGW(tag, "portal not implemented in MVP; sleeping without advancing photo");
 }
