@@ -14,6 +14,15 @@ namespace
 
 constexpr char tag[] = "Portal";
 
+// Android only probes for a captive portal at a public-looking address; at the default private
+// 192.168.4.1 the owner's phone sent no probe and showed no sign-in pop-up (tested 2026-11-19).
+const IPAddress access_point_address(4, 3, 2, 1);
+const IPAddress access_point_subnet(255, 255, 255, 0);
+
+// DNS answers every name with the AP address; home.arpa is reserved for home networks (RFC 8375)
+// and is not forced to HTTPS by browsers.
+constexpr char portal_url[] = "http://memento.home.arpa/";
+
 constexpr std::uint16_t dns_port = 53;
 constexpr char dns_every_name[] = "*";
 
@@ -33,13 +42,19 @@ CaptivePortal::CaptivePortal()
 
 bool CaptivePortal::start(const char* ssid, const char* password)
 {
+    if (!WiFi.softAPConfig(access_point_address, access_point_address, access_point_subnet))
+    {
+        ESP_LOGE(tag, "AP address %s could not be set", access_point_address.toString().c_str());
+        return false;
+    }
+
     if (!WiFi.softAP(ssid, password))
     {
         ESP_LOGE(tag, "AP %s failed to start", ssid);
         return false;
     }
 
-    ESP_LOGI(tag, "AP %s started at %s", ssid, WiFi.softAPIP().toString().c_str());
+    ESP_LOGI(tag, "AP %s started at %s (%s)", ssid, WiFi.softAPIP().toString().c_str(), portal_url);
 
     if (!dns_server.start(dns_port, dns_every_name, WiFi.softAPIP()))
     {
@@ -121,10 +136,8 @@ void CaptivePortal::redirect_to_hello_page()
 {
     last_request_at_milliseconds = millis();
 
-    const String location = String("http://") + WiFi.softAPIP().toString() + "/";
-
-    server.sendHeader("Location", location);
-    server.send(http_found, "text/plain", location);
+    server.sendHeader("Location", portal_url);
+    server.send(http_found, "text/plain", portal_url);
 
     ESP_LOGI(tag, "redirected %s%s", server.hostHeader().c_str(), server.uri().c_str());
 }
