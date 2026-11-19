@@ -89,6 +89,46 @@ void add_if_image(FsFile& entry, ImageManifest& manifest)
     return true;
 }
 
+// Opens the image directory, creating it on a card that does not have one yet.
+[[nodiscard]] bool open_image_directory(SdFat& filesystem, FsFile& directory)
+{
+    directory = filesystem.open(image_directory_path, O_RDONLY);
+
+    if (directory)
+    {
+        return true;
+    }
+
+    // A card error also makes open fail; only a card that reports none may be written to.
+    if (filesystem.sdErrorCode() != 0)
+    {
+        ESP_LOGE(
+            tag,
+            "cannot open %s: SD error %u",
+            image_directory_path,
+            static_cast<unsigned>(filesystem.sdErrorCode()));
+        return false;
+    }
+
+    if (!filesystem.mkdir(image_directory_path, true))
+    {
+        ESP_LOGE(tag, "cannot create %s", image_directory_path);
+        return false;
+    }
+
+    ESP_LOGI(tag, "created empty %s", image_directory_path);
+
+    directory = filesystem.open(image_directory_path, O_RDONLY);
+
+    if (!directory)
+    {
+        ESP_LOGE(tag, "cannot open created %s", image_directory_path);
+        return false;
+    }
+
+    return true;
+}
+
 } // namespace
 
 ImageDirectory::ImageDirectory(SDCardManager& sd_card_manager, ImageManifest& manifest)
@@ -109,11 +149,16 @@ bool ImageDirectory::load()
         return false;
     }
 
-    FsFile directory = sd_card_manager.get_filesystem().open(image_directory_path, O_RDONLY);
+    FsFile directory;
 
-    if (!directory || !directory.isDir())
+    if (!open_image_directory(sd_card_manager.get_filesystem(), directory))
     {
-        ESP_LOGE(tag, "cannot open directory %s", image_directory_path);
+        return false;
+    }
+
+    if (!directory.isDir())
+    {
+        ESP_LOGE(tag, "%s is not a directory", image_directory_path);
         directory.close();
         return false;
     }
