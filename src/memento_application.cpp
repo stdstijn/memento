@@ -126,6 +126,11 @@ void MementoApplication::setup()
 
     if (application_mode == ApplicationMode::SleepOnly)
     {
+        if (wake_reason == WakeReason::WatchdogReset || wake_reason == WakeReason::Unknown)
+        {
+            power_down_after_reset();
+        }
+
         return;
     }
 
@@ -198,10 +203,31 @@ ApplicationMode MementoApplication::decide_mode()
 {
     if (wake_reason == WakeReason::WatchdogReset)
     {
-        ESP_LOGW(tag, "recovered from watchdog reset; skipping hardware initialization and cycle");
+        ESP_LOGW(tag, "recovered from watchdog reset; skipping cycle");
     }
 
     return mode_for_wake(wake_reason, button_action);
+}
+
+void MementoApplication::power_down_after_reset()
+{
+    // A chip reset does not reset the IO expander, so the SD card may still be powered from the
+    // interrupted wake; the display's initialization ends by switching the card off.
+    cycle_watchdog_armed = power_manager.arm_watchdog(cycle_watchdog_timeout_miliseconds);
+
+    if (!cycle_watchdog_armed)
+    {
+        ESP_LOGE(tag, "SD power-down skipped: no watchdog");
+        return;
+    }
+
+    if (!display.initialize())
+    {
+        ESP_LOGE(tag, "SD power-down skipped: display unavailable");
+        return;
+    }
+
+    ESP_LOGI(tag, "SD powered down after %s wake", wake_reason.c_str());
 }
 
 FrameState MementoApplication::load_frame_state()

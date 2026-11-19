@@ -46,6 +46,9 @@ public:
 private:
     [[nodiscard]] ApplicationMode decide_mode();
 
+    // Puts the board's IO expander, and with it the SD card supply, back into its sleep state.
+    void power_down_after_reset();
+
     // Loads the saved state and takes its interval as the next sleep interval.
     FrameState load_frame_state();
 
