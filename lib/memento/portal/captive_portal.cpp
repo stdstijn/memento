@@ -14,8 +14,8 @@ namespace
 
 constexpr char tag[] = "Portal";
 
-// Android only probes for a captive portal at a public-looking address; at the default private
-// 192.168.4.1 the owner's phone sent no probe and showed no sign-in pop-up (tested 2026-11-19).
+// Android skips its captive-portal probe at a private address such as the default 192.168.4.1, so
+// it would never offer the sign-in pop-up.
 const IPAddress access_point_address(4, 3, 2, 1);
 const IPAddress access_point_subnet(255, 255, 255, 0);
 
