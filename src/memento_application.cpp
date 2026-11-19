@@ -14,6 +14,7 @@
 #include "state_store.hpp"
 
 #include <Arduino.h>
+#include <etl/array.h>
 
 #include <limits>
 
@@ -26,6 +27,14 @@ namespace
 constexpr char tag[] = "App";
 
 constexpr std::uint32_t cycle_watchdog_timeout_miliseconds = 120000;
+
+// TODO: Once the portal exists, tell the user how to add photos through it (long press and the
+// Wi-Fi name) instead of naming the SD card folder.
+constexpr etl::array<const char*, 3> empty_collection_message{
+    "No photos yet.",
+    "Copy images to",
+    "/memento/images",
+};
 
 #ifdef MEMENTO_CYCLE_TEST_INTERVAL_SECONDS
 static_assert(
@@ -197,6 +206,13 @@ void MementoApplication::run_cycle()
     if (image_manifest.count() == 0)
     {
         ESP_LOGW(tag, "cycle skipped: no images");
+
+        // A refresh takes about 30 s, so only show the message when someone pressed the button.
+        if (wake_reason == WakeReason::Button)
+        {
+            display.show_message(empty_collection_message);
+        }
+
         return;
     }
     if (reconcile_collection(state, image_manifest))

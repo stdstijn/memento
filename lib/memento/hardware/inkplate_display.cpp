@@ -27,6 +27,12 @@ static_assert(
     colors.size() == static_cast<std::size_t>(DisplayColor::Count),
     "Display colors must match the panel palette");
 
+// The built-in 6x8 font scaled 3x: 18x24 pixels per character, so 32 characters per line fit.
+constexpr std::uint8_t message_text_scale = 3;
+constexpr int message_margin_x_pixel = 24;
+constexpr int message_start_y_pixel = 160;
+constexpr int message_line_height_pixel = 40;
+
 } // namespace
 
 InkplateDisplay::InkplateDisplay(Inkplate& inkplate)
@@ -127,6 +133,32 @@ void InkplateDisplay::show_diagnostic_pattern()
     inkplate.display();
 
     ESP_LOGI(tag, "seven-color diagnostic pattern refreshed");
+}
+
+void InkplateDisplay::show_message(etl::span<const char* const> lines)
+{
+    if (!initialized)
+    {
+        ESP_LOGE(tag, "message refused: display not initialized");
+        return;
+    }
+
+    inkplate.clearDisplay();
+    inkplate.setTextColor(INKPLATE_BLACK);
+    inkplate.setTextSize(message_text_scale);
+
+    int y_pixel = message_start_y_pixel;
+
+    for (const char* line : lines)
+    {
+        inkplate.setCursor(message_margin_x_pixel, y_pixel);
+        inkplate.print(line);
+        y_pixel += message_line_height_pixel;
+    }
+
+    inkplate.display();
+
+    ESP_LOGI(tag, "message refreshed (%u lines)", static_cast<unsigned>(lines.size()));
 }
 
 } // namespace memento

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <etl/span.h>
+
 #include <cstdint>
 
 class Inkplate;
@@ -33,6 +35,9 @@ public:
     [[nodiscard]] bool draw_pixel(int x, int y, DisplayColor color);
 
     void show_diagnostic_pattern();
+
+    // Clears the panel, draws the lines as black text on white and refreshes.
+    void show_message(etl::span<const char* const> lines);
 
 private:
     Inkplate& inkplate;
