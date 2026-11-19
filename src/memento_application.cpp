@@ -309,7 +309,6 @@ void MementoApplication::run_cycle()
 
 void MementoApplication::run_portal()
 {
-    // TODO: Arm an independent restart backstop before enabling the AP.
     // TODO: Wire uploads, previews, deletion and interval settings. Write or delete the display
     // image file, then update the shuffle state and collection fingerprint and save it.
 
@@ -322,6 +321,12 @@ void MementoApplication::run_portal()
     load_frame_state();
     log_heap("portal");
 
+    if (!power_manager.arm_restart_backstop(portal_backstop_milliseconds))
+    {
+        ESP_LOGE(tag, "portal skipped: restart backstop unavailable");
+        return;
+    }
+
     if (!captive_portal.start(portal_ssid, portal_password))
     {
         ESP_LOGE(tag, "portal skipped: access point unavailable");
@@ -330,6 +335,21 @@ void MementoApplication::run_portal()
     }
 
     log_heap("portal started");
+
+#ifdef MEMENTO_WATCHDOG_TEST
+    // Test-only build: hang with the AP up so the watchdog must reset the chip.
+    ESP_LOGW(tag, "watchdog test: hanging until the watchdog resets the chip");
+    while (true)
+    {
+        delay(watchdog_test_delay_miliseconds);
+    }
+#endif
+
+#ifdef MEMENTO_PORTAL_BACKSTOP_TEST
+    ESP_LOGW(
+        tag,
+        "backstop test: exit checks disabled; only the restart backstop ends the session");
+#endif
 
     const std::uint32_t session_start_miliseconds = millis();
     PortalExitReason exit_reason = PortalExitReason::None;
@@ -344,6 +364,11 @@ void MementoApplication::run_portal()
 
         captive_portal.handle();
         delay(portal_loop_delay_miliseconds);
+
+#ifdef MEMENTO_PORTAL_BACKSTOP_TEST
+        // Test-only build: the watchdog is still fed, so only the backstop can end the session.
+        continue;
+#endif
 
         // Any press ends the session; sampling it waits for a debounced release.
         ButtonAction button = ButtonAction::None;

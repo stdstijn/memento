@@ -5,6 +5,7 @@
 #include <esp_sleep.h>
 #include <esp_system.h>
 #include <esp_task_wdt.h>
+#include <esp_timer.h>
 
 namespace memento
 {
@@ -17,6 +18,13 @@ constexpr char tag[] = "Power";
 constexpr std::uint64_t microseconds_per_second = 1000000ULL;
 constexpr std::uint32_t milliseconds_per_second = 1000;
 constexpr std::uint32_t minimum_watchdog_timeout_ms = milliseconds_per_second;
+constexpr std::uint64_t microseconds_per_millisecond = 1000ULL;
+
+void restart_from_backstop(void* /*argument*/)
+{
+    ESP_LOGW(tag, "restart backstop fired; restarting");
+    esp_restart();
+}
 
 } // namespace
 
@@ -145,6 +153,38 @@ bool PowerManager::feed_watchdog()
         ESP_LOGE(tag, "watchdog feed failed: %d", result);
         return false;
     }
+
+    return true;
+}
+
+bool PowerManager::arm_restart_backstop(std::uint32_t timeout_miliseconds)
+{
+    esp_timer_create_args_t timer_arguments{};
+    timer_arguments.callback = &restart_from_backstop;
+    timer_arguments.dispatch_method = ESP_TIMER_TASK;
+    timer_arguments.name = "restart_backstop";
+
+    esp_timer_handle_t timer = nullptr;
+
+    const esp_err_t create_result = esp_timer_create(&timer_arguments, &timer);
+    if (create_result != ESP_OK)
+    {
+        ESP_LOGE(tag, "restart backstop creation failed: %d", create_result);
+        return false;
+    }
+
+    const std::uint64_t microseconds =
+        static_cast<std::uint64_t>(timeout_miliseconds) * microseconds_per_millisecond;
+
+    const esp_err_t start_result = esp_timer_start_once(timer, microseconds);
+    if (start_result != ESP_OK)
+    {
+        ESP_LOGE(tag, "restart backstop start failed: %d", start_result);
+        esp_timer_delete(timer);
+        return false;
+    }
+
+    ESP_LOGI(tag, "restart backstop armed for %u s", timeout_miliseconds / milliseconds_per_second);
 
     return true;
 }

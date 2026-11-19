@@ -24,6 +24,9 @@ public:
     // Restarts the watchdog timeout; false when the watchdog is not armed
     [[nodiscard]] bool feed_watchdog();
 
+    // Restarts the chip once the timeout passes; never disarmed, deep sleep ends it
+    [[nodiscard]] bool arm_restart_backstop(std::uint32_t timeout_miliseconds);
+
     // Disables the hardware watchdog
     [[nodiscard]] bool disarm_watchdog();
 
