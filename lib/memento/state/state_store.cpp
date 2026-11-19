@@ -55,13 +55,29 @@ FrameState StateStore::load()
 
     if (slot_a)
     {
-        ESP_LOGW(tag, "slot B invalid, using slot A");
+        if (slot_b.error() == SlotError::Missing)
+        {
+            ESP_LOGI(tag, "slot B not written yet, using slot A");
+        }
+        else
+        {
+            ESP_LOGW(tag, "slot B invalid, using slot A");
+        }
+
         return *slot_a;
     }
 
     if (slot_b)
     {
-        ESP_LOGW(tag, "slot A invalid, using slot B");
+        if (slot_a.error() == SlotError::Missing)
+        {
+            ESP_LOGI(tag, "slot A not written yet, using slot B");
+        }
+        else
+        {
+            ESP_LOGW(tag, "slot A invalid, using slot B");
+        }
+
         return *slot_b;
     }
 
