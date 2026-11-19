@@ -45,6 +45,10 @@ static_assert(
     "Cycle test interval must fit uint32_t");
 #endif
 
+#ifdef MEMENTO_WATCHDOG_TEST
+constexpr std::uint32_t watchdog_test_delay_miliseconds = 1000;
+#endif
+
 #ifdef MEMENTO_HARDWARE_POC
 constexpr std::uint32_t diagnostic_interval_seconds = 60;
 constexpr std::uint32_t diagnostic_watchdog_timeout_miliseconds = 120000;
@@ -181,6 +185,15 @@ void MementoApplication::run_cycle()
         ESP_LOGE(tag, "cycle skipped: SD unavailable");
         return;
     }
+
+#ifdef MEMENTO_WATCHDOG_TEST
+    // Test-only build: hang before any SD write so the cycle watchdog must reset the chip.
+    ESP_LOGW(tag, "watchdog test: hanging until the watchdog resets the chip");
+    while (true)
+    {
+        delay(watchdog_test_delay_miliseconds);
+    }
+#endif
 
     FrameState state = state_store.load();
 
