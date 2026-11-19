@@ -309,8 +309,8 @@ void MementoApplication::run_cycle()
 
 void MementoApplication::run_portal()
 {
-    // TODO: Arm an independent restart backstop before enabling the AP; add the web server, DNS,
-    // the inactivity timeout and the button exit, and tear the server and DNS down on every exit.
+    // TODO: Arm an independent restart backstop before enabling the AP; add DNS, the inactivity
+    // timeout and the button exit, and tear DNS down on every exit.
     // TODO: Wire uploads, previews, deletion and interval settings. Write or delete the display
     // image file, then update the shuffle state and collection fingerprint and save it.
 
@@ -343,6 +343,7 @@ void MementoApplication::run_portal()
             break;
         }
 
+        captive_portal.handle();
         delay(portal_loop_delay_miliseconds);
 
         // Requests are not tracked yet, so the session counts as active and only the hard cap
