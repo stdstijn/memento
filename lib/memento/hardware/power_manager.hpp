@@ -21,6 +21,9 @@ public:
     // Enables the hardware watchdog with timeout
     [[nodiscard]] bool arm_watchdog(std::uint32_t timeout_miliseconds);
 
+    // Restarts the watchdog timeout; false when the watchdog is not armed
+    [[nodiscard]] bool feed_watchdog();
+
     // Disables the hardware watchdog
     [[nodiscard]] bool disarm_watchdog();
 

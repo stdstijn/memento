@@ -8,6 +8,7 @@
 #include "image_directory.hpp"
 #include "image_manager.hpp"
 #include "inkplate_display.hpp"
+#include "portal_session.hpp"
 #include "power_manager.hpp"
 #include "rtc_manager.hpp"
 #include "sd_card_manager.hpp"
@@ -31,6 +32,11 @@ constexpr std::uint32_t cycle_watchdog_timeout_miliseconds = 120000;
 
 // The long press is reported after 5 s while the button is still held.
 constexpr std::uint32_t portal_release_timeout_miliseconds = 10000;
+
+constexpr char portal_ssid[] = "Memento";
+constexpr char portal_password[] = "memoment";
+
+constexpr std::uint32_t portal_loop_delay_miliseconds = 10;
 
 // TODO: Once the portal exists, tell the user how to add photos through it (long press and the
 // Wi-Fi name) instead of naming the SD card folder.
@@ -303,12 +309,10 @@ void MementoApplication::run_cycle()
 
 void MementoApplication::run_portal()
 {
-    // TODO: Establish a hard deadline with an independent backstop
-    // before enabling the AP, DNS and webserver; enforce an inactivity timeout as well.
+    // TODO: Arm an independent restart backstop before enabling the AP; add the web server, DNS,
+    // the inactivity timeout and the button exit, and tear the server and DNS down on every exit.
     // TODO: Wire uploads, previews, deletion and interval settings. Write or delete the display
     // image file, then update the shuffle state and collection fingerprint and save it.
-    // TODO: Tear down the webserver, DNS and Wi-Fi on every exit, and pass the saved interval
-    // to the existing centralized sleep path.
 
     if (!sd_card_manager.is_initialized())
     {
@@ -319,7 +323,42 @@ void MementoApplication::run_portal()
     load_frame_state();
     log_heap("portal");
 
-    ESP_LOGW(tag, "portal not implemented in MVP; sleeping without advancing photo");
+    if (!captive_portal.start(portal_ssid, portal_password))
+    {
+        ESP_LOGE(tag, "portal skipped: access point unavailable");
+        captive_portal.stop();
+        return;
+    }
+
+    log_heap("portal started");
+
+    const std::uint32_t session_start_miliseconds = millis();
+    PortalExitReason exit_reason = PortalExitReason::None;
+
+    while (exit_reason == PortalExitReason::None)
+    {
+        if (!power_manager.feed_watchdog())
+        {
+            ESP_LOGE(tag, "portal ending: watchdog not fed");
+            break;
+        }
+
+        delay(portal_loop_delay_miliseconds);
+
+        // Requests are not tracked yet, so the session counts as active and only the hard cap
+        // ends it.
+        const std::uint32_t now_miliseconds = millis();
+        exit_reason = portal_exit_reason(
+            now_miliseconds,
+            session_start_miliseconds,
+            now_miliseconds,
+            ButtonAction::None);
+    }
+
+    ESP_LOGI(tag, "portal exit: %s", exit_reason.c_str());
+
+    captive_portal.stop();
+    log_heap("portal stopped");
 }
 
 void MementoApplication::run_hardware_diagnostics()

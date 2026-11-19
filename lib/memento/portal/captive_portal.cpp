@@ -1,32 +1,45 @@
 #include "captive_portal.hpp"
 
+#include <WiFi.h>
+
 namespace memento
 {
 
-CaptivePortal::CaptivePortal()
+namespace
 {
-}
 
-void CaptivePortal::start()
+constexpr char tag[] = "Portal";
+
+} // namespace
+
+CaptivePortal::CaptivePortal() = default;
+
+bool CaptivePortal::start(const char* ssid, const char* password)
 {
-    // TODO: Initialize WiFi AP, start webserver
+    if (!WiFi.softAP(ssid, password))
+    {
+        ESP_LOGE(tag, "AP %s failed to start", ssid);
+        return false;
+    }
+
+    ESP_LOGI(tag, "AP %s started at %s", ssid, WiFi.softAPIP().toString().c_str());
+
+    return true;
 }
 
 void CaptivePortal::stop()
 {
-    // TODO: Stop webserver, turn off WiFi AP
-}
+    // The result is not checked: arduino-esp32 2.0.17 compares a bool with ESP_OK here, so it
+    // reports false even when the AP was turned off. WIFI_OFF below confirms the outcome.
+    WiFi.softAPdisconnect(true);
 
-bool CaptivePortal::is_inactive(std::uint32_t timeout_ms) const
-{
-    // TODO: Check time since last HTTP request
-    return false;
-}
+    if (!WiFi.mode(WIFI_OFF))
+    {
+        ESP_LOGE(tag, "Wi-Fi could not be turned off");
+        return;
+    }
 
-bool CaptivePortal::is_past_hard_deadline() const
-{
-    // TODO: Check absolute deadline
-    return false;
+    ESP_LOGI(tag, "Wi-Fi off");
 }
 
 } // namespace memento

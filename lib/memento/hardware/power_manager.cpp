@@ -137,6 +137,18 @@ bool PowerManager::arm_watchdog(std::uint32_t timeout_miliseconds)
     return true;
 }
 
+bool PowerManager::feed_watchdog()
+{
+    const esp_err_t result = esp_task_wdt_reset();
+    if (result != ESP_OK)
+    {
+        ESP_LOGE(tag, "watchdog feed failed: %d", result);
+        return false;
+    }
+
+    return true;
+}
+
 bool PowerManager::disarm_watchdog()
 {
     const esp_err_t result = esp_task_wdt_delete(nullptr);
