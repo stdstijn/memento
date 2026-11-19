@@ -36,6 +36,8 @@ bool display_bmp(const char* path, SDCardManager& sd_card_manager, InkplateDispl
         return false;
     }
 
+    const auto load_start_milliseconds = millis();
+
     FsFile file = sd_card_manager.get_filesystem().open(path, O_RDONLY);
     if (!file)
     {
@@ -51,8 +53,6 @@ bool display_bmp(const char* path, SDCardManager& sd_card_manager, InkplateDispl
         file.close();
         return false;
     }
-
-    const auto start_milliseconds = millis();
 
     display.clear();
 
@@ -104,13 +104,16 @@ bool display_bmp(const char* path, SDCardManager& sd_card_manager, InkplateDispl
 
     ESP_LOGI(
         tag,
-        "loaded %s (%u bytes, 600x448); no dithering",
+        "loaded %s (%u bytes, 600x448) in %lu ms; no dithering",
         path,
-        static_cast<unsigned>(display_bmp_size));
+        static_cast<unsigned>(display_bmp_size),
+        millis() - load_start_milliseconds);
+
+    const auto refresh_start_milliseconds = millis();
 
     display.refresh();
 
-    ESP_LOGI(tag, "photo refresh completed in %lu ms", millis() - start_milliseconds);
+    ESP_LOGI(tag, "photo refresh completed in %lu ms", millis() - refresh_start_milliseconds);
 
     return true;
 }

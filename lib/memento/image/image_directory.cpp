@@ -99,6 +99,8 @@ ImageDirectory::ImageDirectory(SDCardManager& sd_card_manager, ImageManifest& ma
 
 bool ImageDirectory::load()
 {
+    const auto start_milliseconds = millis();
+
     manifest.clear();
 
     if (!sd_card_manager.is_initialized())
@@ -132,8 +134,9 @@ bool ImageDirectory::load()
 
     ESP_LOGI(
         tag,
-        "listed %u images; fingerprint=%08x",
+        "listed %u images in %lu ms; fingerprint=%08x",
         static_cast<unsigned>(manifest.count()),
+        millis() - start_milliseconds,
         manifest.fingerprint());
 
     return true;
