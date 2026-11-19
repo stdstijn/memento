@@ -24,7 +24,8 @@ class InkplateDisplay
 public:
     explicit InkplateDisplay(Inkplate& inkplate);
 
-    void initialize();
+    // Returns false when the library could not set up its framebuffer; drawing is then refused.
+    [[nodiscard]] bool initialize();
 
     void clear();
     void refresh();
@@ -35,6 +36,7 @@ public:
 
 private:
     Inkplate& inkplate;
+    bool initialized = false;
 };
 
 } // namespace memento

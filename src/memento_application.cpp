@@ -105,7 +105,12 @@ void MementoApplication::setup()
     }
 #endif
 
-    display.initialize();
+    if (!display.initialize())
+    {
+        ESP_LOGE(tag, "display unavailable; skipping cycle");
+        application_mode = ApplicationMode::SleepOnly;
+        return;
+    }
 
     if (!sd_card_manager.initialize())
     {

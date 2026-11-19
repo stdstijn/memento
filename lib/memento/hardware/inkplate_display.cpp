@@ -34,25 +34,54 @@ InkplateDisplay::InkplateDisplay(Inkplate& inkplate)
 {
 }
 
-void InkplateDisplay::initialize()
+bool InkplateDisplay::initialize()
 {
     inkplate.begin();
 
+    // begin() returns nothing; a failed framebuffer allocation leaves these unset.
+    initialized = inkplate.EPDDriver::_beginDone != 0 && inkplate.DMemory4Bit != nullptr;
+
+    if (!initialized)
+    {
+        ESP_LOGE(tag, "initialization failed: framebuffer unavailable");
+        return false;
+    }
+
     ESP_LOGD(tag, "initialized");
+
+    return true;
 }
 
 void InkplateDisplay::clear()
 {
+    if (!initialized)
+    {
+        ESP_LOGE(tag, "clear refused: display not initialized");
+        return;
+    }
+
     inkplate.clearDisplay();
 }
 
 void InkplateDisplay::refresh()
 {
+    if (!initialized)
+    {
+        ESP_LOGE(tag, "refresh refused: display not initialized");
+        return;
+    }
+
     inkplate.display();
 }
 
 bool InkplateDisplay::draw_pixel(int x, int y, DisplayColor color)
 {
+    if (!initialized)
+    {
+        ESP_LOGE(tag, "draw refused: display not initialized");
+        return false;
+    }
+
     const auto index = static_cast<std::size_t>(color);
 
     if (x < 0 || y < 0 || x >= inkplate.width() || y >= inkplate.height() || index >= colors.size())
@@ -68,6 +97,12 @@ bool InkplateDisplay::draw_pixel(int x, int y, DisplayColor color)
 
 void InkplateDisplay::show_diagnostic_pattern()
 {
+    if (!initialized)
+    {
+        ESP_LOGE(tag, "diagnostic pattern refused: display not initialized");
+        return;
+    }
+
     inkplate.clearDisplay();
 
     const int display_width_pixel = inkplate.width();
