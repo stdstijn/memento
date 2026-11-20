@@ -11,7 +11,7 @@ void test_collection_sorted_insert_orders_ids_and_skips_duplicates();
 void test_collection_sorted_insert_keeps_smallest_ids_when_full();
 void test_image_store_validates_and_registers_images();
 void test_image_store_deletion_preserves_collection_and_frame_state();
-void test_image_store_reports_missing_images_before_last_image_guard();
+void test_image_store_reports_missing_images_and_deletes_the_last_one();
 
 namespace
 {
@@ -157,9 +157,10 @@ void test_image_store_deletion_preserves_collection_and_frame_state()
     TEST_ASSERT_TRUE(state.shown_images.test(0));
     TEST_ASSERT_TRUE(state.shown_images.test(1));
     TEST_ASSERT_FALSE(state.shown_images.test(2));
+    TEST_ASSERT_EQUAL_UINT32(collection.fingerprint(), state.collection_fingerprint);
 }
 
-void test_image_store_reports_missing_images_before_last_image_guard()
+void test_image_store_reports_missing_images_and_deletes_the_last_one()
 {
     memento::ImageCollection collection;
     memento::ImageStore image_store(collection);
@@ -171,9 +172,9 @@ void test_image_store_reports_missing_images_before_last_image_guard()
     TEST_ASSERT_EQUAL_STRING("NotFound", missing.error().c_str());
 
     const auto last_image = image_store.delete_image("only", state);
-    TEST_ASSERT_FALSE(last_image.has_value());
-    TEST_ASSERT_EQUAL_STRING("LastImage", last_image.error().c_str());
-    TEST_ASSERT_TRUE(collection.contains("only"));
+    TEST_ASSERT_TRUE(last_image.has_value());
+    TEST_ASSERT_EQUAL_UINT32(0, collection.count());
+    TEST_ASSERT_EQUAL_UINT32(collection.fingerprint(), state.collection_fingerprint);
 }
 
 void run_image_collection_tests()
@@ -183,5 +184,5 @@ void run_image_collection_tests()
     RUN_TEST(test_collection_sorted_insert_keeps_smallest_ids_when_full);
     RUN_TEST(test_image_store_validates_and_registers_images);
     RUN_TEST(test_image_store_deletion_preserves_collection_and_frame_state);
-    RUN_TEST(test_image_store_reports_missing_images_before_last_image_guard);
+    RUN_TEST(test_image_store_reports_missing_images_and_deletes_the_last_one);
 }

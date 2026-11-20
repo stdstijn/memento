@@ -69,14 +69,6 @@ etl::expected<void, ImageStoreError> ImageStore::delete_image(
         return Unexpected(ImageStoreError::NotFound);
     }
 
-    if (!guard_last_image())
-    {
-        ESP_LOGW(tag, "refusing to delete last image %.*s", log_length(id), id.data());
-        return Unexpected(ImageStoreError::LastImage);
-    }
-
-    // TODO: Portal: delete the display image file and update the stored collection fingerprint.
-
     const etl::optional<std::size_t> deleted_index = collection.remove(id);
     if (!deleted_index)
     {
@@ -85,6 +77,7 @@ etl::expected<void, ImageStoreError> ImageStore::delete_image(
     }
 
     reconcile_state(state, *deleted_index, id);
+    state.collection_fingerprint = collection.fingerprint();
 
     ESP_LOGI(tag, "deleted image %.*s", log_length(id), id.data());
     return {};
@@ -103,11 +96,6 @@ void ImageStore::reconcile_state(
         ESP_LOGD(tag, "current image %.*s was deleted", log_length(deleted_id), deleted_id.data());
         state.current_image_id.clear();
     }
-}
-
-bool ImageStore::guard_last_image() const
-{
-    return collection.count() > 1;
 }
 
 } // namespace memento

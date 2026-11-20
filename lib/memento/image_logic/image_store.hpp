@@ -23,7 +23,6 @@ struct ImageStoreError
         DuplicateId,
         CollectionFull,
         NotFound,
-        LastImage,
     };
 
     ETL_DECLARE_ENUM_TYPE(ImageStoreError, std::uint8_t)
@@ -31,7 +30,6 @@ struct ImageStoreError
     ETL_ENUM_TYPE(DuplicateId, "DuplicateId")
     ETL_ENUM_TYPE(CollectionFull, "CollectionFull")
     ETL_ENUM_TYPE(NotFound, "NotFound")
-    ETL_ENUM_TYPE(LastImage, "LastImage")
     ETL_END_ENUM_TYPE
 };
 
@@ -46,15 +44,13 @@ public:
         std::uint32_t size_bytes,
         std::uint32_t uploaded_at);
 
-    // Delete an image by id and keep `state` consistent with the updated collection
+    // Delete an image by id and keep `state` consistent with the updated collection. The stored
+    // fingerprint is updated too, so the next wake keeps the shuffle round instead of resetting it.
     etl::expected<void, ImageStoreError> delete_image(etl::string_view id, FrameState& state);
 
 private:
     // Keep the current image and shuffle bag aligned after the entry at `deleted_index` is gone
     void reconcile_state(FrameState& state, std::size_t deleted_index, etl::string_view deleted_id);
-
-    // Ensure at least one image remains
-    bool guard_last_image() const;
 
     ImageCollection& collection;
 };
