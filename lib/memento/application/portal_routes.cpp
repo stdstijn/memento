@@ -61,7 +61,8 @@ PortalRoutes::PortalRoutes(
       state_store(state_store),
       sd_card_manager(sd_card_manager),
       battery_monitor(battery_monitor),
-      power_manager(power_manager)
+      power_manager(power_manager),
+      upload_route(captive_portal, image_collection, state_store, sd_card_manager, power_manager)
 {
 }
 
@@ -71,6 +72,7 @@ void PortalRoutes::register_routes()
     captive_portal.on("/api/status", HTTP_GET, [this]() { serve_status(); });
     captive_portal.on(UriBraces("/images/{}.bmp"), HTTP_GET, [this]() { serve_image_file(); });
     captive_portal.on(UriBraces("/api/images/{}"), HTTP_DELETE, [this]() { delete_image(); });
+    upload_route.register_route();
 }
 
 void PortalRoutes::serve_image_list()

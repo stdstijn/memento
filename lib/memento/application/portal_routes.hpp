@@ -7,6 +7,7 @@
 #include "power_manager.hpp"
 #include "sd_card_manager.hpp"
 #include "state_store.hpp"
+#include "upload_route.hpp"
 
 #include <etl/optional.h>
 
@@ -57,6 +58,8 @@ private:
     SDCardManager& sd_card_manager;
     BatteryMonitor& battery_monitor;
     PowerManager& power_manager;
+
+    UploadRoute upload_route;
 };
 
 } // namespace memento
