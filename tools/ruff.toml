@@ -1,0 +1,7 @@
+# Lint and format settings for the Python tools: `ruff check` and `ruff format`.
+line-length = 100
+target-version = "py310"
+
+[lint]
+# pycodestyle, Pyflakes, import order, bugbear and modern syntax.
+select = ["E", "W", "F", "I", "B", "UP"]
