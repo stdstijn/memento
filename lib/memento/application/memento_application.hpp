@@ -1,35 +1,27 @@
 #pragma once
 
+#include "button_manager.hpp"
+#include "captive_portal.hpp"
+#include "image_collection.hpp"
+#include "image_directory.hpp"
+#include "image_manager.hpp"
+#include "inkplate_display.hpp"
 #include "memento_types.hpp"
+#include "power_manager.hpp"
+#include "sd_card_manager.hpp"
+#include "state_store.hpp"
+
+#include <Inkplate.h>
 
 #include <cstdint>
 
 namespace memento
 {
 
-class PowerManager;
-class ButtonManager;
-class StateStore;
-class ImageManager;
-class ImageCollection;
-class ImageDirectory;
-class CaptivePortal;
-class SDCardManager;
-class InkplateDisplay;
-
 class MementoApplication
 {
 public:
-    MementoApplication(
-        InkplateDisplay& display,
-        SDCardManager& sd_card_manager,
-        PowerManager& power_manager,
-        ButtonManager& button_manager,
-        StateStore& state_store,
-        ImageDirectory& image_directory,
-        ImageCollection& image_collection,
-        ImageManager& image_manager,
-        CaptivePortal& captive_portal);
+    MementoApplication();
 
     // Performs all necessary initialization.
     // Handles display init, SD card, and peripheral setup.
@@ -51,15 +43,17 @@ private:
     // The only function allowed to enter deep sleep.
     [[noreturn]] void go_to_sleep(std::uint32_t interval_seconds);
 
-    InkplateDisplay& display;
-    SDCardManager& sd_card_manager;
-    PowerManager& power_manager;
-    ButtonManager& button_manager;
-    StateStore& state_store;
-    ImageDirectory& image_directory;
-    ImageCollection& image_collection;
-    ImageManager& image_manager;
-    CaptivePortal& captive_portal;
+    // Members are constructed in this order; each one only uses members declared above it.
+    Inkplate inkplate;
+    SDCardManager sd_card_manager;
+    StateStore state_store;
+    InkplateDisplay display;
+    PowerManager power_manager;
+    ButtonManager button_manager;
+    ImageCollection image_collection;
+    ImageDirectory image_directory;
+    ImageManager image_manager;
+    CaptivePortal captive_portal;
 
     WakeReason wake_reason;
     ButtonAction button_action;

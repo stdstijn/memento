@@ -1,16 +1,8 @@
 #include "memento_application.hpp"
 #include "memento_wake_policy.hpp"
 
-#include "button_manager.hpp"
-#include "captive_portal.hpp"
 #include "collection_state.hpp"
-#include "image_directory.hpp"
-#include "image_manager.hpp"
-#include "inkplate_display.hpp"
 #include "portal_session.hpp"
-#include "power_manager.hpp"
-#include "sd_card_manager.hpp"
-#include "state_store.hpp"
 
 #include <Arduino.h>
 #include <esp_heap_caps.h>
@@ -57,25 +49,12 @@ void log_heap(const char* moment)
 
 } // namespace
 
-MementoApplication::MementoApplication(
-    InkplateDisplay& display,
-    SDCardManager& sd_card_manager,
-    PowerManager& power_manager,
-    ButtonManager& button_manager,
-    StateStore& state_store,
-    ImageDirectory& image_directory,
-    ImageCollection& image_collection,
-    ImageManager& image_manager,
-    CaptivePortal& captive_portal)
-    : display(display),
-      sd_card_manager(sd_card_manager),
-      power_manager(power_manager),
-      button_manager(button_manager),
-      state_store(state_store),
-      image_directory(image_directory),
-      image_collection(image_collection),
-      image_manager(image_manager),
-      captive_portal(captive_portal),
+MementoApplication::MementoApplication()
+    : sd_card_manager(inkplate),
+      state_store(sd_card_manager),
+      display(inkplate),
+      image_directory(sd_card_manager, image_collection),
+      image_manager(image_collection, display, sd_card_manager),
       wake_reason(WakeReason::Unknown),
       button_action(ButtonAction::None),
       application_mode(ApplicationMode::SleepOnly),

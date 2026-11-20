@@ -27,7 +27,7 @@ void test_wake_policy()
         memento::ApplicationMode::SleepOnly);
 }
 
-void run_application_wake_policy_tests()
+void run_wake_policy_tests()
 {
     RUN_TEST(test_wake_policy);
 }

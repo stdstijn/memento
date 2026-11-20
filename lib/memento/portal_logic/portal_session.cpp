@@ -25,6 +25,7 @@ PortalExitReason portal_exit_reason(
     {
         return PortalExitReason::Idle;
     }
+
     return PortalExitReason::None;
 }
 

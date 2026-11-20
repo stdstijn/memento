@@ -4,12 +4,6 @@
 
 #include <cstdint>
 
-void test_portal_session_continues_while_active();
-void test_portal_session_ends_when_idle();
-void test_portal_session_ends_at_hard_cap();
-void test_portal_session_ends_on_button();
-void test_portal_session_survives_millis_wrap();
-
 namespace
 {
 
@@ -54,6 +48,26 @@ void test_portal_session_ends_when_idle()
             idle_end,
             session_start_milliseconds,
             session_start_milliseconds,
+            memento::ButtonAction::None) == memento::PortalExitReason::Idle);
+}
+
+void test_portal_session_idle_timeout_restarts_after_activity()
+{
+    const std::uint32_t last_activity =
+        session_start_milliseconds + memento::portal_idle_timeout_milliseconds / 2;
+    const std::uint32_t idle_end = last_activity + memento::portal_idle_timeout_milliseconds;
+
+    TEST_ASSERT_TRUE(
+        memento::portal_exit_reason(
+            idle_end - one_millisecond,
+            session_start_milliseconds,
+            last_activity,
+            memento::ButtonAction::None) == memento::PortalExitReason::None);
+    TEST_ASSERT_TRUE(
+        memento::portal_exit_reason(
+            idle_end,
+            session_start_milliseconds,
+            last_activity,
             memento::ButtonAction::None) == memento::PortalExitReason::Idle);
 }
 
@@ -134,10 +148,11 @@ void test_portal_session_survives_millis_wrap()
             memento::ButtonAction::None) == memento::PortalExitReason::HardCap);
 }
 
-void run_portal_session_tests()
+void run_portal_logic_tests()
 {
     RUN_TEST(test_portal_session_continues_while_active);
     RUN_TEST(test_portal_session_ends_when_idle);
+    RUN_TEST(test_portal_session_idle_timeout_restarts_after_activity);
     RUN_TEST(test_portal_session_ends_at_hard_cap);
     RUN_TEST(test_portal_session_ends_on_button);
     RUN_TEST(test_portal_session_survives_millis_wrap);
