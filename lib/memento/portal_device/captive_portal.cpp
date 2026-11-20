@@ -87,6 +87,27 @@ void CaptivePortal::on(const Uri& uri, HTTPMethod method, WebServer::THandlerFun
         });
 }
 
+void CaptivePortal::on(
+    const Uri& uri,
+    HTTPMethod method,
+    WebServer::THandlerFunction handler,
+    WebServer::THandlerFunction upload_handler)
+{
+    server.on(
+        uri,
+        method,
+        [this, handler]()
+        {
+            last_request_at_milliseconds = millis();
+            handler();
+        },
+        [this, upload_handler]()
+        {
+            last_request_at_milliseconds = millis();
+            upload_handler();
+        });
+}
+
 WebServer& CaptivePortal::web_server()
 {
     return server;

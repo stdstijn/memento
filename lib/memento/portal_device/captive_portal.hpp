@@ -24,6 +24,14 @@ public:
     // Registers a route whose requests count as activity for the idle exit.
     void on(const Uri& uri, HTTPMethod method, WebServer::THandlerFunction handler);
 
+    // Like on(), with an upload callback that runs for every multipart chunk. Each chunk counts as
+    // activity too, because the session loop does not run while an upload is being received.
+    void on(
+        const Uri& uri,
+        HTTPMethod method,
+        WebServer::THandlerFunction handler,
+        WebServer::THandlerFunction upload_handler);
+
     // For route handlers to read the request and send the reply.
     [[nodiscard]] WebServer& web_server();
 
