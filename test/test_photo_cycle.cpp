@@ -54,6 +54,20 @@ bool valid_header(const etl::array<std::uint8_t, memento::bmp_header_size>& head
         memento::display_bmp_size);
 }
 
+auto palette_row()
+{
+    etl::array<std::uint8_t, memento::bmp_row_size> row{};
+    for (std::size_t pixel = 0; pixel < memento::photo_width_px; ++pixel)
+    {
+        const auto rgb = memento::photo_palette[pixel % memento::photo_palette.size()];
+        const auto offset = pixel * memento::bmp_bytes_per_pixel;
+        row[offset] = static_cast<std::uint8_t>(rgb);
+        row[offset + 1] = static_cast<std::uint8_t>(rgb >> 8);
+        row[offset + 2] = static_cast<std::uint8_t>(rgb >> 16);
+    }
+    return row;
+}
+
 } // namespace
 
 void test_collection_fingerprint_follows_ordered_ids()
@@ -138,10 +152,27 @@ void test_photo_colors_require_exact_preconverted_palette()
     TEST_ASSERT_FALSE(memento::photo_color_index(128, 128, 128).has_value());
 }
 
+void test_display_ready_row_accepts_every_palette_color()
+{
+    const auto row = palette_row();
+    TEST_ASSERT_TRUE(memento::is_display_ready_row({row.data(), row.size()}));
+}
+
+void test_display_ready_row_rejects_wrong_size_and_off_palette_pixels()
+{
+    auto row = palette_row();
+    TEST_ASSERT_FALSE(memento::is_display_ready_row({row.data(), row.size() - 1}));
+    TEST_ASSERT_FALSE(memento::is_display_ready_row({row.data(), 0}));
+    row[memento::bmp_row_size - 1] ^= 1;
+    TEST_ASSERT_FALSE(memento::is_display_ready_row({row.data(), row.size()}));
+}
+
 void run_photo_cycle_tests()
 {
     RUN_TEST(test_collection_fingerprint_follows_ordered_ids);
     RUN_TEST(test_collection_change_resets_only_collection_progress);
     RUN_TEST(test_bmp_contract_rejects_unsupported_and_truncated_headers);
     RUN_TEST(test_photo_colors_require_exact_preconverted_palette);
+    RUN_TEST(test_display_ready_row_accepts_every_palette_color);
+    RUN_TEST(test_display_ready_row_rejects_wrong_size_and_off_palette_pixels);
 }

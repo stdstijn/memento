@@ -83,4 +83,23 @@ etl::optional<std::uint8_t> photo_color_index(
     return etl::nullopt;
 }
 
+bool is_display_ready_row(etl::span<const std::uint8_t> row)
+{
+    if (row.size() != bmp_row_size)
+    {
+        return false;
+    }
+
+    // BMP pixels are stored blue, green, red.
+    for (std::size_t offset = 0; offset < row.size(); offset += bmp_bytes_per_pixel)
+    {
+        if (!photo_color_index(row[offset + 2], row[offset + 1], row[offset]))
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 } // namespace memento
