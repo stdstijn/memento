@@ -1,26 +1,3 @@
-#pragma once
-
-namespace memento
-{
-
-// The whole single page in flash; the AP has no internet, so nothing may be loaded from outside.
-inline constexpr char portal_page[] = R"html(<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
-<title>Memento</title>
-</head>
-<body>
-<h1>Memento</h1>
-<p id="status">Loading status…</p>
-<p id="message">Loading photos…</p>
-<ul id="images"></ul>
-<h2>Add photos</h2>
-<p>Pick display BMPs made by prepare_images.py; the file name becomes the photo name.</p>
-<input type="file" id="picker" accept=".bmp" multiple>
-<ul id="uploads"></ul>
-<script>
 const status = document.getElementById('status');
 const message = document.getElementById('message');
 const list = document.getElementById('images');
@@ -148,9 +125,3 @@ async function uploadPicked() {
 
 picker.addEventListener('change', uploadPicked);
 load();
-</script>
-</body>
-</html>
-)html";
-
-} // namespace memento

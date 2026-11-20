@@ -1,7 +1,15 @@
 #include "captive_portal.hpp"
-#include "portal_page.hpp"
 
 #include <WiFi.h>
+
+#include <cstddef>
+
+// The page and its script are embedded by board_build.embed_files in platformio.ini, so they are
+// served from flash; the AP has no internet, so nothing may be loaded from outside.
+extern const char portal_html_start[] asm("_binary_web_portal_html_start");
+extern const char portal_html_end[] asm("_binary_web_portal_html_end");
+extern const char portal_js_start[] asm("_binary_web_portal_js_start");
+extern const char portal_js_end[] asm("_binary_web_portal_js_end");
 
 namespace memento
 {
@@ -26,6 +34,18 @@ constexpr char dns_every_name[] = "*";
 constexpr int http_port = 80;
 constexpr int http_ok = 200;
 constexpr int http_found = 302;
+
+constexpr char cache_control_header[] = "Cache-Control";
+constexpr char no_store[] = "no-store";
+
+// send_P sends straight from flash; send() would copy the file into a heap String first. Embedded
+// binary files have no terminator, so the length comes from the end symbol.
+void send_embedded(WebServer& server, const char* content_type, const char* start, const char* end)
+{
+    // A cached page or script from an older firmware would not match the current routes.
+    server.sendHeader(cache_control_header, no_store);
+    server.send_P(http_ok, content_type, start, static_cast<std::size_t>(end - start));
+}
 
 } // namespace
 
@@ -57,6 +77,7 @@ bool CaptivePortal::start(const char* ssid, const char* password)
     }
 
     on("/", HTTP_GET, [this]() { serve_page(); });
+    on("/portal.js", HTTP_GET, [this]() { serve_script(); });
     server.onNotFound([this]() { redirect_to_page(); });
     // begin() reports nothing; it only fails without sockets or memory. A server that is not
     // listening gets no requests, so the session timeouts still end it and the device sleeps.
@@ -138,10 +159,16 @@ void CaptivePortal::stop()
 
 void CaptivePortal::serve_page()
 {
-    // send_P sends straight from flash; send() would copy the page into a heap String first.
-    server.send_P(http_ok, "text/html", portal_page);
+    send_embedded(server, "text/html", portal_html_start, portal_html_end);
 
     ESP_LOGI(tag, "served page");
+}
+
+void CaptivePortal::serve_script()
+{
+    send_embedded(server, "text/javascript", portal_js_start, portal_js_end);
+
+    ESP_LOGI(tag, "served script");
 }
 
 void CaptivePortal::redirect_to_page()
