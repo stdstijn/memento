@@ -43,7 +43,10 @@ getJson('/api/images')
     message.textContent = ids.length + ' photos';
     for (const id of ids) {
       const item = document.createElement('li');
-      item.textContent = id;
+      const view = document.createElement('a');
+      view.href = '/images/' + id + '.bmp';
+      view.textContent = 'view';
+      item.append(id + ' ', view);
       list.appendChild(item);
     }
   })

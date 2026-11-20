@@ -1,9 +1,13 @@
 #include "memento_application.hpp"
 
 #include "collection_state.hpp"
+#include "image_entry.hpp"
 
 #include <Arduino.h>
+#include <etl/array.h>
 #include <etl/string.h>
+#include <etl/string_view.h>
+#include <uri/UriBraces.h>
 
 #include <cstdio>
 
@@ -16,9 +20,15 @@ namespace
 constexpr char tag[] = "App";
 
 constexpr int http_ok = 200;
+constexpr int http_bad_request = 400;
+constexpr int http_not_found = 404;
 constexpr int http_internal_error = 500;
 constexpr char json_content_type[] = "application/json";
 constexpr char text_content_type[] = "text/plain";
+constexpr char bmp_content_type[] = "image/bmp";
+
+// One TCP segment (CONFIG_LWIP_TCP_MSS), so each write fills a segment.
+constexpr std::size_t image_send_chunk_size = 1436;
 
 // Six numbers of at most 20 digits each plus their names.
 constexpr std::size_t status_capacity = 256;
@@ -36,6 +46,7 @@ void MementoApplication::register_portal_routes()
 {
     captive_portal.on("/api/images", HTTP_GET, [this]() { serve_image_list(); });
     captive_portal.on("/api/status", HTTP_GET, [this]() { serve_status(); });
+    captive_portal.on(UriBraces("/images/{}.bmp"), HTTP_GET, [this]() { serve_image_file(); });
 }
 
 void MementoApplication::serve_image_list()
@@ -115,6 +126,92 @@ void MementoApplication::serve_status()
     captive_portal.web_server().send(http_ok, json_content_type, status);
 
     ESP_LOGI(tag, "served status: %s", status);
+}
+
+void MementoApplication::serve_image_file()
+{
+    WebServer& server = captive_portal.web_server();
+    const String id_argument = server.pathArg(0);
+    const etl::string_view id(id_argument.c_str(), id_argument.length());
+
+    if (!is_valid_image_id(id))
+    {
+        ESP_LOGW(tag, "photo request rejected: invalid id");
+        server.send(http_bad_request, text_content_type, "invalid photo id");
+        return;
+    }
+    if (!image_collection.contains(id))
+    {
+        ESP_LOGW(tag, "photo request rejected: %s not found", id_argument.c_str());
+        server.send(http_not_found, text_content_type, "photo not found");
+        return;
+    }
+
+    FsFile file = sd_card_manager.get_filesystem().open(display_image_path(id).c_str(), O_RDONLY);
+    if (!file)
+    {
+        ESP_LOGE(tag, "photo %s could not be opened", id_argument.c_str());
+        server.send(http_internal_error, text_content_type, "photo could not be opened");
+        return;
+    }
+
+    const std::uint32_t started_at_milliseconds = millis();
+    const std::size_t file_size = static_cast<std::size_t>(file.size());
+
+    // The headers carry the file size and no body; send() logs a harmless empty-content warning.
+    server.setContentLength(file_size);
+    server.send(http_ok, bmp_content_type, "");
+
+    WiFiClient client = server.client();
+    etl::array<std::uint8_t, image_send_chunk_size> chunk{};
+    std::size_t sent_bytes = 0;
+
+    while (sent_bytes < file_size)
+    {
+        if (!power_manager.feed_watchdog())
+        {
+            ESP_LOGE(tag, "photo %s send stopped: watchdog not fed", id_argument.c_str());
+            break;
+        }
+
+        const int read_bytes = file.read(chunk.data(), chunk.size());
+        if (read_bytes <= 0)
+        {
+            ESP_LOGE(
+                tag,
+                "photo %s read failed at %u bytes",
+                id_argument.c_str(),
+                static_cast<unsigned>(sent_bytes));
+            break;
+        }
+
+        // A write returns less than asked once the client stopped reading for about 10 s or
+        // disconnected; the headers are already sent, so closing the connection is the only signal.
+        const std::size_t written_bytes =
+            client.write(chunk.data(), static_cast<std::size_t>(read_bytes));
+        sent_bytes += written_bytes;
+
+        if (written_bytes != static_cast<std::size_t>(read_bytes))
+        {
+            ESP_LOGW(
+                tag,
+                "photo %s send stopped at %u bytes",
+                id_argument.c_str(),
+                static_cast<unsigned>(sent_bytes));
+            break;
+        }
+    }
+
+    file.close();
+
+    if (sent_bytes == file_size)
+    {
+        ESP_LOGI(
+            tag,
+            "served %s in %u ms",
+            id_argument.c_str(),
+            static_cast<unsigned>(millis() - started_at_milliseconds));
+    }
 }
 
 etl::optional<std::uint64_t> MementoApplication::measure_sd_free_bytes()

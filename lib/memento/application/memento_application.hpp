@@ -50,6 +50,10 @@ private:
     // collection first; nothing is saved.
     void serve_status();
 
+    // Sends one display BMP in segment-sized writes, feeding the watchdog per write, because the
+    // library's stream send has no hook and a slow client could outlast the watchdog.
+    void serve_image_file();
+
     // Counts the free clusters and logs how long that took; nullopt when the card reports an error.
     [[nodiscard]] etl::optional<std::uint64_t> measure_sd_free_bytes();
 
