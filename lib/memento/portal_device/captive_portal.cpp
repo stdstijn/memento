@@ -1,10 +1,7 @@
 #include "captive_portal.hpp"
+#include "portal_page.hpp"
 
 #include <WiFi.h>
-#include <esp_heap_caps.h>
-
-#include <cstddef>
-#include <cstdio>
 
 namespace memento
 {
@@ -29,9 +26,6 @@ constexpr char dns_every_name[] = "*";
 constexpr int http_port = 80;
 constexpr int http_ok = 200;
 constexpr int http_found = 302;
-constexpr int http_internal_error = 500;
-
-constexpr std::size_t hello_page_capacity = 256;
 
 } // namespace
 
@@ -62,8 +56,8 @@ bool CaptivePortal::start(const char* ssid, const char* password)
         return false;
     }
 
-    server.on("/", HTTP_GET, [this]() { serve_hello_page(); });
-    server.onNotFound([this]() { redirect_to_hello_page(); });
+    on("/", HTTP_GET, [this]() { serve_page(); });
+    server.onNotFound([this]() { redirect_to_page(); });
     // begin() reports nothing; it only fails without sockets or memory. A server that is not
     // listening gets no requests, so the session timeouts still end it and the device sleeps.
     server.begin();
@@ -79,6 +73,23 @@ void CaptivePortal::handle()
 {
     dns_server.processNextRequest();
     server.handleClient();
+}
+
+void CaptivePortal::on(const Uri& uri, HTTPMethod method, WebServer::THandlerFunction handler)
+{
+    server.on(
+        uri,
+        method,
+        [this, handler]()
+        {
+            last_request_at_milliseconds = millis();
+            handler();
+        });
+}
+
+WebServer& CaptivePortal::web_server()
+{
+    return server;
 }
 
 std::uint32_t CaptivePortal::last_request_milliseconds() const
@@ -104,35 +115,15 @@ void CaptivePortal::stop()
     ESP_LOGI(tag, "Wi-Fi off");
 }
 
-void CaptivePortal::serve_hello_page()
+void CaptivePortal::serve_page()
 {
-    last_request_at_milliseconds = millis();
+    // send_P sends straight from flash; send() would copy the page into a heap String first.
+    server.send_P(http_ok, "text/html", portal_page);
 
-    char page[hello_page_capacity];
-
-    const int length = std::snprintf(
-        page,
-        sizeof(page),
-        "<!DOCTYPE html><html><head><meta name=\"viewport\" content=\"width=device-width\">"
-        "<title>Memento</title></head><body><h1>Memento</h1>"
-        "<p>Free heap %u, largest block %u, PSRAM %u bytes.</p></body></html>",
-        static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
-        static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)),
-        static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)));
-
-    if (length < 0 || static_cast<std::size_t>(length) >= sizeof(page))
-    {
-        ESP_LOGE(tag, "hello page does not fit %u bytes", static_cast<unsigned>(sizeof(page)));
-        server.send(http_internal_error, "text/plain", "page too large");
-        return;
-    }
-
-    server.send(http_ok, "text/html", page);
-
-    ESP_LOGI(tag, "served hello page");
+    ESP_LOGI(tag, "served page");
 }
 
-void CaptivePortal::redirect_to_hello_page()
+void CaptivePortal::redirect_to_page()
 {
     last_request_at_milliseconds = millis();
 

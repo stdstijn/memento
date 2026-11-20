@@ -39,6 +39,10 @@ private:
 
     void run_cycle();
     void run_portal();
+    void register_portal_routes();
+
+    // Sends the sorted ids as a JSON array in chunks, so the list needs no buffer of its own.
+    void serve_image_list();
 
     // The only function allowed to enter deep sleep.
     [[noreturn]] void go_to_sleep(std::uint32_t interval_seconds);

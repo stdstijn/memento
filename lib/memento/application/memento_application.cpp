@@ -7,6 +7,7 @@
 #include <Arduino.h>
 #include <esp_heap_caps.h>
 #include <etl/array.h>
+#include <etl/string.h>
 
 #include <limits>
 
@@ -27,6 +28,14 @@ constexpr char portal_ssid[] = "Memento";
 constexpr char portal_password[] = "memoment";
 
 constexpr std::uint32_t portal_loop_delay_miliseconds = 10;
+
+constexpr int http_ok = 200;
+constexpr char json_content_type[] = "application/json";
+
+// Near one TCP segment, so a full list goes out in a few writes instead of one per id.
+constexpr std::size_t image_list_chunk_capacity = 1400;
+// A comma, two quotes and the closing bracket around the longest id.
+constexpr std::size_t image_list_entry_capacity = max_image_id_length + 4;
 
 // TODO: Once the portal exists, tell the user how to add photos through it (long press and the
 // Wi-Fi name) instead of naming the SD card folder.
@@ -266,6 +275,14 @@ void MementoApplication::run_portal()
     }
 
     load_frame_state();
+
+    if (!image_directory.load())
+    {
+        ESP_LOGE(tag, "portal skipped: images could not be listed");
+        return;
+    }
+
+    ESP_LOGI(tag, "portal: %u images", static_cast<unsigned>(image_collection.count()));
     log_heap("portal");
 
     if (!power_manager.arm_restart_backstop(portal_backstop_milliseconds))
@@ -281,6 +298,7 @@ void MementoApplication::run_portal()
         return;
     }
 
+    register_portal_routes();
     log_heap("portal started");
 
     const std::uint32_t session_start_miliseconds = millis();
@@ -315,6 +333,45 @@ void MementoApplication::run_portal()
 
     captive_portal.stop();
     log_heap("portal stopped");
+}
+
+void MementoApplication::register_portal_routes()
+{
+    captive_portal.on("/api/images", HTTP_GET, [this]() { serve_image_list(); });
+}
+
+void MementoApplication::serve_image_list()
+{
+    WebServer& server = captive_portal.web_server();
+
+    server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+    // The opening bracket is the first piece because send() warns about an empty body.
+    server.send(http_ok, json_content_type, "[");
+
+    etl::string<image_list_chunk_capacity> chunk;
+    const ImageCollection::Entries& entries = image_collection.list();
+
+    for (std::size_t index = 0; index < entries.size(); ++index)
+    {
+        if (chunk.available() < image_list_entry_capacity)
+        {
+            server.sendContent(chunk.c_str(), chunk.size());
+            chunk.clear();
+        }
+        if (index > 0)
+        {
+            chunk += ',';
+        }
+
+        chunk += '"';
+        chunk += entries[index].id;
+        chunk += '"';
+    }
+
+    chunk += ']';
+    server.sendContent(chunk.c_str(), chunk.size());
+
+    ESP_LOGI(tag, "served image list (%u ids)", static_cast<unsigned>(entries.size()));
 }
 
 [[noreturn]] void MementoApplication::go_to_sleep(std::uint32_t interval_seconds)

@@ -21,6 +21,12 @@ public:
     // iteration.
     void handle();
 
+    // Registers a route whose requests count as activity for the idle exit.
+    void on(const Uri& uri, HTTPMethod method, WebServer::THandlerFunction handler);
+
+    // For route handlers to read the request and send the reply.
+    [[nodiscard]] WebServer& web_server();
+
     // The `millis()` of the last HTTP request, or of the start when none arrived yet.
     [[nodiscard]] std::uint32_t last_request_milliseconds() const;
 
@@ -28,11 +34,11 @@ public:
     void stop();
 
 private:
-    void serve_hello_page();
+    void serve_page();
 
     // Captive-portal probes ask for other names and paths; sending them to the page lets the phone
     // offer a sign-in pop-up.
-    void redirect_to_hello_page();
+    void redirect_to_page();
 
     DNSServer dns_server;
     WebServer server;
