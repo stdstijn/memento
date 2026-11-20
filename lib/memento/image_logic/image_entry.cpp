@@ -10,11 +10,16 @@ namespace
 
 constexpr etl::string_view display_image_directory{"/memento/images/"};
 constexpr etl::string_view display_image_extension{".bmp"};
+constexpr etl::string_view upload_temp_extension{".tmp"};
 
 static_assert(
     display_image_directory.size() + max_image_id_length + display_image_extension.size() <=
         max_image_path_length,
     "display image path does not fit in ImagePath");
+static_assert(
+    display_image_directory.size() + max_image_id_length + upload_temp_extension.size() <=
+        max_image_path_length,
+    "upload temp path does not fit in ImagePath");
 
 [[nodiscard]] bool is_valid_image_id_character(char character)
 {
@@ -58,6 +63,11 @@ bool is_valid_image_id(etl::string_view id)
 ImagePath display_image_path(etl::string_view id)
 {
     return make_path(display_image_directory, id, display_image_extension);
+}
+
+ImagePath upload_temp_path(etl::string_view id)
+{
+    return make_path(display_image_directory, id, upload_temp_extension);
 }
 
 etl::optional<ImageId> image_id_from_display_file_name(etl::string_view file_name)

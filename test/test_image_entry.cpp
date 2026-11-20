@@ -36,6 +36,9 @@ void test_image_paths_are_derived_from_ids()
     const auto display_path = memento::display_image_path("abc01");
 
     TEST_ASSERT_EQUAL_STRING("/memento/images/abc01.bmp", display_path.c_str());
+    TEST_ASSERT_EQUAL_STRING(
+        "/memento/images/abc01.tmp",
+        memento::upload_temp_path("abc01").c_str());
 
     const std::string maximum_id(memento::max_image_id_length, 'a');
 

@@ -29,6 +29,9 @@ struct ImageEntry
 
 [[nodiscard]] ImagePath display_image_path(etl::string_view id);
 
+// An upload is written here first and renamed to the display path once it is complete and valid.
+[[nodiscard]] ImagePath upload_temp_path(etl::string_view id);
+
 // Returns the id of a display image file name ("<id>.bmp"), or nullopt for any other name.
 [[nodiscard]] etl::optional<ImageId> image_id_from_display_file_name(etl::string_view file_name);
 
