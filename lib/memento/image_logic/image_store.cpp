@@ -1,4 +1,5 @@
 #include "image_store.hpp"
+#include "display_bmp.hpp"
 #include "image_collection.hpp"
 #include "shuffle_bag.hpp"
 
@@ -28,8 +29,7 @@ ImageStore::ImageStore(ImageCollection& collection)
 
 etl::expected<ImageEntry, ImageStoreError> ImageStore::add_image(
     etl::string_view id,
-    std::uint32_t size_bytes,
-    std::uint32_t uploaded_at)
+    FrameState& state)
 {
     if (!is_valid_image_id(id))
     {
@@ -43,19 +43,36 @@ etl::expected<ImageEntry, ImageStoreError> ImageStore::add_image(
         return Unexpected(ImageStoreError::DuplicateId);
     }
 
-    // TODO: Portal: write the display image file first, then update the stored collection
-    // fingerprint so the next wake keeps the shuffle round.
-    ImageEntry entry;
-    entry.id.assign(id.data(), id.size());
-    entry.size_bytes = size_bytes;
-    entry.uploaded_at = uploaded_at;
-
-    if (!collection.add(entry))
+    // Checked first because a sorted insert into a full collection drops the largest id.
+    if (collection.full())
     {
         ESP_LOGW(tag, "collection full (%u images)", static_cast<unsigned>(max_images));
         return Unexpected(ImageStoreError::CollectionFull);
     }
 
+    ImageEntry entry;
+    entry.id.assign(id.data(), id.size());
+    entry.size_bytes = display_bmp_size;
+    // The device has no clock to timestamp uploads.
+    entry.uploaded_at = 0;
+
+    if (!collection.insert_sorted(entry))
+    {
+        ESP_LOGE(tag, "image %.*s could not be inserted", log_length(id), id.data());
+        return Unexpected(ImageStoreError::CollectionFull);
+    }
+
+    const etl::optional<std::size_t> inserted_index = collection.index_of(id);
+    if (!inserted_index)
+    {
+        ESP_LOGE(tag, "image %.*s missing after insert", log_length(id), id.data());
+        return Unexpected(ImageStoreError::NotFound);
+    }
+
+    insert_into_shuffle_bag(state.shown_images, *inserted_index);
+    state.collection_fingerprint = collection.fingerprint();
+
+    ESP_LOGI(tag, "added image %.*s", log_length(id), id.data());
     return entry;
 }
 

@@ -38,11 +38,10 @@ class ImageStore
 public:
     ImageStore(ImageCollection& collection);
 
-    // Register a new image in the collection
-    etl::expected<ImageEntry, ImageStoreError> add_image(
-        etl::string_view id,
-        std::uint32_t size_bytes,
-        std::uint32_t uploaded_at);
+    // Register a new display image in sorted position and keep `state` consistent: the new image
+    // joins the current shuffle round unshown and the stored fingerprint is updated, so the next
+    // wake keeps the round instead of resetting it.
+    etl::expected<ImageEntry, ImageStoreError> add_image(etl::string_view id, FrameState& state);
 
     // Delete an image by id and keep `state` consistent with the updated collection. The stored
     // fingerprint is updated too, so the next wake keeps the shuffle round instead of resetting it.
