@@ -13,19 +13,32 @@ inline constexpr char portal_page[] = R"html(<!DOCTYPE html>
 </head>
 <body>
 <h1>Memento</h1>
+<p id="status">Loading status…</p>
 <p id="message">Loading photos…</p>
 <ul id="images"></ul>
 <script>
+const status = document.getElementById('status');
 const message = document.getElementById('message');
 const list = document.getElementById('images');
 
-fetch('/api/images')
-  .then((response) => {
+function getJson(url) {
+  return fetch(url).then((response) => {
     if (!response.ok) {
       throw new Error('status ' + response.status);
     }
     return response.json();
-  })
+  });
+}
+
+function describeFreeSpace(bytes) {
+  if (bytes === null) {
+    return 'SD free space unknown';
+  }
+  return (bytes / 1e9).toFixed(1) + ' GB free on the SD card';
+}
+
+// The device serves one request at a time, so the status is asked for after the list.
+getJson('/api/images')
   .then((ids) => {
     message.textContent = ids.length + ' photos';
     for (const id of ids) {
@@ -36,6 +49,15 @@ fetch('/api/images')
   })
   .catch((error) => {
     message.textContent = 'Photos could not be loaded (' + error.message + ').';
+  })
+  .then(() => getJson('/api/status'))
+  .then((info) => {
+    status.textContent = info.count + ' of ' + info.max + ' photos, ' + info.shown +
+      ' shown this round, battery ' + info.battery_mv + ' mV, ' +
+      describeFreeSpace(info.sd_free_bytes) + '.';
+  })
+  .catch((error) => {
+    status.textContent = 'Status could not be loaded (' + error.message + ').';
   });
 </script>
 </body>

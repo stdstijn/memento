@@ -1,5 +1,6 @@
 #pragma once
 
+#include "battery_monitor.hpp"
 #include "button_manager.hpp"
 #include "captive_portal.hpp"
 #include "image_collection.hpp"
@@ -12,6 +13,7 @@
 #include "state_store.hpp"
 
 #include <Inkplate.h>
+#include <etl/optional.h>
 
 #include <cstdint>
 
@@ -44,6 +46,13 @@ private:
     // Sends the sorted ids as a JSON array in chunks, so the list needs no buffer of its own.
     void serve_image_list();
 
+    // Reports the round as the next cycle will see it, so the state is reconciled with the
+    // collection first; nothing is saved.
+    void serve_status();
+
+    // Counts the free clusters and logs how long that took; nullopt when the card reports an error.
+    [[nodiscard]] etl::optional<std::uint64_t> measure_sd_free_bytes();
+
     // The only function allowed to enter deep sleep.
     [[noreturn]] void go_to_sleep(std::uint32_t interval_seconds);
 
@@ -58,6 +67,7 @@ private:
     ImageDirectory image_directory;
     ImageManager image_manager;
     CaptivePortal captive_portal;
+    BatteryMonitor battery_monitor;
 
     WakeReason wake_reason;
     ButtonAction button_action;
