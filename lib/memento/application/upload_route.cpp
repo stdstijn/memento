@@ -22,6 +22,10 @@ constexpr int http_internal_error = 500;
 constexpr int http_insufficient_storage = 507;
 constexpr char text_content_type[] = "text/plain";
 
+constexpr char content_type_header[] = "Content-Type";
+// The prefix the library itself checks to choose multipart parsing.
+constexpr char multipart_content_type_prefix[] = "multipart/";
+
 } // namespace
 
 UploadRoute::UploadRoute(
@@ -43,6 +47,10 @@ UploadRoute::UploadRoute(
 
 void UploadRoute::register_route()
 {
+    // The library calls the upload callback for raw bodies too; Content-Type tells them apart.
+    const char* collected_headers[] = {content_type_header};
+    captive_portal.web_server().collectHeaders(collected_headers, 1);
+
     captive_portal.on(
         "/api/images",
         HTTP_POST,
@@ -52,7 +60,7 @@ void UploadRoute::register_route()
 
 void UploadRoute::receive_upload()
 {
-    const HTTPUpload& upload = captive_portal.web_server().upload();
+    WebServer& server = captive_portal.web_server();
 
     if (!power_manager.feed_watchdog())
     {
@@ -61,6 +69,15 @@ void UploadRoute::receive_upload()
         upload_outcome = UploadOutcome::StorageError;
         return;
     }
+
+    // A body that is not multipart arrives here in raw mode, where upload() refers to no object
+    // or to a previous request's; it is ignored and the handler answers that no file was sent.
+    if (!server.header(content_type_header).startsWith(multipart_content_type_prefix))
+    {
+        return;
+    }
+
+    const HTTPUpload& upload = server.upload();
 
     switch (upload.status)
     {
