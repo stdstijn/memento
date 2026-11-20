@@ -1,6 +1,5 @@
 #include "memento_application.hpp"
 
-#include "battery_monitor.hpp"
 #include "button_manager.hpp"
 #include "captive_portal.hpp"
 #include "image_collection.hpp"
@@ -8,7 +7,6 @@
 #include "image_manager.hpp"
 #include "inkplate_display.hpp"
 #include "power_manager.hpp"
-#include "rtc_manager.hpp"
 #include "sd_card_manager.hpp"
 #include "state_store.hpp"
 
@@ -36,8 +34,6 @@ memento::StateStore state_store(sd_card_manager);
 memento::InkplateDisplay display(inkplate);
 memento::PowerManager power_manager;
 memento::ButtonManager button_manager;
-memento::RTCManager rtc_clock(inkplate);
-memento::BatteryMonitor battery_monitor(inkplate);
 
 // Image management
 memento::ImageCollection image_collection;
@@ -53,13 +49,11 @@ memento::MementoApplication application(
     sd_card_manager,
     power_manager,
     button_manager,
-    rtc_clock,
     state_store,
     image_directory,
     image_collection,
     image_manager,
-    captive_portal,
-    battery_monitor);
+    captive_portal);
 
 void log_etl_error(const etl::exception& error)
 {

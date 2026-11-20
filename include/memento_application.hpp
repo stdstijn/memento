@@ -9,13 +9,11 @@ namespace memento
 
 class PowerManager;
 class ButtonManager;
-class RTCManager;
 class StateStore;
 class ImageManager;
 class ImageCollection;
 class ImageDirectory;
 class CaptivePortal;
-class BatteryMonitor;
 class SDCardManager;
 class InkplateDisplay;
 
@@ -27,13 +25,11 @@ public:
         SDCardManager& sd_card_manager,
         PowerManager& power_manager,
         ButtonManager& button_manager,
-        RTCManager& rtc_clock,
         StateStore& state_store,
         ImageDirectory& image_directory,
         ImageCollection& image_collection,
         ImageManager& image_manager,
-        CaptivePortal& captive_portal,
-        BatteryMonitor& battery_monitor);
+        CaptivePortal& captive_portal);
 
     // Performs all necessary initialization.
     // Handles display init, SD card, and peripheral setup.
@@ -52,8 +48,6 @@ private:
     void run_cycle();
     void run_portal();
 
-    void run_hardware_diagnostics();
-
     // The only function allowed to enter deep sleep.
     [[noreturn]] void go_to_sleep(std::uint32_t interval_seconds);
 
@@ -61,13 +55,11 @@ private:
     SDCardManager& sd_card_manager;
     PowerManager& power_manager;
     ButtonManager& button_manager;
-    RTCManager& rtc_clock;
     StateStore& state_store;
     ImageDirectory& image_directory;
     ImageCollection& image_collection;
     ImageManager& image_manager;
     CaptivePortal& captive_portal;
-    BatteryMonitor& battery_monitor;
 
     WakeReason wake_reason;
     ButtonAction button_action;

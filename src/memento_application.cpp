@@ -1,7 +1,6 @@
 #include "memento_application.hpp"
 #include "memento_wake_policy.hpp"
 
-#include "battery_monitor.hpp"
 #include "button_manager.hpp"
 #include "captive_portal.hpp"
 #include "collection_state.hpp"
@@ -10,7 +9,6 @@
 #include "inkplate_display.hpp"
 #include "portal_session.hpp"
 #include "power_manager.hpp"
-#include "rtc_manager.hpp"
 #include "sd_card_manager.hpp"
 #include "state_store.hpp"
 
@@ -46,11 +44,6 @@ constexpr etl::array<const char*, 3> empty_collection_message{
     "/memento/images",
 };
 
-#ifdef MEMENTO_HARDWARE_POC
-constexpr std::uint32_t diagnostic_interval_seconds = 60;
-constexpr std::uint32_t diagnostic_watchdog_timeout_miliseconds = 120000;
-#endif
-
 void log_heap(const char* moment)
 {
     ESP_LOGI(
@@ -69,24 +62,20 @@ MementoApplication::MementoApplication(
     SDCardManager& sd_card_manager,
     PowerManager& power_manager,
     ButtonManager& button_manager,
-    RTCManager& rtc_clock,
     StateStore& state_store,
     ImageDirectory& image_directory,
     ImageCollection& image_collection,
     ImageManager& image_manager,
-    CaptivePortal& captive_portal,
-    BatteryMonitor& battery_monitor)
+    CaptivePortal& captive_portal)
     : display(display),
       sd_card_manager(sd_card_manager),
       power_manager(power_manager),
       button_manager(button_manager),
-      rtc_clock(rtc_clock),
       state_store(state_store),
       image_directory(image_directory),
       image_collection(image_collection),
       image_manager(image_manager),
       captive_portal(captive_portal),
-      battery_monitor(battery_monitor),
       wake_reason(WakeReason::Unknown),
       button_action(ButtonAction::None),
       application_mode(ApplicationMode::SleepOnly),
@@ -108,7 +97,6 @@ void MementoApplication::setup()
 
     ESP_LOGI(tag, "wake reason %s", wake_reason.c_str());
 
-#ifndef MEMENTO_HARDWARE_POC
     application_mode = decide_mode();
 
     if (application_mode == ApplicationMode::Portal)
@@ -130,9 +118,6 @@ void MementoApplication::setup()
         application_mode = ApplicationMode::SleepOnly;
         return;
     }
-#else
-    application_mode = ApplicationMode::Cycle;
-#endif
 
     if (!display.initialize())
     {
@@ -157,11 +142,6 @@ void MementoApplication::setup()
 
 void MementoApplication::run()
 {
-#ifdef MEMENTO_HARDWARE_POC
-    run_hardware_diagnostics();
-    go_to_sleep(diagnostic_interval_seconds);
-#endif
-
     ESP_LOGI(tag, "running mode %s", application_mode.c_str());
 
     switch (application_mode)
@@ -358,66 +338,9 @@ void MementoApplication::run_portal()
     log_heap("portal stopped");
 }
 
-void MementoApplication::run_hardware_diagnostics()
-{
-#ifdef MEMENTO_HARDWARE_POC
-    ESP_LOGI(tag, "hardware POC; wake=%s", wake_reason.c_str());
-
-    if (wake_reason == WakeReason::Button)
-    {
-        ESP_LOGI(tag, "button action=%s (duration after boot only)", button_action.c_str());
-    }
-
-    const std::uint32_t voltage_mv = battery_monitor.read_voltage_mv();
-    ESP_LOGI(tag, "battery=%u mV (percentage not calibrated)", voltage_mv);
-
-    if (rtc_clock.is_set())
-    {
-        ESP_LOGI(tag, "external RTC epoch=%u (not used for interval wake)", rtc_clock.get_epoch());
-    }
-    else
-    {
-        ESP_LOGW(tag, "external RTC unset; portal time sync deferred");
-    }
-
-    if (sd_card_manager.is_initialized())
-    {
-        FsFile root = sd_card_manager.get_filesystem().open("/");
-
-        if (!root || !root.isDirectory())
-        {
-            ESP_LOGW(tag, "SD mounted but root directory cannot be read");
-        }
-        else
-        {
-            ESP_LOGI(tag, "SD root directory readable");
-        }
-
-        root.close();
-    }
-
-    if (wake_reason == WakeReason::PowerOn || wake_reason == WakeReason::Button)
-    {
-        if (power_manager.arm_watchdog(diagnostic_watchdog_timeout_miliseconds))
-        {
-            display.show_diagnostic_pattern();
-            if (!power_manager.disarm_watchdog())
-            {
-                ESP_LOGE(tag, "watchdog remained active");
-            }
-        }
-        else
-        {
-            ESP_LOGW(tag, "display refresh without dedicated task watchdog");
-            display.show_diagnostic_pattern();
-        }
-    }
-#endif
-}
-
 [[noreturn]] void MementoApplication::go_to_sleep(std::uint32_t interval_seconds)
 {
-#if defined(MEMENTO_CYCLE_TEST_INTERVAL_SECONDS) && !defined(MEMENTO_HARDWARE_POC)
+#ifdef MEMENTO_CYCLE_TEST_INTERVAL_SECONDS
     // Test-only build: a short timer wake makes timer-driven cycles observable.
     static_assert(
         MEMENTO_CYCLE_TEST_INTERVAL_SECONDS > std::numeric_limits<std::uint32_t>::lowest(),
