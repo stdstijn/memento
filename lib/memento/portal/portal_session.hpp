@@ -9,17 +9,10 @@
 namespace memento
 {
 
-#ifdef MEMENTO_PORTAL_TEST_TIMES
-// Test-only build: short limits so the exits and the backstop can be watched on the board.
-inline constexpr std::uint32_t portal_idle_timeout_milliseconds = 60 * 1000;
-inline constexpr std::uint32_t portal_session_limit_milliseconds = 120 * 1000;
-inline constexpr std::uint32_t portal_backstop_milliseconds = 180 * 1000;
-#else
 inline constexpr std::uint32_t portal_idle_timeout_milliseconds = 10 * 60 * 1000;
 inline constexpr std::uint32_t portal_session_limit_milliseconds = 30 * 60 * 1000;
 // A hung session loop never reaches the hard-cap exit, so an independent timer must end it.
 inline constexpr std::uint32_t portal_backstop_milliseconds = 35 * 60 * 1000;
-#endif
 
 struct PortalExitReason
 {

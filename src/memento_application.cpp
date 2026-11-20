@@ -340,21 +340,6 @@ void MementoApplication::run_portal()
 
     log_heap("portal started");
 
-#ifdef MEMENTO_WATCHDOG_TEST
-    // Test-only build: hang with the AP up so the watchdog must reset the chip.
-    ESP_LOGW(tag, "watchdog test: hanging until the watchdog resets the chip");
-    while (true)
-    {
-        delay(watchdog_test_delay_miliseconds);
-    }
-#endif
-
-#ifdef MEMENTO_PORTAL_BACKSTOP_TEST
-    ESP_LOGW(
-        tag,
-        "backstop test: exit checks disabled; only the restart backstop ends the session");
-#endif
-
     const std::uint32_t session_start_miliseconds = millis();
     PortalExitReason exit_reason = PortalExitReason::None;
 
@@ -368,11 +353,6 @@ void MementoApplication::run_portal()
 
         captive_portal.handle();
         delay(portal_loop_delay_miliseconds);
-
-#ifdef MEMENTO_PORTAL_BACKSTOP_TEST
-        // Test-only build: the watchdog is still fed, so only the backstop can end the session.
-        continue;
-#endif
 
         // Any press ends the session; sampling it waits for a debounced release.
         ButtonAction button = ButtonAction::None;
