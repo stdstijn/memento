@@ -46,19 +46,6 @@ constexpr etl::array<const char*, 3> empty_collection_message{
     "/memento/images",
 };
 
-#ifdef MEMENTO_CYCLE_TEST_INTERVAL_SECONDS
-static_assert(
-    MEMENTO_CYCLE_TEST_INTERVAL_SECONDS > std::numeric_limits<std::uint32_t>::lowest(),
-    "Cycle test interval must be positive");
-static_assert(
-    MEMENTO_CYCLE_TEST_INTERVAL_SECONDS <= std::numeric_limits<std::uint32_t>::max(),
-    "Cycle test interval must fit uint32_t");
-#endif
-
-#ifdef MEMENTO_WATCHDOG_TEST
-constexpr std::uint32_t watchdog_test_delay_miliseconds = 1000;
-#endif
-
 #ifdef MEMENTO_HARDWARE_POC
 constexpr std::uint32_t diagnostic_interval_seconds = 60;
 constexpr std::uint32_t diagnostic_watchdog_timeout_miliseconds = 120000;
@@ -240,6 +227,7 @@ void MementoApplication::run_cycle()
 
 #ifdef MEMENTO_WATCHDOG_TEST
     // Test-only build: hang before any SD write so the cycle watchdog must reset the chip.
+    constexpr std::uint32_t watchdog_test_delay_miliseconds = 1000;
     ESP_LOGW(tag, "watchdog test: hanging until the watchdog resets the chip");
     while (true)
     {
@@ -248,10 +236,6 @@ void MementoApplication::run_cycle()
 #endif
 
     FrameState state = load_frame_state();
-#ifdef MEMENTO_CYCLE_TEST_INTERVAL_SECONDS
-    sleep_interval_seconds = MEMENTO_CYCLE_TEST_INTERVAL_SECONDS;
-    ESP_LOGW(tag, "validation-only sleep interval override: %u s", sleep_interval_seconds);
-#endif
 
     ESP_LOGI(tag, "battery hold policy disabled");
 
@@ -434,7 +418,15 @@ void MementoApplication::run_hardware_diagnostics()
 [[noreturn]] void MementoApplication::go_to_sleep(std::uint32_t interval_seconds)
 {
 #if defined(MEMENTO_CYCLE_TEST_INTERVAL_SECONDS) && !defined(MEMENTO_HARDWARE_POC)
+    // Test-only build: a short timer wake makes timer-driven cycles observable.
+    static_assert(
+        MEMENTO_CYCLE_TEST_INTERVAL_SECONDS > std::numeric_limits<std::uint32_t>::lowest(),
+        "Cycle test interval must be positive");
+    static_assert(
+        MEMENTO_CYCLE_TEST_INTERVAL_SECONDS <= std::numeric_limits<std::uint32_t>::max(),
+        "Cycle test interval must fit uint32_t");
     interval_seconds = MEMENTO_CYCLE_TEST_INTERVAL_SECONDS;
+    ESP_LOGW(tag, "validation-only sleep interval override: %u s", interval_seconds);
 #endif
 
     sd_card_manager.sleep();
