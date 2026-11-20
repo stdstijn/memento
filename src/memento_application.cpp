@@ -124,16 +124,6 @@ void MementoApplication::setup()
 #ifndef MEMENTO_HARDWARE_POC
     application_mode = decide_mode();
 
-    if (application_mode == ApplicationMode::SleepOnly)
-    {
-        if (wake_reason == WakeReason::WatchdogReset || wake_reason == WakeReason::Unknown)
-        {
-            power_down_after_reset();
-        }
-
-        return;
-    }
-
     if (application_mode == ApplicationMode::Portal)
     {
         ESP_LOGI(tag, "portal: waiting for release");
@@ -142,7 +132,6 @@ void MementoApplication::setup()
         {
             ESP_LOGW(tag, "portal skipped: button still held");
             application_mode = ApplicationMode::SleepOnly;
-            return;
         }
     }
 
@@ -154,12 +143,22 @@ void MementoApplication::setup()
         application_mode = ApplicationMode::SleepOnly;
         return;
     }
+#else
+    application_mode = ApplicationMode::Cycle;
 #endif
 
     if (!display.initialize())
     {
         ESP_LOGE(tag, "display unavailable; skipping cycle");
         application_mode = ApplicationMode::SleepOnly;
+        return;
+    }
+
+    // A chip reset leaves the IO expander as it was, so the SD card may still be powered from an
+    // interrupted wake. Display initialization switches it off, which is all a wake with nothing
+    // to do needs.
+    if (application_mode == ApplicationMode::SleepOnly)
+    {
         return;
     }
 
@@ -207,27 +206,6 @@ ApplicationMode MementoApplication::decide_mode()
     }
 
     return mode_for_wake(wake_reason, button_action);
-}
-
-void MementoApplication::power_down_after_reset()
-{
-    // A chip reset does not reset the IO expander, so the SD card may still be powered from the
-    // interrupted wake; the display's initialization ends by switching the card off.
-    cycle_watchdog_armed = power_manager.arm_watchdog(cycle_watchdog_timeout_miliseconds);
-
-    if (!cycle_watchdog_armed)
-    {
-        ESP_LOGE(tag, "SD power-down skipped: no watchdog");
-        return;
-    }
-
-    if (!display.initialize())
-    {
-        ESP_LOGE(tag, "SD power-down skipped: display unavailable");
-        return;
-    }
-
-    ESP_LOGI(tag, "SD powered down after %s wake", wake_reason.c_str());
 }
 
 FrameState MementoApplication::load_frame_state()
