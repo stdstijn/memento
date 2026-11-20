@@ -2,6 +2,7 @@
 
 #include "collection_state.hpp"
 #include "image_entry.hpp"
+#include "image_store.hpp"
 
 #include <Arduino.h>
 #include <etl/array.h>
@@ -27,6 +28,10 @@ constexpr char json_content_type[] = "application/json";
 constexpr char text_content_type[] = "text/plain";
 constexpr char bmp_content_type[] = "image/bmp";
 
+// The list and status change with every delete; a cached copy would show a deleted photo.
+constexpr char cache_control_header[] = "Cache-Control";
+constexpr char no_store[] = "no-store";
+
 // One TCP segment (CONFIG_LWIP_TCP_MSS), so each write fills a segment.
 constexpr std::size_t image_send_chunk_size = 1436;
 
@@ -45,12 +50,14 @@ constexpr std::size_t image_list_entry_capacity = max_image_id_length + 4;
 PortalRoutes::PortalRoutes(
     CaptivePortal& captive_portal,
     ImageCollection& image_collection,
+    ImageDirectory& image_directory,
     StateStore& state_store,
     SDCardManager& sd_card_manager,
     BatteryMonitor& battery_monitor,
     PowerManager& power_manager)
     : captive_portal(captive_portal),
       image_collection(image_collection),
+      image_directory(image_directory),
       state_store(state_store),
       sd_card_manager(sd_card_manager),
       battery_monitor(battery_monitor),
@@ -63,12 +70,14 @@ void PortalRoutes::register_routes()
     captive_portal.on("/api/images", HTTP_GET, [this]() { serve_image_list(); });
     captive_portal.on("/api/status", HTTP_GET, [this]() { serve_status(); });
     captive_portal.on(UriBraces("/images/{}.bmp"), HTTP_GET, [this]() { serve_image_file(); });
+    captive_portal.on(UriBraces("/api/images/{}"), HTTP_DELETE, [this]() { delete_image(); });
 }
 
 void PortalRoutes::serve_image_list()
 {
     WebServer& server = captive_portal.web_server();
 
+    server.sendHeader(cache_control_header, no_store);
     server.setContentLength(CONTENT_LENGTH_UNKNOWN);
     // The opening bracket is the first piece because send() warns about an empty body.
     server.send(http_ok, json_content_type, "[");
@@ -139,6 +148,7 @@ void PortalRoutes::serve_status()
         return;
     }
 
+    captive_portal.web_server().sendHeader(cache_control_header, no_store);
     captive_portal.web_server().send(http_ok, json_content_type, status);
 
     ESP_LOGI(tag, "served status: %s", status);
@@ -228,6 +238,63 @@ void PortalRoutes::serve_image_file()
             id_argument.c_str(),
             static_cast<unsigned>(millis() - started_at_milliseconds));
     }
+}
+
+void PortalRoutes::delete_image()
+{
+    WebServer& server = captive_portal.web_server();
+    const String id_argument = server.pathArg(0);
+    const etl::string_view id(id_argument.c_str(), id_argument.length());
+
+    if (!is_valid_image_id(id))
+    {
+        ESP_LOGW(tag, "delete rejected: invalid id");
+        server.send(http_bad_request, text_content_type, "invalid photo id");
+        return;
+    }
+    if (!image_collection.contains(id))
+    {
+        ESP_LOGW(tag, "delete rejected: %s not found", id_argument.c_str());
+        server.send(http_not_found, text_content_type, "photo not found");
+        return;
+    }
+
+    FrameState state = state_store.load();
+    // Photos copied over USB since the last save would otherwise shift the shown bits wrongly.
+    if (reconcile_collection(state, image_collection))
+    {
+        ESP_LOGI(tag, "collection changed since the last save; shuffle progress reset");
+    }
+
+    if (!image_directory.remove_file(id))
+    {
+        server.send(http_internal_error, text_content_type, "photo file could not be removed");
+        return;
+    }
+
+    ImageStore image_store(image_collection);
+    if (!image_store.delete_image(id, state))
+    {
+        ESP_LOGE(tag, "photo %s removed but not in the collection", id_argument.c_str());
+        server.send(http_internal_error, text_content_type, "photo list out of date");
+        return;
+    }
+
+    if (!state_store.save(state))
+    {
+        ESP_LOGE(tag, "photo %s removed but state not saved", id_argument.c_str());
+        server.send(http_internal_error, text_content_type, "photo removed; progress not saved");
+        return;
+    }
+
+    server.send(http_ok, text_content_type, "deleted");
+
+    ESP_LOGI(
+        tag,
+        "deleted %s; %u photos left, shown=%u",
+        id_argument.c_str(),
+        static_cast<unsigned>(image_collection.count()),
+        static_cast<unsigned>(state.shown_images.count()));
 }
 
 etl::optional<std::uint64_t> PortalRoutes::measure_sd_free_bytes()

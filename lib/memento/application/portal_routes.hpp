@@ -3,6 +3,7 @@
 #include "battery_monitor.hpp"
 #include "captive_portal.hpp"
 #include "image_collection.hpp"
+#include "image_directory.hpp"
 #include "power_manager.hpp"
 #include "sd_card_manager.hpp"
 #include "state_store.hpp"
@@ -21,6 +22,7 @@ public:
     PortalRoutes(
         CaptivePortal& captive_portal,
         ImageCollection& image_collection,
+        ImageDirectory& image_directory,
         StateStore& state_store,
         SDCardManager& sd_card_manager,
         BatteryMonitor& battery_monitor,
@@ -40,11 +42,17 @@ private:
     // library's stream send has no hook and a slow client could outlast the watchdog.
     void serve_image_file();
 
+    // Removes the file first, then updates and saves the state. A failure before the file is gone
+    // leaves both untouched; a failed save leaves a fingerprint mismatch, so the next wake resets
+    // the round once instead of showing a missing photo.
+    void delete_image();
+
     // Counts the free clusters and logs how long that took; nullopt when the card reports an error.
     [[nodiscard]] etl::optional<std::uint64_t> measure_sd_free_bytes();
 
     CaptivePortal& captive_portal;
     ImageCollection& image_collection;
+    ImageDirectory& image_directory;
     StateStore& state_store;
     SDCardManager& sd_card_manager;
     BatteryMonitor& battery_monitor;

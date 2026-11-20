@@ -59,6 +59,7 @@ MementoApplication::MementoApplication()
       portal_routes(
           captive_portal,
           image_collection,
+          image_directory,
           state_store,
           sd_card_manager,
           battery_monitor,

@@ -37,31 +37,57 @@ function describeFreeSpace(bytes) {
   return (bytes / 1e9).toFixed(1) + ' GB free on the SD card';
 }
 
+function deletePhoto(id) {
+  if (!confirm('Delete photo ' + id + '?')) {
+    return;
+  }
+  fetch('/api/images/' + id, { method: 'DELETE' })
+    .then((response) => response.text().then((text) => {
+      if (!response.ok) {
+        alert('Delete failed: ' + text);
+      }
+    }))
+    .catch((error) => {
+      alert('Delete failed: ' + error.message);
+    })
+    .then(load);
+}
+
+function showList(ids) {
+  message.textContent = ids.length + ' photos';
+  list.replaceChildren();
+  for (const id of ids) {
+    const item = document.createElement('li');
+    const view = document.createElement('a');
+    view.href = '/images/' + id + '.bmp';
+    view.textContent = 'view';
+    const remove = document.createElement('button');
+    remove.textContent = 'delete';
+    remove.addEventListener('click', () => deletePhoto(id));
+    item.append(id + ' ', view, ' ', remove);
+    list.appendChild(item);
+  }
+}
+
 // The device serves one request at a time, so the status is asked for after the list.
-getJson('/api/images')
-  .then((ids) => {
-    message.textContent = ids.length + ' photos';
-    for (const id of ids) {
-      const item = document.createElement('li');
-      const view = document.createElement('a');
-      view.href = '/images/' + id + '.bmp';
-      view.textContent = 'view';
-      item.append(id + ' ', view);
-      list.appendChild(item);
-    }
-  })
-  .catch((error) => {
-    message.textContent = 'Photos could not be loaded (' + error.message + ').';
-  })
-  .then(() => getJson('/api/status'))
-  .then((info) => {
-    status.textContent = info.count + ' of ' + info.max + ' photos, ' + info.shown +
-      ' shown this round, battery ' + info.battery_mv + ' mV, ' +
-      describeFreeSpace(info.sd_free_bytes) + '.';
-  })
-  .catch((error) => {
-    status.textContent = 'Status could not be loaded (' + error.message + ').';
-  });
+function load() {
+  return getJson('/api/images')
+    .then(showList)
+    .catch((error) => {
+      message.textContent = 'Photos could not be loaded (' + error.message + ').';
+    })
+    .then(() => getJson('/api/status'))
+    .then((info) => {
+      status.textContent = info.count + ' of ' + info.max + ' photos, ' + info.shown +
+        ' shown this round, battery ' + info.battery_mv + ' mV, ' +
+        describeFreeSpace(info.sd_free_bytes) + '.';
+    })
+    .catch((error) => {
+      status.textContent = 'Status could not be loaded (' + error.message + ').';
+    });
+}
+
+load();
 </script>
 </body>
 </html>
