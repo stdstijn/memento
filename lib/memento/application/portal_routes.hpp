@@ -1,0 +1,54 @@
+#pragma once
+
+#include "battery_monitor.hpp"
+#include "captive_portal.hpp"
+#include "image_collection.hpp"
+#include "power_manager.hpp"
+#include "sd_card_manager.hpp"
+#include "state_store.hpp"
+
+#include <etl/optional.h>
+
+#include <cstdint>
+
+namespace memento
+{
+
+// The portal's HTTP routes; they work on board objects the application owns.
+class PortalRoutes
+{
+public:
+    PortalRoutes(
+        CaptivePortal& captive_portal,
+        ImageCollection& image_collection,
+        StateStore& state_store,
+        SDCardManager& sd_card_manager,
+        BatteryMonitor& battery_monitor,
+        PowerManager& power_manager);
+
+    void register_routes();
+
+private:
+    // Sends the sorted ids as a JSON array in chunks, so the list needs no buffer of its own.
+    void serve_image_list();
+
+    // Reports the round as the next cycle will see it, so the state is reconciled with the
+    // collection first; nothing is saved.
+    void serve_status();
+
+    // Sends one display BMP in segment-sized writes, feeding the watchdog per write, because the
+    // library's stream send has no hook and a slow client could outlast the watchdog.
+    void serve_image_file();
+
+    // Counts the free clusters and logs how long that took; nullopt when the card reports an error.
+    [[nodiscard]] etl::optional<std::uint64_t> measure_sd_free_bytes();
+
+    CaptivePortal& captive_portal;
+    ImageCollection& image_collection;
+    StateStore& state_store;
+    SDCardManager& sd_card_manager;
+    BatteryMonitor& battery_monitor;
+    PowerManager& power_manager;
+};
+
+} // namespace memento

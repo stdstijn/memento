@@ -1,4 +1,4 @@
-#include "memento_application.hpp"
+#include "portal_routes.hpp"
 
 #include "collection_state.hpp"
 #include "image_entry.hpp"
@@ -42,14 +42,30 @@ constexpr std::size_t image_list_entry_capacity = max_image_id_length + 4;
 
 } // namespace
 
-void MementoApplication::register_portal_routes()
+PortalRoutes::PortalRoutes(
+    CaptivePortal& captive_portal,
+    ImageCollection& image_collection,
+    StateStore& state_store,
+    SDCardManager& sd_card_manager,
+    BatteryMonitor& battery_monitor,
+    PowerManager& power_manager)
+    : captive_portal(captive_portal),
+      image_collection(image_collection),
+      state_store(state_store),
+      sd_card_manager(sd_card_manager),
+      battery_monitor(battery_monitor),
+      power_manager(power_manager)
+{
+}
+
+void PortalRoutes::register_routes()
 {
     captive_portal.on("/api/images", HTTP_GET, [this]() { serve_image_list(); });
     captive_portal.on("/api/status", HTTP_GET, [this]() { serve_status(); });
     captive_portal.on(UriBraces("/images/{}.bmp"), HTTP_GET, [this]() { serve_image_file(); });
 }
 
-void MementoApplication::serve_image_list()
+void PortalRoutes::serve_image_list()
 {
     WebServer& server = captive_portal.web_server();
 
@@ -83,7 +99,7 @@ void MementoApplication::serve_image_list()
     ESP_LOGI(tag, "served image list (%u ids)", static_cast<unsigned>(entries.size()));
 }
 
-void MementoApplication::serve_status()
+void PortalRoutes::serve_status()
 {
     FrameState state = state_store.load();
     // The return value only says whether the round was reset, which the shown count already shows.
@@ -128,7 +144,7 @@ void MementoApplication::serve_status()
     ESP_LOGI(tag, "served status: %s", status);
 }
 
-void MementoApplication::serve_image_file()
+void PortalRoutes::serve_image_file()
 {
     WebServer& server = captive_portal.web_server();
     const String id_argument = server.pathArg(0);
@@ -214,7 +230,7 @@ void MementoApplication::serve_image_file()
     }
 }
 
-etl::optional<std::uint64_t> MementoApplication::measure_sd_free_bytes()
+etl::optional<std::uint64_t> PortalRoutes::measure_sd_free_bytes()
 {
     SdFat& filesystem = sd_card_manager.get_filesystem();
 

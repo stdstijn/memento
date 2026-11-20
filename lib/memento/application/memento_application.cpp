@@ -56,6 +56,13 @@ MementoApplication::MementoApplication()
       image_directory(sd_card_manager, image_collection),
       image_manager(image_collection, display, sd_card_manager),
       battery_monitor(inkplate),
+      portal_routes(
+          captive_portal,
+          image_collection,
+          state_store,
+          sd_card_manager,
+          battery_monitor,
+          power_manager),
       wake_reason(WakeReason::Unknown),
       button_action(ButtonAction::None),
       application_mode(ApplicationMode::SleepOnly),
@@ -290,7 +297,7 @@ void MementoApplication::run_portal()
         return;
     }
 
-    register_portal_routes();
+    portal_routes.register_routes();
     log_heap("portal started");
 
     const std::uint32_t session_start_miliseconds = millis();

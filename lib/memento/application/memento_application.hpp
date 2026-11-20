@@ -8,12 +8,12 @@
 #include "image_manager.hpp"
 #include "inkplate_display.hpp"
 #include "memento_types.hpp"
+#include "portal_routes.hpp"
 #include "power_manager.hpp"
 #include "sd_card_manager.hpp"
 #include "state_store.hpp"
 
 #include <Inkplate.h>
-#include <etl/optional.h>
 
 #include <cstdint>
 
@@ -41,21 +41,6 @@ private:
 
     void run_cycle();
     void run_portal();
-    void register_portal_routes();
-
-    // Sends the sorted ids as a JSON array in chunks, so the list needs no buffer of its own.
-    void serve_image_list();
-
-    // Reports the round as the next cycle will see it, so the state is reconciled with the
-    // collection first; nothing is saved.
-    void serve_status();
-
-    // Sends one display BMP in segment-sized writes, feeding the watchdog per write, because the
-    // library's stream send has no hook and a slow client could outlast the watchdog.
-    void serve_image_file();
-
-    // Counts the free clusters and logs how long that took; nullopt when the card reports an error.
-    [[nodiscard]] etl::optional<std::uint64_t> measure_sd_free_bytes();
 
     // The only function allowed to enter deep sleep.
     [[noreturn]] void go_to_sleep(std::uint32_t interval_seconds);
@@ -72,6 +57,7 @@ private:
     ImageManager image_manager;
     CaptivePortal captive_portal;
     BatteryMonitor battery_monitor;
+    PortalRoutes portal_routes;
 
     WakeReason wake_reason;
     ButtonAction button_action;
