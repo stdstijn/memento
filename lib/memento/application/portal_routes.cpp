@@ -72,6 +72,7 @@ void PortalRoutes::register_routes()
     captive_portal.on("/api/status", HTTP_GET, [this]() { serve_status(); });
     captive_portal.on(UriBraces("/images/{}.bmp"), HTTP_GET, [this]() { serve_image_file(); });
     captive_portal.on(UriBraces("/api/images/{}"), HTTP_DELETE, [this]() { delete_image(); });
+
     upload_route.register_route();
 }
 

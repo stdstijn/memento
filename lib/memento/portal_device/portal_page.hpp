@@ -16,10 +16,16 @@ inline constexpr char portal_page[] = R"html(<!DOCTYPE html>
 <p id="status">Loading status…</p>
 <p id="message">Loading photos…</p>
 <ul id="images"></ul>
+<h2>Add photos</h2>
+<p>Pick display BMPs made by prepare_images.py; the file name becomes the photo name.</p>
+<input type="file" id="picker" accept=".bmp" multiple>
+<ul id="uploads"></ul>
 <script>
 const status = document.getElementById('status');
 const message = document.getElementById('message');
 const list = document.getElementById('images');
+const picker = document.getElementById('picker');
+const uploads = document.getElementById('uploads');
 
 function getJson(url) {
   return fetch(url).then((response) => {
@@ -87,6 +93,60 @@ function load() {
     });
 }
 
+// XMLHttpRequest instead of fetch because only it reports upload progress.
+function uploadFile(file, progress, result) {
+  return new Promise((resolve) => {
+    const request = new XMLHttpRequest();
+    request.open('POST', '/api/images');
+    request.upload.addEventListener('progress', (event) => {
+      if (event.lengthComputable) {
+        progress.value = event.loaded / event.total;
+      }
+    });
+    // The device checks the whole file before it answers, which takes a few seconds.
+    request.upload.addEventListener('load', () => {
+      result.textContent = 'checking on the device…';
+    });
+    request.addEventListener('load', () => {
+      result.textContent = request.responseText;
+      if (request.status !== 200) {
+        result.textContent = 'failed (' + request.status + '): ' + request.responseText;
+      }
+      resolve();
+    });
+    request.addEventListener('error', () => {
+      result.textContent = 'failed: connection lost';
+      resolve();
+    });
+    const form = new FormData();
+    form.append('file', file, file.name);
+    request.send(form);
+  });
+}
+
+// The device serves one request at a time, so the files go one after another.
+async function uploadPicked() {
+  const files = Array.from(picker.files);
+  picker.disabled = true;
+  uploads.replaceChildren();
+  const rows = files.map((file) => {
+    const item = document.createElement('li');
+    const progress = document.createElement('progress');
+    const result = document.createElement('span');
+    result.textContent = 'waiting';
+    item.append(file.name + ' ', progress, ' ', result);
+    uploads.appendChild(item);
+    return { progress, result };
+  });
+  for (let index = 0; index < files.length; ++index) {
+    await uploadFile(files[index], rows[index].progress, rows[index].result);
+  }
+  picker.value = '';
+  picker.disabled = false;
+  await load();
+}
+
+picker.addEventListener('change', uploadPicked);
 load();
 </script>
 </body>
