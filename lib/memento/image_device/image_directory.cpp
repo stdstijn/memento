@@ -187,4 +187,31 @@ bool ImageDirectory::load()
     return true;
 }
 
+bool ImageDirectory::remove_file(etl::string_view id)
+{
+    // The id becomes a path, so anything else could name a file outside the image directory.
+    if (!is_valid_image_id(id))
+    {
+        ESP_LOGE(tag, "not removing file: invalid id");
+        return false;
+    }
+    if (!sd_card_manager.is_initialized())
+    {
+        ESP_LOGE(tag, "cannot remove image: SD unavailable");
+        return false;
+    }
+
+    const ImagePath path = display_image_path(id);
+
+    if (!sd_card_manager.get_filesystem().remove(path.c_str()))
+    {
+        ESP_LOGE(tag, "cannot remove %s", path.c_str());
+        return false;
+    }
+
+    ESP_LOGI(tag, "removed %s", path.c_str());
+
+    return true;
+}
+
 } // namespace memento

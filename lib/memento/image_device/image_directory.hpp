@@ -2,6 +2,8 @@
 
 #include "image_collection.hpp"
 
+#include <etl/string_view.h>
+
 namespace memento
 {
 
@@ -17,6 +19,10 @@ public:
     // warning. A missing directory is created when the card reports no error, giving an empty
     // collection. On an SD error the collection is left empty and false is returned.
     [[nodiscard]] bool load();
+
+    // Removes "<id>.bmp" from the card; true only when SdFat reports the removal written to the
+    // card. The collection is left unchanged, so the caller updates it after a successful removal.
+    [[nodiscard]] bool remove_file(etl::string_view id);
 
 private:
     SDCardManager& sd_card_manager;
