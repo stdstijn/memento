@@ -40,6 +40,25 @@ static_assert(
     return path;
 }
 
+[[nodiscard]] etl::optional<ImageId> image_id_from_file_name(
+    etl::string_view file_name,
+    etl::string_view extension)
+{
+    if (!file_name.ends_with(extension))
+    {
+        return etl::nullopt;
+    }
+
+    const etl::string_view id = file_name.substr(0, file_name.size() - extension.size());
+
+    if (!is_valid_image_id(id))
+    {
+        return etl::nullopt;
+    }
+
+    return ImageId(id.data(), id.size());
+}
+
 } // namespace
 
 bool is_valid_image_id(etl::string_view id)
@@ -72,20 +91,12 @@ ImagePath upload_temp_path(etl::string_view id)
 
 etl::optional<ImageId> image_id_from_display_file_name(etl::string_view file_name)
 {
-    if (!file_name.ends_with(display_image_extension))
-    {
-        return etl::nullopt;
-    }
+    return image_id_from_file_name(file_name, display_image_extension);
+}
 
-    const etl::string_view id =
-        file_name.substr(0, file_name.size() - display_image_extension.size());
-
-    if (!is_valid_image_id(id))
-    {
-        return etl::nullopt;
-    }
-
-    return ImageId(id.data(), id.size());
+etl::optional<ImageId> image_id_from_upload_temp_file_name(etl::string_view file_name)
+{
+    return image_id_from_file_name(file_name, upload_temp_extension);
 }
 
 } // namespace memento

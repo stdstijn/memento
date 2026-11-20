@@ -276,6 +276,12 @@ void MementoApplication::run_portal()
 
     load_frame_state();
 
+    if (!image_directory.remove_temp_files())
+    {
+        ESP_LOGE(tag, "portal skipped: stale upload files could not be checked");
+        return;
+    }
+
     if (!image_directory.load())
     {
         ESP_LOGE(tag, "portal skipped: images could not be listed");

@@ -89,6 +89,61 @@ void add_if_image(FsFile& entry, ImageCollection& collection)
     return true;
 }
 
+// A removal that fails is logged and skipped: a stale temp file is never listed as a photo, and
+// a new upload of the same id overwrites it.
+[[nodiscard]] bool remove_temp_entries(FsFile& directory, SdFat& filesystem)
+{
+    FsFile entry;
+    std::size_t visited = 0;
+
+    while (entry.openNext(&directory, O_RDONLY))
+    {
+        ++visited;
+
+        if (visited > max_directory_entries)
+        {
+            ESP_LOGE(
+                tag,
+                "more than %u directory entries; giving up",
+                static_cast<unsigned>(max_directory_entries));
+            entry.close();
+            return false;
+        }
+
+        FileNameBuffer name{};
+        const std::size_t length = entry.getName(name.data(), name.size());
+        const bool is_file = !entry.isDir();
+        entry.close();
+
+        const etl::optional<ImageId> id =
+            image_id_from_upload_temp_file_name(etl::string_view(name.data(), length));
+
+        if (!is_file || !id)
+        {
+            continue;
+        }
+
+        // Removing only marks the directory entry deleted, so the walk position stays valid.
+        const ImagePath path = upload_temp_path(*id);
+
+        if (!filesystem.remove(path.c_str()))
+        {
+            ESP_LOGW(tag, "cannot remove stale %s", path.c_str());
+            continue;
+        }
+
+        ESP_LOGI(tag, "removed stale %s", path.c_str());
+    }
+
+    if (directory.getError() != 0)
+    {
+        ESP_LOGE(tag, "directory read error %u", static_cast<unsigned>(directory.getError()));
+        return false;
+    }
+
+    return true;
+}
+
 // Opens the image directory, creating it on a card that does not have one yet.
 [[nodiscard]] bool open_image_directory(SdFat& filesystem, FsFile& directory)
 {
@@ -185,6 +240,40 @@ bool ImageDirectory::load()
         collection.fingerprint());
 
     return true;
+}
+
+bool ImageDirectory::remove_temp_files()
+{
+    if (!sd_card_manager.is_initialized())
+    {
+        ESP_LOGE(tag, "cannot remove temp files: SD unavailable");
+        return false;
+    }
+
+    SdFat& filesystem = sd_card_manager.get_filesystem();
+    FsFile directory;
+
+    if (!open_image_directory(filesystem, directory))
+    {
+        return false;
+    }
+
+    if (!directory.isDir())
+    {
+        ESP_LOGE(tag, "%s is not a directory", image_directory_path);
+        directory.close();
+        return false;
+    }
+
+    const bool walked = remove_temp_entries(directory, filesystem);
+    const bool closed = directory.close();
+
+    if (!closed)
+    {
+        ESP_LOGE(tag, "directory close failed");
+    }
+
+    return walked && closed;
 }
 
 bool ImageDirectory::remove_file(etl::string_view id)

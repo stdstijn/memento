@@ -20,6 +20,10 @@ public:
     // collection. On an SD error the collection is left empty and false is returned.
     [[nodiscard]] bool load();
 
+    // Removes "<id>.tmp" files left by uploads that never finished (a reset or a power loss).
+    // Other names are left alone. False on an SD error or a directory too large to walk.
+    [[nodiscard]] bool remove_temp_files();
+
     // Removes "<id>.bmp" from the card; true only when SdFat reports the removal written to the
     // card. The collection is left unchanged, so the caller updates it after a successful removal.
     [[nodiscard]] bool remove_file(etl::string_view id);

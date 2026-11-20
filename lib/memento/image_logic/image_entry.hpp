@@ -35,4 +35,8 @@ struct ImageEntry
 // Returns the id of a display image file name ("<id>.bmp"), or nullopt for any other name.
 [[nodiscard]] etl::optional<ImageId> image_id_from_display_file_name(etl::string_view file_name);
 
+// Returns the id of an upload temp file name ("<id>.tmp"), or nullopt for any other name.
+[[nodiscard]] etl::optional<ImageId> image_id_from_upload_temp_file_name(
+    etl::string_view file_name);
+
 } // namespace memento
