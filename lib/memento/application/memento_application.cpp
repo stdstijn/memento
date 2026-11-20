@@ -1,5 +1,5 @@
 #include "memento_application.hpp"
-#include "memento_wake_policy.hpp"
+#include "wake_policy.hpp"
 
 #include "collection_state.hpp"
 #include "portal_session.hpp"

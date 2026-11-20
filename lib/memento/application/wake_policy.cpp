@@ -1,4 +1,4 @@
-#include "memento_wake_policy.hpp"
+#include "wake_policy.hpp"
 
 namespace memento
 {
