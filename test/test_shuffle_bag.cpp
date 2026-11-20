@@ -10,6 +10,8 @@ void test_shuffle_bag_draws_each_image_once_per_round();
 void test_shuffle_bag_handles_empty_and_single_image_sets();
 void test_shuffle_bag_clears_removed_images_after_collection_shrink();
 void test_shuffle_bag_removal_keeps_indices_aligned();
+void test_shuffle_bag_insertion_keeps_indices_aligned();
+void test_shuffle_bag_insertion_handles_edges();
 
 void test_shuffle_bag_draws_each_image_once_per_round()
 {
@@ -100,10 +102,57 @@ void test_shuffle_bag_removal_keeps_indices_aligned()
     TEST_ASSERT_TRUE(shown.test(2));
 }
 
+void test_shuffle_bag_insertion_keeps_indices_aligned()
+{
+    memento::ShownImages shown;
+    shown.set(0);
+    shown.set(1);
+    shown.set(3);
+
+    memento::insert_into_shuffle_bag(shown, 1);
+
+    TEST_ASSERT_TRUE(shown.test(0));
+    TEST_ASSERT_FALSE(shown.test(1));
+    TEST_ASSERT_TRUE(shown.test(2));
+    TEST_ASSERT_FALSE(shown.test(3));
+    TEST_ASSERT_TRUE(shown.test(4));
+    TEST_ASSERT_EQUAL_UINT32(3, shown.count());
+
+    const auto inserted = shown;
+    memento::remove_from_shuffle_bag(shown, 1);
+    memento::insert_into_shuffle_bag(shown, 1);
+    TEST_ASSERT_TRUE(inserted == shown);
+}
+
+void test_shuffle_bag_insertion_handles_edges()
+{
+    memento::ShownImages shown;
+    shown.set(0);
+    shown.set(shown.size() - 2);
+    shown.set(shown.size() - 1);
+
+    memento::insert_into_shuffle_bag(shown, 0);
+
+    TEST_ASSERT_FALSE(shown.test(0));
+    TEST_ASSERT_TRUE(shown.test(1));
+    TEST_ASSERT_TRUE(shown.test(shown.size() - 1));
+    TEST_ASSERT_EQUAL_UINT32(2, shown.count());
+
+    memento::insert_into_shuffle_bag(shown, shown.size() - 1);
+    TEST_ASSERT_FALSE(shown.test(shown.size() - 1));
+    TEST_ASSERT_EQUAL_UINT32(1, shown.count());
+
+    memento::insert_into_shuffle_bag(shown, shown.size());
+    TEST_ASSERT_TRUE(shown.test(1));
+    TEST_ASSERT_EQUAL_UINT32(1, shown.count());
+}
+
 void run_shuffle_bag_tests()
 {
     RUN_TEST(test_shuffle_bag_draws_each_image_once_per_round);
     RUN_TEST(test_shuffle_bag_handles_empty_and_single_image_sets);
     RUN_TEST(test_shuffle_bag_clears_removed_images_after_collection_shrink);
     RUN_TEST(test_shuffle_bag_removal_keeps_indices_aligned);
+    RUN_TEST(test_shuffle_bag_insertion_keeps_indices_aligned);
+    RUN_TEST(test_shuffle_bag_insertion_handles_edges);
 }

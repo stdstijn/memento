@@ -99,4 +99,19 @@ void remove_from_shuffle_bag(ShownImages& shown, std::size_t removed_index)
     shown.reset(shown.size() - 1);
 }
 
+void insert_into_shuffle_bag(ShownImages& shown, std::size_t inserted_index)
+{
+    if (inserted_index >= shown.size())
+    {
+        return;
+    }
+
+    for (std::size_t index = shown.size() - 1; index > inserted_index; --index)
+    {
+        shown.set(index, shown.test(index - 1));
+    }
+
+    shown.reset(inserted_index);
+}
+
 } // namespace memento

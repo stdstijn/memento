@@ -22,4 +22,8 @@ namespace memento
 // Keeps the bag aligned with the collection after the entry at `removed_index` was erased.
 void remove_from_shuffle_bag(ShownImages& shown, std::size_t removed_index);
 
+// Keeps the bag aligned with the collection after an entry was inserted at `inserted_index`;
+// the new entry starts unshown so it joins the current round.
+void insert_into_shuffle_bag(ShownImages& shown, std::size_t inserted_index);
+
 } // namespace memento
