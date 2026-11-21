@@ -19,6 +19,8 @@ constexpr std::uint64_t microseconds_per_second = 1000000ULL;
 constexpr std::uint32_t milliseconds_per_second = 1000;
 constexpr std::uint32_t minimum_watchdog_timeout_ms = milliseconds_per_second;
 constexpr std::uint64_t microseconds_per_millisecond = 1000ULL;
+// The framework starts the task watchdog watching the idle task on core 0; keep that watch.
+constexpr std::uint32_t watchdog_idle_core_mask = 1U << 0;
 
 void restart_from_backstop(void* /*argument*/)
 {
@@ -123,13 +125,16 @@ bool PowerManager::arm_watchdog(std::uint32_t timeout_miliseconds)
     const std::uint32_t seconds =
         (timeout_miliseconds + milliseconds_per_second - 1) / milliseconds_per_second;
 
-    const esp_err_t init_result = esp_task_wdt_init(seconds, true);
+    esp_task_wdt_config_t config = {};
+    config.timeout_ms = seconds * milliseconds_per_second;
+    config.idle_core_mask = watchdog_idle_core_mask;
+    config.trigger_panic = true;
+
+    // The framework has already started the watchdog, so it is reconfigured, not initialized.
+    const esp_err_t init_result = esp_task_wdt_reconfigure(&config);
     if (init_result != ESP_OK)
     {
-        ESP_LOGE(
-            tag,
-            "cannot configure task watchdog (existing config or init failure): %d",
-            init_result);
+        ESP_LOGE(tag, "cannot configure task watchdog: %d", init_result);
         return false;
     }
 
