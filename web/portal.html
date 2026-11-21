@@ -16,6 +16,13 @@
     <input type="file" id="picker" accept=".bmp" multiple>
     <ul id="uploads"></ul>
 
+    <h2>Convert a photo</h2>
+    <p>Preview only: shows what the panel will show.</p>
+    <input type="file" id="photo-picker" accept="image/*">
+    <p id="preview-info"></p>
+    <canvas id="preview" width="600" height="448" style="max-width: 100%"></canvas>
+
+    <script src="/convert.js"></script>
     <script src="/portal.js"></script>
   </body>
 </html>

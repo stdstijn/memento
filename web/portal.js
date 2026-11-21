@@ -3,6 +3,12 @@ const message = document.getElementById('message');
 const list = document.getElementById('images');
 const picker = document.getElementById('picker');
 const uploads = document.getElementById('uploads');
+const photoPicker = document.getElementById('photo-picker');
+const preview = document.getElementById('preview');
+const previewInfo = document.getElementById('preview-info');
+
+// Bars and transparent areas get this color on purpose instead of transparent black.
+const BACKGROUND_COLOR = 'white';
 
 function getJson(url) {
     return fetch(url).then((response) => {
@@ -144,5 +150,56 @@ async function uploadPicked() {
     await load();
 }
 
+function drawFitted(bitmap) {
+    const context = preview.getContext('2d');
+    context.fillStyle = BACKGROUND_COLOR;
+    context.fillRect(0, 0, PANEL_WIDTH, PANEL_HEIGHT);
+
+    const area = fitRectangle(bitmap.width, bitmap.height);
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(bitmap, area.x, area.y, area.width, area.height);
+
+    return context;
+}
+
+// The decode and dither times are shown because phones may be slow with big photos.
+async function previewPicked() {
+    const file = photoPicker.files[0];
+    if (!file) {
+        return;
+    }
+
+    previewInfo.textContent = 'converting…';
+
+    const decodeStart = performance.now();
+    let bitmap;
+    try {
+        // 'from-image' turns the photo upright from its EXIF orientation.
+        bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    } catch (error) {
+        previewInfo.textContent = 'This photo could not be read (' + error.message + ').';
+        return;
+    }
+    const decodeMs = Math.round(performance.now() - decodeStart);
+
+    const sourceSize = bitmap.width + 'x' + bitmap.height;
+    const context = drawFitted(bitmap);
+    bitmap.close();
+
+    const pixels = context.getImageData(0, 0, PANEL_WIDTH, PANEL_HEIGHT);
+    const ditherStart = performance.now();
+    const indices = ditherToIndices(pixels.data, PANEL_WIDTH, PANEL_HEIGHT);
+    const ditherMs = Math.round(performance.now() - ditherStart);
+
+    paintIndices(indices, MATCH_PALETTE, pixels.data);
+    context.putImageData(pixels, 0, 0);
+
+    previewInfo.textContent =
+        file.name + ' (' + sourceSize + '): ' +
+        'decoded in ' + decodeMs + ' ms, ' +
+        'dithered in ' + ditherMs + ' ms.';
+}
+
 picker.addEventListener('change', uploadPicked);
+photoPicker.addEventListener('change', previewPicked);
 load();
