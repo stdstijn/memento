@@ -10,6 +10,8 @@ extern const char portal_html_start[] asm("_binary_web_portal_html_start");
 extern const char portal_html_end[] asm("_binary_web_portal_html_end");
 extern const char portal_js_start[] asm("_binary_web_portal_js_start");
 extern const char portal_js_end[] asm("_binary_web_portal_js_end");
+extern const char convert_js_start[] asm("_binary_web_convert_js_start");
+extern const char convert_js_end[] asm("_binary_web_convert_js_end");
 
 namespace memento
 {
@@ -78,7 +80,10 @@ bool CaptivePortal::start(const char* ssid, const char* password)
 
     on("/", HTTP_GET, [this]() { serve_page(); });
     on("/portal.js", HTTP_GET, [this]() { serve_script(); });
+    on("/convert.js", HTTP_GET, [this]() { serve_converter(); });
+
     server.onNotFound([this]() { redirect_to_page(); });
+
     // begin() reports nothing; it only fails without sockets or memory. A server that is not
     // listening gets no requests, so the session timeouts still end it and the device sleeps.
     server.begin();
@@ -169,6 +174,13 @@ void CaptivePortal::serve_script()
     send_embedded(server, "text/javascript", portal_js_start, portal_js_end);
 
     ESP_LOGI(tag, "served script");
+}
+
+void CaptivePortal::serve_converter()
+{
+    send_embedded(server, "text/javascript", convert_js_start, convert_js_end);
+
+    ESP_LOGI(tag, "served converter");
 }
 
 void CaptivePortal::redirect_to_page()
