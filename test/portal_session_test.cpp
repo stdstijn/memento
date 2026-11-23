@@ -148,7 +148,7 @@ void test_portal_session_survives_millis_wrap()
             memento::ButtonAction::None) == memento::PortalExitReason::HardCap);
 }
 
-void run_portal_logic_tests()
+void run_portal_session_tests()
 {
     RUN_TEST(test_portal_session_continues_while_active);
     RUN_TEST(test_portal_session_ends_when_idle);

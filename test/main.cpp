@@ -15,7 +15,7 @@ void run_image_collection_tests();
 void run_photo_cycle_tests();
 void run_wake_policy_tests();
 void run_state_sequence_tests();
-void run_portal_logic_tests();
+void run_portal_session_tests();
 
 int main()
 {
@@ -27,6 +27,6 @@ int main()
     run_photo_cycle_tests();
     run_wake_policy_tests();
     run_state_sequence_tests();
-    run_portal_logic_tests();
+    run_portal_session_tests();
     return UNITY_END();
 }
