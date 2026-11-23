@@ -28,6 +28,7 @@ void test_image_id_validation_covers_boundaries_and_invalid_characters()
 
     TEST_ASSERT_TRUE(
         memento::is_valid_image_id(etl::string_view(maximum_id.data(), maximum_id.size())));
+
     TEST_ASSERT_FALSE(
         memento::is_valid_image_id(etl::string_view(too_long_id.data(), too_long_id.size())));
 }
@@ -68,6 +69,7 @@ void test_display_file_names_map_to_ids()
         memento::image_id_from_display_file_name(
             etl::string_view(maximum_name.data(), maximum_name.size()))
             .has_value());
+
     TEST_ASSERT_FALSE(
         memento::image_id_from_display_file_name(
             etl::string_view(too_long_name.data(), too_long_name.size()))

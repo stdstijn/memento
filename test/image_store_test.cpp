@@ -42,6 +42,7 @@ void test_image_store_validates_and_registers_images()
     }
 
     const auto fingerprint_when_full = state.collection_fingerprint;
+
     const auto full = image_store.add_image("aaa", state);
     TEST_ASSERT_FALSE(full.has_value());
     TEST_ASSERT_EQUAL_STRING("CollectionFull", full.error().c_str());
@@ -55,6 +56,7 @@ void test_image_store_add_keeps_sorted_order_and_shuffle_round()
     memento::ImageCollection collection;
     memento::ImageStore image_store(collection);
     memento::FrameState state;
+
     TEST_ASSERT_TRUE(image_store.add_image("c", state).has_value());
     TEST_ASSERT_TRUE(image_store.add_image("a", state).has_value());
 
@@ -66,10 +68,12 @@ void test_image_store_add_keeps_sorted_order_and_shuffle_round()
     TEST_ASSERT_EQUAL_STRING("a", collection.list()[0].id.c_str());
     TEST_ASSERT_EQUAL_STRING("b", collection.list()[1].id.c_str());
     TEST_ASSERT_EQUAL_STRING("c", collection.list()[2].id.c_str());
+
     TEST_ASSERT_FALSE(state.shown_images.test(1));
     TEST_ASSERT_TRUE(state.shown_images.test(2));
     TEST_ASSERT_EQUAL_UINT32(1, state.shown_images.count());
     TEST_ASSERT_EQUAL_STRING("c", state.current_image_id.c_str());
+
     TEST_ASSERT_EQUAL_UINT32(collection.fingerprint(), state.collection_fingerprint);
     TEST_ASSERT_FALSE(memento::reconcile_collection(state, collection));
 }
@@ -79,6 +83,7 @@ void test_image_store_deletion_preserves_collection_and_frame_state()
     memento::ImageCollection collection;
     memento::ImageStore image_store(collection);
     memento::FrameState state;
+
     TEST_ASSERT_TRUE(image_store.add_image("first", state).has_value());
     TEST_ASSERT_TRUE(image_store.add_image("current", state).has_value());
     TEST_ASSERT_TRUE(image_store.add_image("last", state).has_value());
@@ -92,6 +97,7 @@ void test_image_store_deletion_preserves_collection_and_frame_state()
     TEST_ASSERT_TRUE(deleted.has_value());
     TEST_ASSERT_FALSE(collection.contains("current"));
     TEST_ASSERT_EQUAL_UINT32(2, collection.count());
+
     TEST_ASSERT_TRUE(state.current_image_id.empty());
     TEST_ASSERT_TRUE(state.shown_images.test(0));
     TEST_ASSERT_TRUE(state.shown_images.test(1));
@@ -104,6 +110,7 @@ void test_image_store_reports_missing_images_and_deletes_the_last_one()
     memento::ImageCollection collection;
     memento::ImageStore image_store(collection);
     memento::FrameState state;
+
     TEST_ASSERT_TRUE(image_store.add_image("only", state).has_value());
 
     const auto missing = image_store.delete_image("missing", state);

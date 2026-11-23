@@ -16,6 +16,7 @@ void test_portal_session_continues_while_active()
 {
     const std::uint32_t now =
         session_start_milliseconds + memento::portal_idle_timeout_milliseconds;
+
     const std::uint32_t last_activity = now - one_millisecond;
 
     TEST_ASSERT_TRUE(
@@ -24,6 +25,7 @@ void test_portal_session_continues_while_active()
             session_start_milliseconds,
             session_start_milliseconds,
             memento::ButtonAction::None) == memento::PortalExitReason::None);
+
     TEST_ASSERT_TRUE(
         memento::portal_exit_reason(
             now,
@@ -43,6 +45,7 @@ void test_portal_session_ends_when_idle()
             session_start_milliseconds,
             session_start_milliseconds,
             memento::ButtonAction::None) == memento::PortalExitReason::None);
+
     TEST_ASSERT_TRUE(
         memento::portal_exit_reason(
             idle_end,
@@ -55,6 +58,7 @@ void test_portal_session_idle_timeout_restarts_after_activity()
 {
     const std::uint32_t last_activity =
         session_start_milliseconds + memento::portal_idle_timeout_milliseconds / 2;
+
     const std::uint32_t idle_end = last_activity + memento::portal_idle_timeout_milliseconds;
 
     TEST_ASSERT_TRUE(
@@ -63,6 +67,7 @@ void test_portal_session_idle_timeout_restarts_after_activity()
             session_start_milliseconds,
             last_activity,
             memento::ButtonAction::None) == memento::PortalExitReason::None);
+
     TEST_ASSERT_TRUE(
         memento::portal_exit_reason(
             idle_end,
@@ -82,12 +87,14 @@ void test_portal_session_ends_at_hard_cap()
             session_start_milliseconds,
             cap_end - one_millisecond,
             memento::ButtonAction::None) == memento::PortalExitReason::None);
+
     TEST_ASSERT_TRUE(
         memento::portal_exit_reason(
             cap_end,
             session_start_milliseconds,
             cap_end,
             memento::ButtonAction::None) == memento::PortalExitReason::HardCap);
+
     TEST_ASSERT_TRUE(
         memento::portal_exit_reason(
             cap_end,
@@ -107,12 +114,14 @@ void test_portal_session_ends_on_button()
             session_start_milliseconds,
             session_start_milliseconds,
             memento::ButtonAction::Short) == memento::PortalExitReason::Button);
+
     TEST_ASSERT_TRUE(
         memento::portal_exit_reason(
             session_start_milliseconds,
             session_start_milliseconds,
             session_start_milliseconds,
             memento::ButtonAction::Long) == memento::PortalExitReason::Button);
+
     TEST_ASSERT_TRUE(
         memento::portal_exit_reason(
             cap_end,
@@ -134,12 +143,14 @@ void test_portal_session_survives_millis_wrap()
             start_before_wrap,
             start_before_wrap,
             memento::ButtonAction::None) == memento::PortalExitReason::None);
+
     TEST_ASSERT_TRUE(
         memento::portal_exit_reason(
             idle_end,
             start_before_wrap,
             start_before_wrap,
             memento::ButtonAction::None) == memento::PortalExitReason::Idle);
+
     TEST_ASSERT_TRUE(
         memento::portal_exit_reason(
             cap_end,

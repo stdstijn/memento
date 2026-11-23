@@ -91,25 +91,32 @@ void test_state_codec_round_trips_and_uses_documented_layout()
     const memento::EncodedState encoded = memento::encode_state(original);
 
     TEST_ASSERT_EQUAL_UINT32(128, encoded.size());
+
     TEST_ASSERT_EQUAL_UINT8(0x4F, encoded[0]);
     TEST_ASSERT_EQUAL_UINT8(0x4D, encoded[1]);
     TEST_ASSERT_EQUAL_UINT8(0x45, encoded[2]);
     TEST_ASSERT_EQUAL_UINT8(0x4D, encoded[3]);
+
     TEST_ASSERT_EQUAL_UINT8(4, encoded[4]);
     TEST_ASSERT_EQUAL_UINT8(0, encoded[5]);
+
     TEST_ASSERT_EQUAL_UINT8(0x78, encoded[8]);
     TEST_ASSERT_EQUAL_UINT8(0x56, encoded[9]);
     TEST_ASSERT_EQUAL_UINT8(0x34, encoded[10]);
     TEST_ASSERT_EQUAL_UINT8(0x12, encoded[11]);
+
     TEST_ASSERT_EQUAL_UINT8(0x39, encoded[12]);
     TEST_ASSERT_EQUAL_UINT8(0x30, encoded[13]);
+
     TEST_ASSERT_EQUAL_UINT8(1, encoded[16]);
     TEST_ASSERT_EQUAL_UINT8('h', encoded[20]);
     TEST_ASSERT_EQUAL_UINT8(0x81, encoded[56]);
+
     TEST_ASSERT_EQUAL_UINT8(0xEF, encoded[120]);
     TEST_ASSERT_EQUAL_UINT8(0xCD, encoded[121]);
     TEST_ASSERT_EQUAL_UINT8(0xAB, encoded[122]);
     TEST_ASSERT_EQUAL_UINT8(0x89, encoded[123]);
+
     TEST_ASSERT_EQUAL_UINT32(
         calculate_standard_crc32(encoded.data(), 124),
         get_stored_checksum(encoded));
@@ -163,6 +170,7 @@ void test_state_codec_round_trips_empty_and_maximum_length_ids()
     TEST_ASSERT_TRUE(decoded_empty->current_image_id.empty());
 
     memento::FrameState maximum_id_state;
+
     for (std::size_t index = 0; index < memento::max_image_id_length; ++index)
     {
         maximum_id_state.current_image_id.push_back('x');
@@ -174,6 +182,7 @@ void test_state_codec_round_trips_empty_and_maximum_length_ids()
     TEST_ASSERT_EQUAL_UINT32(
         memento::max_image_id_length,
         decoded_maximum->current_image_id.size());
+
     TEST_ASSERT_EQUAL_STRING(
         maximum_id_state.current_image_id.c_str(),
         decoded_maximum->current_image_id.c_str());
