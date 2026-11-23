@@ -47,6 +47,8 @@ const BMP_FILE_SIZE = BMP_HEADER_SIZE + BMP_PIXEL_DATA_SIZE;
 const BMP_PLANES = 1;
 const BMP_BITS_PER_PIXEL = 24;
 
+const ID_RADIX = 36;
+
 // The largest centered rectangle with the source's aspect ratio that fits the panel. Whole
 // pixels, because a fractional edge blends the photo with the bars into a dithered fringe.
 // Rounding never exceeds the panel, since the exact size is at most the panel size.
@@ -192,6 +194,12 @@ function encodeDisplayBmp(indices) {
     return bytes;
 }
 
+// A photo id from a millisecond time: 8 lowercase base36 characters until 2059, so the device's
+// sorted list shows newer photos last.
+function photoId(milliseconds) {
+    return milliseconds.toString(ID_RADIX);
+}
+
 // Browsers load this as a plain script; Node's tests load it as a module.
 if (typeof module !== 'undefined') {
     module.exports = {
@@ -205,5 +213,6 @@ if (typeof module !== 'undefined') {
         ditherToIndices,
         paintIndices,
         encodeDisplayBmp,
+        photoId,
     };
 }

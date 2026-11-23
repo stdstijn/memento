@@ -13,6 +13,7 @@ const {
     ditherToIndices,
     paintIndices,
     encodeDisplayBmp,
+    photoId,
 } = require('../convert.js');
 
 const BLACK = 0;
@@ -144,4 +145,18 @@ test('mid grey keeps its average color per channel', () => {
         const average = sum / (width * height);
         assert.ok(Math.abs(average - 128) < 8, 'channel ' + channel + ' average ' + average);
     }
+});
+
+test('a photo id is a valid device id', () => {
+    assert.match(photoId(Date.UTC(2026, 10, 23)), /^[a-z0-9]{1,32}$/);
+});
+
+// The device lists ids in sorted order; equal-length ids sort like their times.
+test('photo ids sort by time until 2059', () => {
+    const earlier = photoId(Date.UTC(2026, 0, 1));
+    const later = photoId(Date.UTC(2059, 0, 1));
+
+    assert.strictEqual(earlier.length, 8);
+    assert.strictEqual(later.length, 8);
+    assert.ok(earlier < later);
 });

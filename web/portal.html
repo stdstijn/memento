@@ -17,11 +17,15 @@
     <ul id="uploads"></ul>
 
     <h2>Convert a photo</h2>
-    <p>Preview only: shows what the panel will show.</p>
+    <p>Shows what the panel will show; Upload adds it to the frame.</p>
     <input type="file" id="photo-picker" accept="image/*">
     <p id="preview-info"></p>
     <canvas id="preview" width="600" height="448" style="max-width: 100%"></canvas>
-    <p><a id="download" hidden>Download BMP</a></p>
+    <p>
+      <button id="upload-converted" hidden>Upload</button>
+      <a id="download" hidden>Download BMP</a>
+    </p>
+    <ul id="converted-uploads"></ul>
 
     <script src="/convert.js"></script>
     <script src="/portal.js"></script>
