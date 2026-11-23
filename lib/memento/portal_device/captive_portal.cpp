@@ -12,6 +12,8 @@ extern const char portal_js_start[] asm("_binary_web_portal_js_start");
 extern const char portal_js_end[] asm("_binary_web_portal_js_end");
 extern const char convert_js_start[] asm("_binary_web_convert_js_start");
 extern const char convert_js_end[] asm("_binary_web_convert_js_end");
+extern const char editor_js_start[] asm("_binary_web_editor_js_start");
+extern const char editor_js_end[] asm("_binary_web_editor_js_end");
 
 namespace memento
 {
@@ -81,6 +83,7 @@ bool CaptivePortal::start(const char* ssid, const char* password)
     on("/", HTTP_GET, [this]() { serve_page(); });
     on("/portal.js", HTTP_GET, [this]() { serve_script(); });
     on("/convert.js", HTTP_GET, [this]() { serve_converter(); });
+    on("/editor.js", HTTP_GET, [this]() { serve_editor(); });
 
     server.onNotFound([this]() { redirect_to_page(); });
 
@@ -181,6 +184,13 @@ void CaptivePortal::serve_converter()
     send_embedded(server, "text/javascript", convert_js_start, convert_js_end);
 
     ESP_LOGI(tag, "served converter");
+}
+
+void CaptivePortal::serve_editor()
+{
+    send_embedded(server, "text/javascript", editor_js_start, editor_js_end);
+
+    ESP_LOGI(tag, "served editor");
 }
 
 void CaptivePortal::redirect_to_page()
