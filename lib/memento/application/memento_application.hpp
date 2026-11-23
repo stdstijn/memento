@@ -12,6 +12,7 @@
 #include "power_manager.hpp"
 #include "sd_card_manager.hpp"
 #include "state_store.hpp"
+#include "wifi_credentials.hpp"
 
 #include <Inkplate.h>
 
@@ -41,6 +42,10 @@ private:
 
     void run_cycle();
     void run_portal();
+
+    // Reads /memento/wifi.txt; falls back to the firmware defaults when it is missing,
+    // unreadable, too large or invalid, so the portal always starts.
+    [[nodiscard]] WifiCredentials load_wifi_credentials();
 
     // The only function allowed to enter deep sleep.
     [[noreturn]] void go_to_sleep(std::uint32_t interval_seconds);

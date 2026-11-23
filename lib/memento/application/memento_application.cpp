@@ -8,6 +8,7 @@
 #include <esp_heap_caps.h>
 #include <etl/array.h>
 
+#include <cstddef>
 #include <limits>
 
 namespace memento
@@ -29,6 +30,11 @@ constexpr std::uint32_t sleep_release_timeout_miliseconds = 60000;
 
 constexpr char portal_ssid[] = "Memento";
 constexpr char portal_password[] = "memoment";
+
+constexpr char wifi_file_path[] = "/memento/wifi.txt";
+// Two lines of at most 32 and 63 characters fit with room for CRLF and a byte-order mark; a
+// larger file is invalid and is not read.
+constexpr std::size_t wifi_file_max_bytes = 128;
 
 constexpr std::uint32_t portal_loop_delay_miliseconds = 10;
 
@@ -301,7 +307,9 @@ void MementoApplication::run_portal()
         return;
     }
 
-    if (!captive_portal.start(portal_ssid, portal_password))
+    const WifiCredentials credentials = load_wifi_credentials();
+
+    if (!captive_portal.start(credentials.ssid.c_str(), credentials.password.c_str()))
     {
         ESP_LOGE(tag, "portal skipped: access point unavailable");
         captive_portal.stop();
@@ -388,6 +396,47 @@ void MementoApplication::run_portal()
     ESP_LOGI(tag, "entering deep sleep; requested timer interval=%u s", interval_seconds);
 
     power_manager.enter_deep_sleep();
+}
+
+WifiCredentials MementoApplication::load_wifi_credentials()
+{
+    WifiCredentials defaults;
+    defaults.ssid.assign(portal_ssid);
+    defaults.password.assign(portal_password);
+
+    if (!sd_card_manager.get_filesystem().exists(wifi_file_path))
+    {
+        ESP_LOGI(tag, "wifi.txt missing; using default");
+        return defaults;
+    }
+
+    FsFile file = sd_card_manager.get_filesystem().open(wifi_file_path, O_RDONLY);
+    etl::array<char, wifi_file_max_bytes> buffer{};
+    int bytes_read = -1;
+
+    if (file && file.size() <= buffer.size())
+    {
+        bytes_read = file.read(buffer.data(), buffer.size());
+    }
+    file.close();
+
+    if (bytes_read < 0)
+    {
+        ESP_LOGW(tag, "wifi.txt invalid; using default");
+        return defaults;
+    }
+
+    const etl::optional<WifiCredentials> parsed = parse_wifi_credentials(
+        etl::string_view{buffer.data(), static_cast<std::size_t>(bytes_read)});
+
+    if (!parsed)
+    {
+        ESP_LOGW(tag, "wifi.txt invalid; using default");
+        return defaults;
+    }
+
+    ESP_LOGI(tag, "using credentials from %s (SSID %s)", wifi_file_path, parsed->ssid.c_str());
+    return *parsed;
 }
 
 } // namespace memento
