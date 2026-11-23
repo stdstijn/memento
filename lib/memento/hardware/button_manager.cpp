@@ -12,7 +12,7 @@ namespace
 constexpr char tag[] = "Button";
 
 constexpr std::uint32_t debounce_miliseconds = 50;
-constexpr std::uint32_t long_press_threshold_miliseconds = 5000;
+constexpr std::uint32_t long_press_threshold_miliseconds = 3000;
 constexpr std::uint32_t sample_interval_miliseconds = 10;
 
 } // namespace
