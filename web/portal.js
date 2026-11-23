@@ -6,6 +6,9 @@ const uploads = document.getElementById('uploads');
 const photoPicker = document.getElementById('photo-picker');
 const preview = document.getElementById('preview');
 const previewInfo = document.getElementById('preview-info');
+const download = document.getElementById('download');
+
+const BASE36 = 36;
 
 // Bars and transparent areas get this color on purpose instead of transparent black.
 const BACKGROUND_COLOR = 'white';
@@ -162,9 +165,28 @@ function drawFitted(bitmap) {
     return context;
 }
 
+// The base36 time is a valid photo id that sorts newest last, so the downloaded file can go
+// through "Add photos" unchanged.
+function offerDownload(indices) {
+    const blob = new Blob([encodeDisplayBmp(indices)], { type: 'image/bmp' });
+
+    download.href = URL.createObjectURL(blob);
+    download.download = Date.now().toString(BASE36) + '.bmp';
+    download.hidden = false;
+}
+
+function withdrawDownload() {
+    download.hidden = true;
+    if (download.href) {
+        URL.revokeObjectURL(download.href);
+        download.removeAttribute('href');
+    }
+}
+
 // The decode and dither times are shown because phones may be slow with big photos.
 async function previewPicked() {
     const file = photoPicker.files[0];
+    withdrawDownload();
     if (!file) {
         return;
     }
@@ -193,6 +215,7 @@ async function previewPicked() {
 
     paintIndices(indices, MATCH_PALETTE, pixels.data);
     context.putImageData(pixels, 0, 0);
+    offerDownload(indices);
 
     previewInfo.textContent =
         file.name + ' (' + sourceSize + '): ' +

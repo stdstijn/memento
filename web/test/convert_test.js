@@ -7,10 +7,12 @@ const {
     PANEL_HEIGHT,
     DEVICE_PALETTE,
     MATCH_PALETTE,
+    BMP_FILE_SIZE,
     fitRectangle,
     nearestPaletteIndex,
     ditherToIndices,
     paintIndices,
+    encodeDisplayBmp,
 } = require('../convert.js');
 
 const BLACK = 0;
@@ -87,6 +89,40 @@ test('painting writes the given palette, fully opaque', () => {
     paintIndices(Uint8Array.of(ORANGE, BLACK), DEVICE_PALETTE, rgba);
 
     assert.deepStrictEqual(Array.from(rgba), [255, 128, 0, 255, 0, 0, 0, 255]);
+});
+
+test('the BMP header is the one the device accepts', () => {
+    const bytes = encodeDisplayBmp(new Uint8Array(PANEL_WIDTH * PANEL_HEIGHT));
+    const view = new DataView(bytes.buffer);
+
+    assert.strictEqual(bytes.length, 806454);
+    assert.strictEqual(BMP_FILE_SIZE, 806454);
+    assert.strictEqual(String.fromCharCode(bytes[0], bytes[1]), 'BM');
+    assert.strictEqual(view.getUint32(2, true), 806454);
+    assert.strictEqual(view.getUint32(6, true), 0);
+    assert.strictEqual(view.getUint32(10, true), 54);
+    assert.strictEqual(view.getUint32(14, true), 40);
+    assert.strictEqual(view.getInt32(18, true), 600);
+    assert.strictEqual(view.getInt32(22, true), 448);
+    assert.strictEqual(view.getUint16(26, true), 1);
+    assert.strictEqual(view.getUint16(28, true), 24);
+    assert.strictEqual(view.getUint32(30, true), 0);
+    assert.strictEqual(view.getUint32(34, true), 806400);
+    assert.strictEqual(view.getUint32(46, true), 0);
+    assert.strictEqual(view.getUint32(50, true), 0);
+});
+
+test('the BMP stores the top row last, in blue-green-red order', () => {
+    const indices = new Uint8Array(PANEL_WIDTH * PANEL_HEIGHT);
+    indices[0] = ORANGE;
+
+    const bytes = encodeDisplayBmp(indices);
+    const topRowOffset = 54 + (PANEL_HEIGHT - 1) * PANEL_WIDTH * 3;
+
+    const topRowStart = Array.from(bytes.subarray(topRowOffset, topRowOffset + 6));
+
+    assert.deepStrictEqual(topRowStart, [0, 128, 255, 0, 0, 0]);
+    assert.deepStrictEqual(Array.from(bytes.subarray(54, 57)), [0, 0, 0]);
 });
 
 // Mid grey has colored pixels with this palette (orange is its nearest color); the error

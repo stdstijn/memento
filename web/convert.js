@@ -36,6 +36,17 @@ const ERROR_BELOW_BEHIND = 3 / 16;
 const ERROR_BELOW = 5 / 16;
 const ERROR_BELOW_AHEAD = 1 / 16;
 
+// The display BMP the device accepts (is_valid_display_bmp_header in display_bmp.cpp): 24-bit,
+// uncompressed, bottom-up rows of B, G, R. 600 pixels of 3 bytes need no row padding.
+const BMP_FILE_HEADER_SIZE = 14;
+const BMP_INFO_HEADER_SIZE = 40;
+const BMP_HEADER_SIZE = BMP_FILE_HEADER_SIZE + BMP_INFO_HEADER_SIZE;
+const BMP_ROW_SIZE = PANEL_WIDTH * CHANNELS_RGB;
+const BMP_PIXEL_DATA_SIZE = BMP_ROW_SIZE * PANEL_HEIGHT;
+const BMP_FILE_SIZE = BMP_HEADER_SIZE + BMP_PIXEL_DATA_SIZE;
+const BMP_PLANES = 1;
+const BMP_BITS_PER_PIXEL = 24;
+
 // The largest centered rectangle with the source's aspect ratio that fits the panel. Whole
 // pixels, because a fractional edge blends the photo with the bars into a dithered fringe.
 // Rounding never exceeds the panel, since the exact size is at most the panel size.
@@ -145,6 +156,42 @@ function paintIndices(indices, palette, rgba) {
     }
 }
 
+function writeBmpHeader(view) {
+    view.setUint8(0, 'B'.charCodeAt(0));
+    view.setUint8(1, 'M'.charCodeAt(0));
+    view.setUint32(2, BMP_FILE_SIZE, true);
+    view.setUint32(10, BMP_HEADER_SIZE, true);
+    view.setUint32(14, BMP_INFO_HEADER_SIZE, true);
+    view.setInt32(18, PANEL_WIDTH, true);
+    view.setInt32(22, PANEL_HEIGHT, true);
+    view.setUint16(26, BMP_PLANES, true);
+    view.setUint16(28, BMP_BITS_PER_PIXEL, true);
+    view.setUint32(34, BMP_PIXEL_DATA_SIZE, true);
+    // Reserved fields, compression, resolution and color counts stay zero.
+}
+
+// Turns panel-sized palette indices (top row first) into the bytes of a display BMP, using the
+// exact DEVICE_PALETTE values.
+function encodeDisplayBmp(indices) {
+    const bytes = new Uint8Array(BMP_FILE_SIZE);
+    writeBmpHeader(new DataView(bytes.buffer));
+
+    for (let y = 0; y < PANEL_HEIGHT; ++y) {
+        const rowOffset = BMP_HEADER_SIZE + (PANEL_HEIGHT - 1 - y) * BMP_ROW_SIZE;
+
+        for (let x = 0; x < PANEL_WIDTH; ++x) {
+            const color = DEVICE_PALETTE[indices[y * PANEL_WIDTH + x]];
+            const offset = rowOffset + x * CHANNELS_RGB;
+
+            bytes[offset] = color[2];
+            bytes[offset + 1] = color[1];
+            bytes[offset + 2] = color[0];
+        }
+    }
+
+    return bytes;
+}
+
 // Browsers load this as a plain script; Node's tests load it as a module.
 if (typeof module !== 'undefined') {
     module.exports = {
@@ -152,9 +199,11 @@ if (typeof module !== 'undefined') {
         PANEL_HEIGHT,
         DEVICE_PALETTE,
         MATCH_PALETTE,
+        BMP_FILE_SIZE,
         fitRectangle,
         nearestPaletteIndex,
         ditherToIndices,
         paintIndices,
+        encodeDisplayBmp,
     };
 }
