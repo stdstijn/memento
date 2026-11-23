@@ -37,6 +37,6 @@ void setup()
 
 void loop()
 {
-    application.run();
     // After run(), device enters deep sleep and never returns here
+    application.run();
 }
