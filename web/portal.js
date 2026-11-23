@@ -23,6 +23,9 @@ let photo = null;
 // one at the start, so zooming back to it would otherwise never dither again.
 let ditherPending = false;
 
+// The pointer that drags the photo, and where it was last seen.
+let drag = null;
+
 // The last conversion, kept for the Upload button.
 let convertedIndices = null;
 let convertedName = '';
@@ -195,10 +198,18 @@ function drawPhoto() {
     context.imageSmoothingQuality = 'high';
 
     const image = photo.image;
-    const centerX = image.width / 2;
-    const centerY = image.height / 2;
-    const area = placePhoto(image.width, image.height, photo.zoom, centerX, centerY);
+    const area = placePhoto(image.width, image.height, photo.zoom, photo.centerX, photo.centerY);
     context.drawImage(image, area.x, area.y, area.width, area.height);
+
+    // Over a photo that can be dragged a finger drags it instead of scrolling the page.
+    photo.draggable = area.width > PANEL_WIDTH || area.height > PANEL_HEIGHT;
+    if (photo.draggable) {
+        preview.style.touchAction = 'none';
+        preview.style.cursor = 'grab';
+    } else {
+        preview.style.touchAction = '';
+        preview.style.cursor = '';
+    }
 
     return context;
 }
@@ -296,6 +307,9 @@ async function previewPicked() {
         decodeMs,
         minimumZoom: minimumZoom(image.width, image.height),
         zoom: 1,
+        centerX: image.width / 2,
+        centerY: image.height / 2,
+        draggable: false,
     };
     bitmap.close();
 
@@ -303,7 +317,7 @@ async function previewPicked() {
     fitButton.disabled = false;
     fillButton.disabled = false;
     zoomSlider.disabled = false;
-    setZoom(photo.minimumZoom);
+    fitPhoto();
 }
 
 function setZoom(zoom) {
@@ -312,19 +326,37 @@ function setZoom(zoom) {
     convertPhoto();
 }
 
+function centerPhoto() {
+    photo.centerX = photo.image.width / 2;
+    photo.centerY = photo.image.height / 2;
+}
+
+// Keeps the dragged position within what the current zoom can show.
+function movePhoto(deltaX, deltaY) {
+    const image = photo.image;
+    const center = panCenter(
+        image.width, image.height, photo.zoom, photo.centerX, photo.centerY, deltaX, deltaY);
+
+    photo.centerX = center.x;
+    photo.centerY = center.y;
+}
+
 // A new photo starts fitted, so nothing is cut off until a crop is chosen.
 function fitPhoto() {
+    centerPhoto();
     setZoom(photo.minimumZoom);
 }
 
 // The exact cover is one tap away because the slider alone can hardly find it again.
 function fillPhoto() {
+    centerPhoto();
     setZoom(1);
 }
 
 function zoomMoved() {
     if (photo) {
         photo.zoom = Number(zoomSlider.value);
+        movePhoto(0, 0);
         ditherPending = true;
         withdrawConverted();
         drawPhoto();
@@ -338,6 +370,43 @@ function zoomReleased() {
     }
 }
 
+function dragStarted(event) {
+    if (!photo || !photo.draggable || drag) {
+        return;
+    }
+
+    drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+    preview.setPointerCapture(event.pointerId);
+}
+
+// The preview may be shown smaller than its 600 pixels, so pointer distances are rescaled.
+function dragMoved(event) {
+    if (!drag || event.pointerId !== drag.pointerId) {
+        return;
+    }
+
+    const panelPixelsPerCssPixel = PANEL_WIDTH / preview.getBoundingClientRect().width;
+    const deltaX = (event.clientX - drag.x) * panelPixelsPerCssPixel;
+    const deltaY = (event.clientY - drag.y) * panelPixelsPerCssPixel;
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+
+    movePhoto(deltaX, deltaY);
+    ditherPending = true;
+    withdrawConverted();
+    drawPhoto();
+}
+
+// Same pending dither as the zoom slider.
+function dragEnded(event) {
+    if (!drag || event.pointerId !== drag.pointerId) {
+        return;
+    }
+
+    drag = null;
+    zoomReleased();
+}
+
 picker.addEventListener('change', uploadPicked);
 photoPicker.addEventListener('change', previewPicked);
 uploadConvertedButton.addEventListener('click', uploadConverted);
@@ -347,4 +416,8 @@ zoomSlider.addEventListener('input', zoomMoved);
 zoomSlider.addEventListener('change', zoomReleased);
 zoomSlider.addEventListener('pointerup', zoomReleased);
 zoomSlider.max = MAXIMUM_ZOOM;
+preview.addEventListener('pointerdown', dragStarted);
+preview.addEventListener('pointermove', dragMoved);
+preview.addEventListener('pointerup', dragEnded);
+preview.addEventListener('pointercancel', dragEnded);
 load();

@@ -12,6 +12,7 @@ const {
     coverScale,
     minimumZoom,
     placePhoto,
+    panCenter,
     nearestPaletteIndex,
     ditherToIndices,
     paintIndices,
@@ -209,4 +210,26 @@ test('at the deepest zoom each panel pixel still has a photo pixel', () => {
     const copyWidth = Math.round(4592 * scale);
 
     assert.ok(coverScale(copyWidth, Math.round(8160 * scale)) * MAXIMUM_ZOOM <= 1.001);
+});
+
+test('dragging right moves the view to the left part of the photo', () => {
+    const center = panCenter(4000, 3000, 2, 2000, 1500, 100, 0);
+    const scale = coverScale(4000, 3000) * 2;
+
+    assert.ok(Math.abs(center.x - (2000 - 100 / scale)) < 1e-9);
+    assert.strictEqual(center.y, 1500);
+});
+
+test('dragging past an edge stops at the edge and builds up no distance', () => {
+    const atEdge = panCenter(4000, 3000, 2, 2000, 1500, 10000, 0);
+    const back = panCenter(4000, 3000, 2, atEdge.x, atEdge.y, -10, 0);
+
+    assert.strictEqual(placePhoto(4000, 3000, 2, atEdge.x, atEdge.y).x, 0);
+    assert.ok(placePhoto(4000, 3000, 2, back.x, back.y).x < 0);
+});
+
+test('a photo smaller than the panel on an axis stays centered on it', () => {
+    const center = panCenter(3000, 4000, 0.8, 1500, 2000, 50, 0);
+
+    assert.strictEqual(center.x, 1500);
 });

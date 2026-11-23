@@ -94,6 +94,24 @@ function placePhoto(sourceWidth, sourceHeight, zoom, centerX, centerY) {
     };
 }
 
+// The photo center on one axis after it is moved, kept where placeOnAxis would put it, so that
+// dragging past an edge does not build up distance that must be dragged back first.
+function centerOnAxis(panelSize, sourceSize, scale, center) {
+    const start = placeOnAxis(panelSize, sourceSize * scale, center * scale);
+
+    return (panelSize / 2 - start) / scale;
+}
+
+// The photo center after dragging the preview by (deltaX, deltaY) panel pixels.
+function panCenter(sourceWidth, sourceHeight, zoom, centerX, centerY, deltaX, deltaY) {
+    const scale = coverScale(sourceWidth, sourceHeight) * zoom;
+
+    return {
+        x: centerOnAxis(PANEL_WIDTH, sourceWidth, scale, centerX - deltaX / scale),
+        y: centerOnAxis(PANEL_HEIGHT, sourceHeight, scale, centerY - deltaY / scale),
+    };
+}
+
 function clampChannel(value) {
     return Math.min(CHANNEL_MAX, Math.max(0, value));
 }
@@ -241,6 +259,7 @@ if (typeof module !== 'undefined') {
         coverScale,
         minimumZoom,
         placePhoto,
+        panCenter,
         nearestPaletteIndex,
         ditherToIndices,
         paintIndices,
