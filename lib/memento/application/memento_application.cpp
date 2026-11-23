@@ -38,14 +38,6 @@ constexpr std::size_t wifi_file_max_bytes = 128;
 
 constexpr std::uint32_t portal_loop_delay_miliseconds = 10;
 
-// TODO: Once the portal exists, tell the user how to add photos through it (long press and the
-// Wi-Fi name) instead of naming the SD card folder.
-constexpr etl::array<const char*, 3> empty_collection_message{
-    "No photos yet.",
-    "Copy images to",
-    "/memento/images",
-};
-
 void log_heap(const char* moment)
 {
     ESP_LOGI(
@@ -229,6 +221,17 @@ void MementoApplication::run_cycle()
         // A refresh takes about 30 s, so only show the message when someone pressed the button.
         if (wake_reason == WakeReason::Button)
         {
+            // The portal is the way to add photos, so name the network it will start.
+            const WifiCredentials credentials = load_wifi_credentials();
+            const etl::array<const char*, 6> empty_collection_message{
+                "No photos yet.",
+                "Hold the button 3 s,",
+                "then join Wi-Fi:",
+                credentials.ssid.c_str(),
+                "and browse to",
+                "memento.home.arpa",
+            };
+
             display.show_message(empty_collection_message);
         }
 
