@@ -49,17 +49,46 @@ const BMP_BITS_PER_PIXEL = 24;
 
 const ID_RADIX = 36;
 
-// The largest centered rectangle with the source's aspect ratio that fits the panel. Whole
-// pixels, because a fractional edge blends the photo with the bars into a dithered fringe.
-// Rounding never exceeds the panel, since the exact size is at most the panel size.
-function fitRectangle(sourceWidth, sourceHeight) {
-    const scale = Math.min(PANEL_WIDTH / sourceWidth, PANEL_HEIGHT / sourceHeight);
+// Zoom goes up to this factor; zoom 1 covers the panel exactly, smaller zooms add bars.
+const MAXIMUM_ZOOM = 4;
+
+// The scale at which the photo just covers the whole panel.
+function coverScale(sourceWidth, sourceHeight) {
+    return Math.max(PANEL_WIDTH / sourceWidth, PANEL_HEIGHT / sourceHeight);
+}
+
+function clamp(value, minimum, maximum) {
+    return Math.min(maximum, Math.max(minimum, value));
+}
+
+// The smallest zoom: the whole photo is visible, with bars where its shape differs.
+function minimumZoom(sourceWidth, sourceHeight) {
+    const fitScale = Math.min(PANEL_WIDTH / sourceWidth, PANEL_HEIGHT / sourceHeight);
+
+    return fitScale / coverScale(sourceWidth, sourceHeight);
+}
+
+// Where the scaled photo starts on one panel axis. Smaller than the panel: centered, with bars.
+// Larger: centered on `center` but never leaving a gap at an edge.
+function placeOnAxis(panelSize, scaledSize, center) {
+    if (scaledSize <= panelSize) {
+        return (panelSize - scaledSize) / 2;
+    }
+
+    return clamp(panelSize / 2 - center, panelSize - scaledSize, 0);
+}
+
+// Where the whole photo is drawn on the panel, at `zoom` times the cover scale and around the
+// photo point (centerX, centerY). Whole pixels, because a fractional edge blends the photo with
+// the bars into a dithered fringe.
+function placePhoto(sourceWidth, sourceHeight, zoom, centerX, centerY) {
+    const scale = coverScale(sourceWidth, sourceHeight) * zoom;
     const width = Math.round(sourceWidth * scale);
     const height = Math.round(sourceHeight * scale);
 
     return {
-        x: Math.round((PANEL_WIDTH - width) / 2),
-        y: Math.round((PANEL_HEIGHT - height) / 2),
+        x: Math.round(placeOnAxis(PANEL_WIDTH, width, centerX * scale)),
+        y: Math.round(placeOnAxis(PANEL_HEIGHT, height, centerY * scale)),
         width,
         height,
     };
@@ -208,7 +237,10 @@ if (typeof module !== 'undefined') {
         DEVICE_PALETTE,
         MATCH_PALETTE,
         BMP_FILE_SIZE,
-        fitRectangle,
+        MAXIMUM_ZOOM,
+        coverScale,
+        minimumZoom,
+        placePhoto,
         nearestPaletteIndex,
         ditherToIndices,
         paintIndices,

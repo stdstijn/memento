@@ -8,7 +8,10 @@ const {
     DEVICE_PALETTE,
     MATCH_PALETTE,
     BMP_FILE_SIZE,
-    fitRectangle,
+    MAXIMUM_ZOOM,
+    coverScale,
+    minimumZoom,
+    placePhoto,
     nearestPaletteIndex,
     ditherToIndices,
     paintIndices,
@@ -28,22 +31,32 @@ function solidImage(width, height, color) {
     return rgba;
 }
 
+function fitted(width, height) {
+    return placePhoto(width, height, minimumZoom(width, height), width / 2, height / 2);
+}
+
 test('a portrait photo fits with white bars left and right', () => {
     const expected = { x: 132, y: 0, width: 336, height: PANEL_HEIGHT };
 
-    assert.deepStrictEqual(fitRectangle(3000, 4000), expected);
+    assert.deepStrictEqual(fitted(3000, 4000), expected);
 });
 
 test('a photo with the panel aspect ratio fills the panel', () => {
     const expected = { x: 0, y: 0, width: PANEL_WIDTH, height: PANEL_HEIGHT };
 
-    assert.deepStrictEqual(fitRectangle(1200, 896), expected);
+    assert.deepStrictEqual(fitted(1200, 896), expected);
 });
 
 test('a 4:3 photo fits on whole pixels', () => {
     const expected = { x: 2, y: 0, width: 597, height: PANEL_HEIGHT };
 
-    assert.deepStrictEqual(fitRectangle(4000, 3000), expected);
+    assert.deepStrictEqual(fitted(4000, 3000), expected);
+});
+
+test('a 16:10 photo fits with bars above and below', () => {
+    const expected = { x: 0, y: 37, width: PANEL_WIDTH, height: 375 };
+
+    assert.deepStrictEqual(fitted(1600, 1000), expected);
 });
 
 test('both palettes list the same number of colors', () => {
@@ -159,4 +172,41 @@ test('photo ids sort by time until 2059', () => {
     assert.strictEqual(earlier.length, 8);
     assert.strictEqual(later.length, 8);
     assert.ok(earlier < later);
+});
+
+test('at zoom 1 a photo covers the panel exactly, centered', () => {
+    const area = placePhoto(3000, 4000, 1, 1500, 2000);
+
+    assert.deepStrictEqual(area, { x: 0, y: -176, width: PANEL_WIDTH, height: 800 });
+});
+
+test('between the minimum zoom and 1 the bars shrink', () => {
+    const area = placePhoto(3000, 4000, 0.8, 1500, 2000);
+
+    assert.strictEqual(area.height, 640);
+    assert.strictEqual(area.width, 480);
+    assert.strictEqual(area.x, 60);
+    assert.strictEqual(area.y, -96);
+});
+
+test('zooming in scales the photo by the zoom factor', () => {
+    const whole = placePhoto(4000, 3000, 1, 2000, 1500);
+    const zoomed = placePhoto(4000, 3000, 2, 2000, 1500);
+
+    assert.ok(Math.abs(zoomed.width - whole.width * 2) <= 1);
+    assert.ok(Math.abs(zoomed.height - whole.height * 2) <= 1);
+});
+
+test('a zoomed photo centered near a corner leaves no gap', () => {
+    const area = placePhoto(4000, 3000, MAXIMUM_ZOOM, 0, 3000);
+
+    assert.strictEqual(area.x, 0);
+    assert.strictEqual(area.y + area.height, PANEL_HEIGHT);
+});
+
+test('at the deepest zoom each panel pixel still has a photo pixel', () => {
+    const scale = Math.min(1, coverScale(4592, 8160) * MAXIMUM_ZOOM);
+    const copyWidth = Math.round(4592 * scale);
+
+    assert.ok(coverScale(copyWidth, Math.round(8160 * scale)) * MAXIMUM_ZOOM <= 1.001);
 });

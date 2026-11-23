@@ -19,6 +19,11 @@
     <h2>Convert a photo</h2>
     <p>Shows what the panel will show; Upload adds it to the frame.</p>
     <input type="file" id="photo-picker" accept="image/*">
+    <p>
+      <button id="fit-photo" disabled>Fit</button>
+      <button id="fill-photo" disabled>Fill</button>
+      <label>Zoom <input type="range" id="zoom" min="1" step="any" value="1" disabled></label>
+    </p>
     <p id="preview-info"></p>
     <canvas id="preview" width="600" height="448" style="max-width: 100%"></canvas>
     <p>

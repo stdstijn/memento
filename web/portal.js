@@ -9,9 +9,19 @@ const previewInfo = document.getElementById('preview-info');
 const download = document.getElementById('download');
 const uploadConvertedButton = document.getElementById('upload-converted');
 const convertedUploads = document.getElementById('converted-uploads');
+const fitButton = document.getElementById('fit-photo');
+const fillButton = document.getElementById('fill-photo');
+const zoomSlider = document.getElementById('zoom');
 
 // Bars and transparent areas get this color on purpose instead of transparent black.
 const BACKGROUND_COLOR = 'white';
+
+// The picked photo, kept so that zooming can draw it again.
+let photo = null;
+
+// Set while the zoom moves. The slider's change event only fires when the value differs from the
+// one at the start, so zooming back to it would otherwise never dither again.
+let ditherPending = false;
 
 // The last conversion, kept for the Upload button.
 let convertedIndices = null;
@@ -163,14 +173,32 @@ async function uploadPicked() {
     await load();
 }
 
-function drawFitted(bitmap) {
+// A camera photo can have 50 megapixels; it is reduced once to the size the deepest zoom still
+// shows at full panel resolution, so that redrawing stays fast and the tab keeps its memory.
+function workingCopy(bitmap) {
+    const scale = Math.min(1, coverScale(bitmap.width, bitmap.height) * MAXIMUM_ZOOM);
+    const copy = document.createElement('canvas');
+    copy.width = Math.round(bitmap.width * scale);
+    copy.height = Math.round(bitmap.height * scale);
+
+    const context = copy.getContext('2d');
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(bitmap, 0, 0, copy.width, copy.height);
+
+    return copy;
+}
+
+function drawPhoto() {
     const context = preview.getContext('2d');
     context.fillStyle = BACKGROUND_COLOR;
     context.fillRect(0, 0, PANEL_WIDTH, PANEL_HEIGHT);
-
-    const area = fitRectangle(bitmap.width, bitmap.height);
     context.imageSmoothingQuality = 'high';
-    context.drawImage(bitmap, area.x, area.y, area.width, area.height);
+
+    const image = photo.image;
+    const centerX = image.width / 2;
+    const centerY = image.height / 2;
+    const area = placePhoto(image.width, image.height, photo.zoom, centerX, centerY);
+    context.drawImage(image, area.x, area.y, area.width, area.height);
 
     return context;
 }
@@ -209,11 +237,40 @@ function withdrawDownload() {
     }
 }
 
-// The decode and dither times are shown because phones may be slow with big photos.
-async function previewPicked() {
-    const file = photoPicker.files[0];
+// While the zoom moves, the preview shows the undithered photo; the old conversion no longer
+// matches it, so it cannot be uploaded until the next dither.
+function withdrawConverted() {
     uploadConvertedButton.hidden = true;
     withdrawDownload();
+}
+
+// The decode and dither times are shown because phones may be slow with big photos.
+function convertPhoto() {
+    withdrawConverted();
+    const context = drawPhoto();
+    const pixels = context.getImageData(0, 0, PANEL_WIDTH, PANEL_HEIGHT);
+
+    const ditherStart = performance.now();
+    const indices = ditherToIndices(pixels.data, PANEL_WIDTH, PANEL_HEIGHT);
+    const ditherMs = Math.round(performance.now() - ditherStart);
+
+    paintIndices(indices, MATCH_PALETTE, pixels.data);
+    context.putImageData(pixels, 0, 0);
+    offerDownload(indices);
+
+    convertedIndices = indices;
+    convertedName = photo.name;
+    uploadConvertedButton.hidden = false;
+
+    previewInfo.textContent =
+        photo.name + ' (' + photo.sourceSize + '): ' +
+        'decoded in ' + photo.decodeMs + ' ms, ' +
+        'dithered in ' + ditherMs + ' ms.';
+}
+
+async function previewPicked() {
+    const file = photoPicker.files[0];
+    withdrawConverted();
     if (!file) {
         return;
     }
@@ -231,30 +288,63 @@ async function previewPicked() {
     }
     const decodeMs = Math.round(performance.now() - decodeStart);
 
-    const sourceSize = bitmap.width + 'x' + bitmap.height;
-    const context = drawFitted(bitmap);
+    const image = workingCopy(bitmap);
+    photo = {
+        image,
+        name: file.name,
+        sourceSize: bitmap.width + 'x' + bitmap.height,
+        decodeMs,
+        minimumZoom: minimumZoom(image.width, image.height),
+        zoom: 1,
+    };
     bitmap.close();
 
-    const pixels = context.getImageData(0, 0, PANEL_WIDTH, PANEL_HEIGHT);
-    const ditherStart = performance.now();
-    const indices = ditherToIndices(pixels.data, PANEL_WIDTH, PANEL_HEIGHT);
-    const ditherMs = Math.round(performance.now() - ditherStart);
+    zoomSlider.min = photo.minimumZoom;
+    fitButton.disabled = false;
+    fillButton.disabled = false;
+    zoomSlider.disabled = false;
+    setZoom(photo.minimumZoom);
+}
 
-    paintIndices(indices, MATCH_PALETTE, pixels.data);
-    context.putImageData(pixels, 0, 0);
-    offerDownload(indices);
+function setZoom(zoom) {
+    photo.zoom = zoom;
+    zoomSlider.value = zoom;
+    convertPhoto();
+}
 
-    convertedIndices = indices;
-    convertedName = file.name;
-    uploadConvertedButton.hidden = false;
+// A new photo starts fitted, so nothing is cut off until a crop is chosen.
+function fitPhoto() {
+    setZoom(photo.minimumZoom);
+}
 
-    previewInfo.textContent =
-        file.name + ' (' + sourceSize + '): ' +
-        'decoded in ' + decodeMs + ' ms, ' +
-        'dithered in ' + ditherMs + ' ms.';
+// The exact cover is one tap away because the slider alone can hardly find it again.
+function fillPhoto() {
+    setZoom(1);
+}
+
+function zoomMoved() {
+    if (photo) {
+        photo.zoom = Number(zoomSlider.value);
+        ditherPending = true;
+        withdrawConverted();
+        drawPhoto();
+    }
+}
+
+function zoomReleased() {
+    if (ditherPending) {
+        ditherPending = false;
+        convertPhoto();
+    }
 }
 
 picker.addEventListener('change', uploadPicked);
 photoPicker.addEventListener('change', previewPicked);
 uploadConvertedButton.addEventListener('click', uploadConverted);
+fitButton.addEventListener('click', fitPhoto);
+fillButton.addEventListener('click', fillPhoto);
+zoomSlider.addEventListener('input', zoomMoved);
+zoomSlider.addEventListener('change', zoomReleased);
+zoomSlider.addEventListener('pointerup', zoomReleased);
+zoomSlider.max = MAXIMUM_ZOOM;
 load();
