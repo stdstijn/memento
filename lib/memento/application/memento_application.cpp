@@ -23,6 +23,10 @@ constexpr std::uint32_t cycle_watchdog_timeout_miliseconds = 120000;
 // The long press is reported after 3 s while the button is still held.
 constexpr std::uint32_t portal_release_timeout_miliseconds = 10000;
 
+// A button held while going to sleep would wake the chip at once, so sleep waits this long for
+// the release; a button held longer (stuck) leaves only the timer wake.
+constexpr std::uint32_t sleep_release_timeout_miliseconds = 60000;
+
 constexpr char portal_ssid[] = "Memento";
 constexpr char portal_password[] = "memoment";
 
@@ -357,7 +361,13 @@ void MementoApplication::run_portal()
 
     sd_card_manager.sleep();
 
-    const bool button_released = !button_manager.is_pressed();
+    bool button_released = true;
+    if (button_manager.is_pressed())
+    {
+        ESP_LOGI(tag, "button held; waiting for release before sleep");
+        button_released = button_manager.wait_for_release(sleep_release_timeout_miliseconds);
+    }
+
     const bool configured = power_manager.configure_wake_sources(interval_seconds, button_released);
 
     if (!configured)
