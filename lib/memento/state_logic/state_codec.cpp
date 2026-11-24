@@ -61,7 +61,6 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
 
     writer.write_unchecked(record.magic);
     writer.write_unchecked(record.version);
-
     writer.write_unchecked(
         record.reserved_after_version.data(),
         record.reserved_after_version.size());
@@ -70,7 +69,6 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
     writer.write_unchecked(record.interval_seconds);
 
     writer.write_unchecked(record.low_battery_hold);
-
     writer.write_unchecked(
         record.reserved_after_battery_hold.data(),
         record.reserved_after_battery_hold.size());
@@ -106,14 +104,12 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
 
     record.magic = reader.read_unchecked<std::uint32_t>();
     record.version = reader.read_unchecked<std::uint16_t>();
-
     read_array(record.reserved_after_version);
 
     record.sequence_number = reader.read_unchecked<std::uint32_t>();
     record.interval_seconds = reader.read_unchecked<std::uint32_t>();
 
     record.low_battery_hold = reader.read_unchecked<std::uint8_t>();
-
     read_array(record.reserved_after_battery_hold);
 
     read_array(record.current_image_id);
