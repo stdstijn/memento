@@ -90,14 +90,14 @@ void test_state_codec_round_trips_and_uses_documented_layout()
 
     const memento::EncodedState encoded = memento::encode_state(original);
 
-    TEST_ASSERT_EQUAL_UINT32(128, encoded.size());
+    TEST_ASSERT_EQUAL_UINT32(112, encoded.size());
 
     TEST_ASSERT_EQUAL_UINT8(0x4F, encoded[0]);
     TEST_ASSERT_EQUAL_UINT8(0x4D, encoded[1]);
     TEST_ASSERT_EQUAL_UINT8(0x45, encoded[2]);
     TEST_ASSERT_EQUAL_UINT8(0x4D, encoded[3]);
 
-    TEST_ASSERT_EQUAL_UINT8(4, encoded[4]);
+    TEST_ASSERT_EQUAL_UINT8(5, encoded[4]);
     TEST_ASSERT_EQUAL_UINT8(0, encoded[5]);
 
     TEST_ASSERT_EQUAL_UINT8(0x78, encoded[8]);
@@ -110,15 +110,15 @@ void test_state_codec_round_trips_and_uses_documented_layout()
 
     TEST_ASSERT_EQUAL_UINT8(1, encoded[16]);
     TEST_ASSERT_EQUAL_UINT8('h', encoded[20]);
-    TEST_ASSERT_EQUAL_UINT8(0x81, encoded[56]);
+    TEST_ASSERT_EQUAL_UINT8(0x81, encoded[40]);
 
-    TEST_ASSERT_EQUAL_UINT8(0xEF, encoded[120]);
-    TEST_ASSERT_EQUAL_UINT8(0xCD, encoded[121]);
-    TEST_ASSERT_EQUAL_UINT8(0xAB, encoded[122]);
-    TEST_ASSERT_EQUAL_UINT8(0x89, encoded[123]);
+    TEST_ASSERT_EQUAL_UINT8(0xEF, encoded[104]);
+    TEST_ASSERT_EQUAL_UINT8(0xCD, encoded[105]);
+    TEST_ASSERT_EQUAL_UINT8(0xAB, encoded[106]);
+    TEST_ASSERT_EQUAL_UINT8(0x89, encoded[107]);
 
     TEST_ASSERT_EQUAL_UINT32(
-        calculate_standard_crc32(encoded.data(), 124),
+        calculate_standard_crc32(encoded.data(), 108),
         get_stored_checksum(encoded));
 
     const auto decoded = memento::decode_state(encoded);
@@ -222,17 +222,17 @@ void test_state_codec_rejects_invalid_records()
     TEST_ASSERT_TRUE(has_decode_error(invalid_reserved_bytes, "InvalidField"));
 
     auto invalid_reserved_after_image_id = valid;
-    invalid_reserved_after_image_id[53] = 1;
+    invalid_reserved_after_image_id[37] = 1;
     rewrite_checksum(invalid_reserved_after_image_id);
     TEST_ASSERT_TRUE(has_decode_error(invalid_reserved_after_image_id, "InvalidField"));
 
     auto invalid_final_byte = valid;
-    invalid_final_byte[52] = 'x';
+    invalid_final_byte[36] = 'x';
     rewrite_checksum(invalid_final_byte);
     TEST_ASSERT_TRUE(has_decode_error(invalid_final_byte, "InvalidField"));
 
     auto unterminated_image_id = valid;
-    for (std::size_t index = 20; index < 53; ++index)
+    for (std::size_t index = 20; index < 37; ++index)
     {
         unterminated_image_id[index] = 'x';
     }
