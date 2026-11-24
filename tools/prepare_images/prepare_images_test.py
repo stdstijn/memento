@@ -16,6 +16,7 @@ from prepare_images import (
     DETAIL_PATTERNS,
     DETAIL_TOP,
     FIXTURE_MARGIN,
+    MAX_ID_LENGTH,
     MAX_IMAGES,
     NUMBER_CENTER,
     PALETTE,
@@ -127,11 +128,17 @@ class PreparationTests(unittest.TestCase):
         prepare_collection([self.make_source("IMG_1234.png")], self.output)
         self.assert_display_bmp(self.image_path("img1234"))
 
+    def test_longest_id_is_accepted(self):
+        longest_id = "a" * MAX_ID_LENGTH
+        prepare_collection([self.make_source(f"{longest_id}.png")], self.output)
+        self.assert_display_bmp(self.image_path(longest_id))
+
     # --- Rejections ------------------------------------------------------------------------
 
     def test_invalid_and_duplicate_ids_are_rejected_before_output(self):
         cases = {
             "no valid characters": ([self.make_source("___.png")], {}),
+            "id too long": ([self.make_source("a" * (MAX_ID_LENGTH + 1) + ".png")], {}),
             "same stem": ([self.make_source("same.png"), self.make_source("same.jpg")], {}),
             "same id": (
                 [self.make_source("Same_Name.png"), self.make_source("samename.jpg")],

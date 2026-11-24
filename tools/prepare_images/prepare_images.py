@@ -41,7 +41,8 @@ BLACK, WHITE = PALETTE[0], PALETTE[1]
 
 # Collection limits, matching the firmware.
 MAX_IMAGES = 512
-ID_PATTERN = re.compile(r"[a-z0-9]{1,32}", re.ASCII)
+MAX_ID_LENGTH = 16
+ID_PATTERN = re.compile(rf"[a-z0-9]{{1,{MAX_ID_LENGTH}}}", re.ASCII)
 FIXTURE_ID = "fixture"
 
 # Test fixture layout.
