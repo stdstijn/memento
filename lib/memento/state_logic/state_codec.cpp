@@ -35,6 +35,11 @@ struct StoredState
     StoredImageId current_image_id{}; // NUL terminated, zero padded
     ReservedBytes reserved_after_image_id{};
     StoredShownImages shown_images{}; // bit i = byte i/8, bit i%8
+
+    // Keeps the fingerprint 4-byte aligned, so the struct has no hidden padding and its size
+    // still matches the record.
+    ReservedBytes reserved_after_shown_images{};
+
     std::uint32_t collection_fingerprint = 0;
 
     std::uint32_t checksum = 0; // CRC-32 of every byte before this field
@@ -72,6 +77,9 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
         record.reserved_after_image_id.data(),
         record.reserved_after_image_id.size());
     writer.write_unchecked(record.shown_images.data(), record.shown_images.size());
+    writer.write_unchecked(
+        record.reserved_after_shown_images.data(),
+        record.reserved_after_shown_images.size());
     writer.write_unchecked(record.collection_fingerprint);
 
     writer.write_unchecked(record.checksum);
@@ -108,6 +116,7 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
     read_array(record.current_image_id);
     read_array(record.reserved_after_image_id);
     read_array(record.shown_images);
+    read_array(record.reserved_after_shown_images);
     record.collection_fingerprint = reader.read_unchecked<std::uint32_t>();
 
     record.checksum = reader.read_unchecked<std::uint32_t>();
@@ -187,7 +196,8 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
 
     const bool reserved_are_zero = record.reserved_word == 0 &&
                                    etl::ranges::all_of(record.reserved_bytes, is_zero) &&
-                                   etl::ranges::all_of(record.reserved_after_image_id, is_zero);
+                                   etl::ranges::all_of(record.reserved_after_image_id, is_zero) &&
+                                   etl::ranges::all_of(record.reserved_after_shown_images, is_zero);
 
     const bool flag_is_boolean = record.low_battery_hold <= 1;
 

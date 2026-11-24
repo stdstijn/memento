@@ -13,7 +13,7 @@ namespace memento
 inline constexpr std::uint32_t default_interval_seconds = 6 * 60 * 60;
 
 inline constexpr std::size_t max_image_id_length = 16;
-inline constexpr std::size_t max_images = 512;
+inline constexpr std::size_t max_images = 1000;
 
 using ImageId = etl::string<max_image_id_length>;
 
