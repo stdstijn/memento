@@ -211,15 +211,15 @@ void test_state_codec_rejects_invalid_records()
     rewrite_checksum(invalid_flag);
     TEST_ASSERT_TRUE(has_decode_error(invalid_flag, "InvalidField"));
 
-    auto invalid_reserved_word = valid;
-    invalid_reserved_word[6] = 1;
-    rewrite_checksum(invalid_reserved_word);
-    TEST_ASSERT_TRUE(has_decode_error(invalid_reserved_word, "InvalidField"));
+    auto invalid_reserved_after_version = valid;
+    invalid_reserved_after_version[6] = 1;
+    rewrite_checksum(invalid_reserved_after_version);
+    TEST_ASSERT_TRUE(has_decode_error(invalid_reserved_after_version, "InvalidField"));
 
-    auto invalid_reserved_bytes = valid;
-    invalid_reserved_bytes[19] = 1;
-    rewrite_checksum(invalid_reserved_bytes);
-    TEST_ASSERT_TRUE(has_decode_error(invalid_reserved_bytes, "InvalidField"));
+    auto invalid_reserved_after_battery_hold = valid;
+    invalid_reserved_after_battery_hold[19] = 1;
+    rewrite_checksum(invalid_reserved_after_battery_hold);
+    TEST_ASSERT_TRUE(has_decode_error(invalid_reserved_after_battery_hold, "InvalidField"));
 
     auto invalid_reserved_after_image_id = valid;
     invalid_reserved_after_image_id[37] = 1;

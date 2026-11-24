@@ -11,9 +11,12 @@ namespace memento
 namespace
 {
 
-using ReservedBytes = etl::array<std::uint8_t, 3>;
 using StoredImageId = etl::array<char, max_image_id_length + 1>;
 using StoredShownImages = etl::array<std::uint8_t, max_images / 8>;
+
+// Zero bytes that keep the next field aligned, so StoredState has no hidden padding and its size
+// matches the record. The decoder rejects a record in which any of them is not zero.
+template <std::size_t Size> using ReservedBytes = etl::array<std::uint8_t, Size>;
 
 // The state record exactly as it appears on disk: field order is byte order (see the table in
 // state_codec.hpp). It is never copied to disk as raw memory; write_record/read_record serialise
@@ -22,23 +25,19 @@ struct StoredState
 {
     std::uint32_t magic = state_magic;
     std::uint16_t version = state_version;
-
-    std::uint16_t reserved_word = 0;
+    ReservedBytes<2> reserved_after_version{};
 
     std::uint32_t sequence_number = 0;
     std::uint32_t interval_seconds = 0;
 
     std::uint8_t low_battery_hold = 0;
-
-    ReservedBytes reserved_bytes{};
+    ReservedBytes<3> reserved_after_battery_hold{};
 
     StoredImageId current_image_id{}; // NUL terminated, zero padded
-    ReservedBytes reserved_after_image_id{};
-    StoredShownImages shown_images{}; // bit i = byte i/8, bit i%8
+    ReservedBytes<3> reserved_after_image_id{};
 
-    // Keeps the fingerprint 4-byte aligned, so the struct has no hidden padding and its size
-    // still matches the record.
-    ReservedBytes reserved_after_shown_images{};
+    StoredShownImages shown_images{}; // bit i = byte i/8, bit i%8
+    ReservedBytes<3> reserved_after_shown_images{};
 
     std::uint32_t collection_fingerprint = 0;
 
@@ -63,14 +62,18 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
     writer.write_unchecked(record.magic);
     writer.write_unchecked(record.version);
 
-    writer.write_unchecked(record.reserved_word);
+    writer.write_unchecked(
+        record.reserved_after_version.data(),
+        record.reserved_after_version.size());
 
     writer.write_unchecked(record.sequence_number);
     writer.write_unchecked(record.interval_seconds);
 
     writer.write_unchecked(record.low_battery_hold);
 
-    writer.write_unchecked(record.reserved_bytes.data(), record.reserved_bytes.size());
+    writer.write_unchecked(
+        record.reserved_after_battery_hold.data(),
+        record.reserved_after_battery_hold.size());
 
     writer.write_unchecked(record.current_image_id.data(), record.current_image_id.size());
     writer.write_unchecked(
@@ -104,14 +107,14 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
     record.magic = reader.read_unchecked<std::uint32_t>();
     record.version = reader.read_unchecked<std::uint16_t>();
 
-    record.reserved_word = reader.read_unchecked<std::uint16_t>();
+    read_array(record.reserved_after_version);
 
     record.sequence_number = reader.read_unchecked<std::uint32_t>();
     record.interval_seconds = reader.read_unchecked<std::uint32_t>();
 
     record.low_battery_hold = reader.read_unchecked<std::uint8_t>();
 
-    read_array(record.reserved_bytes);
+    read_array(record.reserved_after_battery_hold);
 
     read_array(record.current_image_id);
     read_array(record.reserved_after_image_id);
@@ -192,12 +195,16 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
 
 [[nodiscard]] bool has_valid_fields(const StoredState& record)
 {
-    const auto is_zero = [](std::uint8_t byte) { return byte == 0; };
+    const auto is_zero = [](std::uint8_t byte)
+    {
+        return byte == 0;
+    };
 
-    const bool reserved_are_zero = record.reserved_word == 0 &&
-                                   etl::ranges::all_of(record.reserved_bytes, is_zero) &&
-                                   etl::ranges::all_of(record.reserved_after_image_id, is_zero) &&
-                                   etl::ranges::all_of(record.reserved_after_shown_images, is_zero);
+    const bool reserved_are_zero =
+        etl::ranges::all_of(record.reserved_after_version, is_zero) &&
+        etl::ranges::all_of(record.reserved_after_battery_hold, is_zero) &&
+        etl::ranges::all_of(record.reserved_after_image_id, is_zero) &&
+        etl::ranges::all_of(record.reserved_after_shown_images, is_zero);
 
     const bool flag_is_boolean = record.low_battery_hold <= 1;
 

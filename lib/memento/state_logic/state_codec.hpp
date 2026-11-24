@@ -20,7 +20,7 @@ namespace memento
  * Offset  Size  Field                   Encoding
  *      0     4  magic                   u32 0x4D454D4F, stored as bytes 4F 4D 45 4D
  *      4     2  version                 u16, currently 6
- *      6     2  reserved                u16, zero
+ *      6     2  reserved                zero
  *      8     4  sequence_number         u32
  *     12     4  interval_seconds        u32
  *     16     1  low_battery_hold        u8, 0 or 1
