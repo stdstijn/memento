@@ -29,8 +29,7 @@ static_assert(
 
 // The built-in 6x8 font scaled 3x: 18x24 pixels per character, so 32 characters per line fit.
 constexpr std::uint8_t message_text_scale = 3;
-constexpr int message_margin_x_pixel = 24;
-constexpr int message_start_y_pixel = 160;
+constexpr int message_character_height_pixel = 24;
 constexpr int message_line_height_pixel = 40;
 
 } // namespace
@@ -147,11 +146,27 @@ void InkplateDisplay::show_message(etl::span<const char* const> lines)
     inkplate.setTextColor(INKPLATE_BLACK);
     inkplate.setTextSize(message_text_scale);
 
-    int y_pixel = message_start_y_pixel;
+    const int line_count = static_cast<int>(lines.size());
+    const int block_height_pixel =
+        (line_count - 1) * message_line_height_pixel + message_character_height_pixel;
+    int y_pixel = (inkplate.height() - block_height_pixel) / 2;
 
     for (const char* line : lines)
     {
-        inkplate.setCursor(message_margin_x_pixel, y_pixel);
+        std::int16_t bounds_x_pixel = 0;
+        std::int16_t bounds_y_pixel = 0;
+        std::uint16_t line_width_pixel = 0;
+        std::uint16_t line_height_pixel = 0;
+        inkplate.getTextBounds(
+            line,
+            0,
+            0,
+            &bounds_x_pixel,
+            &bounds_y_pixel,
+            &line_width_pixel,
+            &line_height_pixel);
+
+        inkplate.setCursor((inkplate.width() - line_width_pixel) / 2, y_pixel);
         inkplate.print(line);
         y_pixel += message_line_height_pixel;
     }
