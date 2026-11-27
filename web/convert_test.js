@@ -18,7 +18,7 @@ const {
     paintIndices,
     encodeDisplayBmp,
     photoId,
-} = require('../convert.js');
+} = require('./convert.js');
 
 const BLACK = 0;
 const ORANGE = 6;
