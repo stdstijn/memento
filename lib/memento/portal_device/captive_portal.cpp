@@ -4,10 +4,13 @@
 
 #include <cstddef>
 
-// The page and its script are embedded by board_build.embed_files in platformio.ini, so they are
-// served from flash; the AP has no internet, so nothing may be loaded from outside.
+// The page, its stylesheet and its scripts are embedded by board_build.embed_files in
+// platformio.ini, so they are served from flash; the AP has no internet, so nothing may be loaded
+// from outside.
 extern const char portal_html_start[] asm("_binary_web_portal_html_start");
 extern const char portal_html_end[] asm("_binary_web_portal_html_end");
+extern const char portal_css_start[] asm("_binary_web_portal_css_start");
+extern const char portal_css_end[] asm("_binary_web_portal_css_end");
 extern const char portal_js_start[] asm("_binary_web_portal_js_start");
 extern const char portal_js_end[] asm("_binary_web_portal_js_end");
 extern const char convert_js_start[] asm("_binary_web_convert_js_start");
@@ -81,6 +84,7 @@ bool CaptivePortal::start(const char* ssid, const char* password)
     }
 
     on("/", HTTP_GET, [this]() { serve_page(); });
+    on("/portal.css", HTTP_GET, [this]() { serve_stylesheet(); });
     on("/portal.js", HTTP_GET, [this]() { serve_script(); });
     on("/convert.js", HTTP_GET, [this]() { serve_converter(); });
     on("/editor.js", HTTP_GET, [this]() { serve_editor(); });
@@ -170,6 +174,13 @@ void CaptivePortal::serve_page()
     send_embedded(server, "text/html", portal_html_start, portal_html_end);
 
     ESP_LOGI(tag, "served page");
+}
+
+void CaptivePortal::serve_stylesheet()
+{
+    send_embedded(server, "text/css", portal_css_start, portal_css_end);
+
+    ESP_LOGI(tag, "served stylesheet");
 }
 
 void CaptivePortal::serve_script()

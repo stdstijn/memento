@@ -24,14 +24,16 @@ void test_portal_session_continues_while_active()
             session_start_milliseconds,
             session_start_milliseconds,
             session_start_milliseconds,
-            memento::ButtonAction::None) == memento::PortalExitReason::None);
+            memento::ButtonAction::None,
+            memento::FinishRequest::None) == memento::PortalExitReason::None);
 
     TEST_ASSERT_TRUE(
         memento::portal_exit_reason(
             now,
             session_start_milliseconds,
             last_activity,
-            memento::ButtonAction::None) == memento::PortalExitReason::None);
+            memento::ButtonAction::None,
+            memento::FinishRequest::None) == memento::PortalExitReason::None);
 }
 
 void test_portal_session_ends_when_idle()
@@ -44,14 +46,16 @@ void test_portal_session_ends_when_idle()
             idle_end - one_millisecond,
             session_start_milliseconds,
             session_start_milliseconds,
-            memento::ButtonAction::None) == memento::PortalExitReason::None);
+            memento::ButtonAction::None,
+            memento::FinishRequest::None) == memento::PortalExitReason::None);
 
     TEST_ASSERT_TRUE(
         memento::portal_exit_reason(
             idle_end,
             session_start_milliseconds,
             session_start_milliseconds,
-            memento::ButtonAction::None) == memento::PortalExitReason::Idle);
+            memento::ButtonAction::None,
+            memento::FinishRequest::None) == memento::PortalExitReason::Idle);
 }
 
 void test_portal_session_idle_timeout_restarts_after_activity()
@@ -66,14 +70,16 @@ void test_portal_session_idle_timeout_restarts_after_activity()
             idle_end - one_millisecond,
             session_start_milliseconds,
             last_activity,
-            memento::ButtonAction::None) == memento::PortalExitReason::None);
+            memento::ButtonAction::None,
+            memento::FinishRequest::None) == memento::PortalExitReason::None);
 
     TEST_ASSERT_TRUE(
         memento::portal_exit_reason(
             idle_end,
             session_start_milliseconds,
             last_activity,
-            memento::ButtonAction::None) == memento::PortalExitReason::Idle);
+            memento::ButtonAction::None,
+            memento::FinishRequest::None) == memento::PortalExitReason::Idle);
 }
 
 void test_portal_session_ends_at_hard_cap()
@@ -86,21 +92,24 @@ void test_portal_session_ends_at_hard_cap()
             cap_end - one_millisecond,
             session_start_milliseconds,
             cap_end - one_millisecond,
-            memento::ButtonAction::None) == memento::PortalExitReason::None);
+            memento::ButtonAction::None,
+            memento::FinishRequest::None) == memento::PortalExitReason::None);
 
     TEST_ASSERT_TRUE(
         memento::portal_exit_reason(
             cap_end,
             session_start_milliseconds,
             cap_end,
-            memento::ButtonAction::None) == memento::PortalExitReason::HardCap);
+            memento::ButtonAction::None,
+            memento::FinishRequest::None) == memento::PortalExitReason::HardCap);
 
     TEST_ASSERT_TRUE(
         memento::portal_exit_reason(
             cap_end,
             session_start_milliseconds,
             session_start_milliseconds,
-            memento::ButtonAction::None) == memento::PortalExitReason::HardCap);
+            memento::ButtonAction::None,
+            memento::FinishRequest::None) == memento::PortalExitReason::HardCap);
 }
 
 void test_portal_session_ends_on_button()
@@ -113,21 +122,54 @@ void test_portal_session_ends_on_button()
             session_start_milliseconds,
             session_start_milliseconds,
             session_start_milliseconds,
-            memento::ButtonAction::Short) == memento::PortalExitReason::Button);
+            memento::ButtonAction::Short,
+            memento::FinishRequest::None) == memento::PortalExitReason::Button);
 
     TEST_ASSERT_TRUE(
         memento::portal_exit_reason(
             session_start_milliseconds,
             session_start_milliseconds,
             session_start_milliseconds,
-            memento::ButtonAction::Long) == memento::PortalExitReason::Button);
+            memento::ButtonAction::Long,
+            memento::FinishRequest::None) == memento::PortalExitReason::Button);
 
     TEST_ASSERT_TRUE(
         memento::portal_exit_reason(
             cap_end,
             session_start_milliseconds,
             session_start_milliseconds,
-            memento::ButtonAction::Short) == memento::PortalExitReason::Button);
+            memento::ButtonAction::Short,
+            memento::FinishRequest::None) == memento::PortalExitReason::Button);
+}
+
+void test_portal_session_ends_on_finish_request()
+{
+    const std::uint32_t cap_end =
+        session_start_milliseconds + memento::portal_session_limit_milliseconds;
+
+    TEST_ASSERT_TRUE(
+        memento::portal_exit_reason(
+            session_start_milliseconds,
+            session_start_milliseconds,
+            session_start_milliseconds,
+            memento::ButtonAction::None,
+            memento::FinishRequest::Requested) == memento::PortalExitReason::Finished);
+
+    TEST_ASSERT_TRUE(
+        memento::portal_exit_reason(
+            cap_end,
+            session_start_milliseconds,
+            session_start_milliseconds,
+            memento::ButtonAction::None,
+            memento::FinishRequest::Requested) == memento::PortalExitReason::Finished);
+
+    TEST_ASSERT_TRUE(
+        memento::portal_exit_reason(
+            session_start_milliseconds,
+            session_start_milliseconds,
+            session_start_milliseconds,
+            memento::ButtonAction::Short,
+            memento::FinishRequest::Requested) == memento::PortalExitReason::Button);
 }
 
 void test_portal_session_survives_millis_wrap()
@@ -142,21 +184,24 @@ void test_portal_session_survives_millis_wrap()
             idle_end - one_millisecond,
             start_before_wrap,
             start_before_wrap,
-            memento::ButtonAction::None) == memento::PortalExitReason::None);
+            memento::ButtonAction::None,
+            memento::FinishRequest::None) == memento::PortalExitReason::None);
 
     TEST_ASSERT_TRUE(
         memento::portal_exit_reason(
             idle_end,
             start_before_wrap,
             start_before_wrap,
-            memento::ButtonAction::None) == memento::PortalExitReason::Idle);
+            memento::ButtonAction::None,
+            memento::FinishRequest::None) == memento::PortalExitReason::Idle);
 
     TEST_ASSERT_TRUE(
         memento::portal_exit_reason(
             cap_end,
             start_before_wrap,
             cap_end,
-            memento::ButtonAction::None) == memento::PortalExitReason::HardCap);
+            memento::ButtonAction::None,
+            memento::FinishRequest::None) == memento::PortalExitReason::HardCap);
 }
 
 void run_portal_session_tests()
@@ -166,5 +211,6 @@ void run_portal_session_tests()
     RUN_TEST(test_portal_session_idle_timeout_restarts_after_activity);
     RUN_TEST(test_portal_session_ends_at_hard_cap);
     RUN_TEST(test_portal_session_ends_on_button);
+    RUN_TEST(test_portal_session_ends_on_finish_request);
     RUN_TEST(test_portal_session_survives_millis_wrap);
 }

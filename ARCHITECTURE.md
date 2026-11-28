@@ -114,7 +114,7 @@ backstop) counts as unknown, so it sleeps instead of resuming whatever was runni
 |---|---|---|
 | Cycle watchdog | any hang in a wake | the ESP-IDF task watchdog, armed in `setup()` for 120 s with panic; the portal loop and the upload and photo routes feed it; a reset becomes a sleep-only wake |
 | Restart backstop | a portal loop that hangs | a one-shot timer of 35 min started before the portal; it restarts the chip |
-| Session limits | a portal left open | ends after 10 min without a request, 30 min in total, or a button press |
+| Session limits | a portal left open | ends after 10 min without a request, 30 min in total, a button press, or Done on the page |
 | Release waits | a stuck button | 10 s at portal start; 60 s at sleep, then only the timer wake is armed |
 | One sleep function | a path that forgets to sleep | `go_to_sleep` is the only caller of deep sleep |
 
@@ -239,7 +239,7 @@ The page and its scripts are embedded in the firmware; photo conversion happens 
 
 | Route | Purpose |
 |---|---|
-| `GET /` and `/portal.js`, `/convert.js`, `/editor.js` | the page and its scripts |
+| `GET /` and `/portal.css`, `/portal.js`, `/convert.js`, `/editor.js` | the page, its stylesheet and its scripts |
 | `GET /api/images` | JSON array of the sorted ids |
 | `GET /api/status` | JSON: `count`, `max`, `shown`, `interval_seconds`, `battery_mv`, `sd_free_bytes`, `last_problem`, `current` (the photo on the panel) |
 | `GET /images/<id>.bmp` | the display BMP |
@@ -247,6 +247,7 @@ The page and its scripts are embedded in the firmware; photo conversion happens 
 | `DELETE /api/images/<id>` | removes a photo and updates the state |
 | `POST /api/images` | uploads one display BMP (multipart) |
 | `POST /api/thumbs/<id>` | uploads the thumbnail of an existing photo (multipart, replaces an older one) |
+| `POST /api/finish` | answers, then ends the session like a button press (the page's Done button) |
 | anything else | 302 redirect to the page |
 
 Errors are plain text with a status code (400, 404, 409, 507, 500). Every route registers through
@@ -284,8 +285,9 @@ queue.
 
 ### 4.5 Session limits
 
-A session ends on the first of: a button press, 30 min after the start, or 10 min without an HTTP
-request. Every request that reaches a route counts as activity, including captive-portal probes and
+A session ends on the first of: a button press, Done on the page (`POST /api/finish`), 30 min after
+the start, or 10 min without an HTTP request. The finish route answers first; Wi-Fi then goes off,
+so the page treats a lost connection after Done as finished too. Every request that reaches a route counts as activity, including captive-portal probes and
 upload chunks, so a laptop that probes every few seconds keeps the idle timer from expiring and the
 session then ends only on a press or the 30 min cap.
 

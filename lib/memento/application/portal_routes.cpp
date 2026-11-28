@@ -73,7 +73,8 @@ PortalRoutes::PortalRoutes(
       earlier_problem(earlier_problem),
       upload_route(captive_portal, image_collection, state_store, sd_card_manager, power_manager),
       thumbnail_store(sd_card_manager),
-      thumbnail_route(captive_portal, image_collection, thumbnail_store, power_manager)
+      thumbnail_route(captive_portal, image_collection, thumbnail_store, power_manager),
+      requested_finish(FinishRequest::None)
 {
 }
 
@@ -84,6 +85,7 @@ void PortalRoutes::register_routes()
     captive_portal.on(UriBraces("/images/{}.bmp"), HTTP_GET, [this]() { serve_image_file(); });
     captive_portal.on(UriBraces("/api/images/{}"), HTTP_DELETE, [this]() { delete_image(); });
     captive_portal.on(UriBraces("/thumbs/{}.jpg"), HTTP_GET, [this]() { serve_thumbnail_file(); });
+    captive_portal.on("/api/finish", HTTP_POST, [this]() { finish_session(); });
 
     // The library calls the upload callbacks for raw bodies too; both upload routes tell them apart
     // by Content-Type. collectHeaders() replaces the list, so it is called once, here.
@@ -92,6 +94,22 @@ void PortalRoutes::register_routes()
 
     upload_route.register_route();
     thumbnail_route.register_route();
+}
+
+FinishRequest PortalRoutes::finish_request() const
+{
+    return requested_finish;
+}
+
+void PortalRoutes::finish_session()
+{
+    WebServer& server = captive_portal.web_server();
+
+    server.sendHeader(cache_control_header, no_store);
+    server.send(http_ok, text_content_type, "finishing");
+    requested_finish = FinishRequest::Requested;
+
+    ESP_LOGI(tag, "finish requested");
 }
 
 void PortalRoutes::serve_image_list()

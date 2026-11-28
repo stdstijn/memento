@@ -1,5 +1,6 @@
-// The photo editor: convert, fit, fill, zoom, drag, download and upload. It uses uploadFile,
-// addUploadRow, makeThumbnail, uploadThumbnail and load from portal.js, which the page loads first.
+// The photo editor: convert, fit, fill, zoom (slider, pinch, wheel), drag, download and upload. It uses uploadFile,
+// addUploadRow, makeThumbnail, uploadThumbnail, showToast and load from portal.js, which the page
+// loads first.
 
 const photoPicker = document.getElementById('photo-picker');
 const preview = document.getElementById('preview');
@@ -10,6 +11,10 @@ const convertedUploads = document.getElementById('converted-uploads');
 const fitButton = document.getElementById('fit-photo');
 const fillButton = document.getElementById('fill-photo');
 const zoomSlider = document.getElementById('zoom');
+const editorPanel = document.getElementById('editor');
+const chooseArea = document.getElementById('photo-choose');
+const chooseNote = document.getElementById('photo-choose-note');
+const dragHint = document.getElementById('drag-hint');
 
 // Bars and transparent areas get this color on purpose instead of transparent black.
 const BACKGROUND_COLOR = 'white';
@@ -21,8 +26,18 @@ let photo = null;
 // one at the start, so zooming back to it would otherwise never dither again.
 let ditherPending = false;
 
-// The pointer that drags the photo, and where it was last seen.
-let drag = null;
+// The pointers on the preview by id, with where each was last seen: one drags, two pinch.
+const pointers = new Map();
+
+// The finger distance and zoom when a pinch started.
+let pinch = null;
+
+// Each wheel step zooms by this factor per pixel of scroll; the dither waits until it stops.
+const WHEEL_ZOOM_PER_PIXEL = 0.002;
+const WHEEL_DITHER_DELAY_MILLISECONDS = 250;
+// Some browsers report the wheel in lines instead of pixels.
+const WHEEL_LINE_PIXELS = 16;
+let wheelTimer = null;
 
 // The last conversion, kept for the Upload button.
 let convertedIndices = null;
@@ -57,13 +72,13 @@ function drawPhoto() {
     const area = placePhoto(image.width, image.height, photo.zoom, photo.centerX, photo.centerY);
     context.drawImage(image, area.x, area.y, area.width, area.height);
 
-    // Over a photo that can be dragged a finger drags it instead of scrolling the page.
+    // The preview never scrolls the page (portal.css), so a finger on it can pinch or drag.
     photo.draggable = area.width > PANEL_WIDTH || area.height > PANEL_HEIGHT;
     if (photo.draggable) {
-        preview.style.touchAction = 'none';
+        dragHint.textContent = 'Drag to move, pinch to zoom.';
         preview.style.cursor = 'grab';
     } else {
-        preview.style.touchAction = '';
+        dragHint.textContent = 'Pinch to zoom in.';
         preview.style.cursor = '';
     }
 
@@ -97,6 +112,9 @@ async function uploadConverted() {
     const uploaded = await uploadFile(file, row.progress, row.result);
     if (uploaded) {
         await uploadThumbnail(id, thumbnail, row.result);
+        showToast('Added to the frame');
+    } else {
+        showToast('The photo could not be added');
     }
     await load();
 }
@@ -156,6 +174,7 @@ async function previewPicked() {
         bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
     } catch (error) {
         previewInfo.textContent = 'This photo could not be read (' + error.message + ').';
+        showToast('This photo could not be read');
         return;
     }
     const decodeMs = Math.round(performance.now() - decodeStart);
@@ -178,6 +197,9 @@ async function previewPicked() {
     fitButton.disabled = false;
     fillButton.disabled = false;
     zoomSlider.disabled = false;
+    chooseArea.hidden = true;
+    chooseNote.hidden = true;
+    editorPanel.hidden = false;
     fitPhoto();
 }
 
@@ -202,25 +224,40 @@ function movePhoto(deltaX, deltaY) {
     photo.centerY = center.y;
 }
 
+// Fit or Fill shows as selected until the zoom moves away from it.
+function markMode(selectedButton) {
+    fitButton.classList.toggle('selected', selectedButton === fitButton);
+    fillButton.classList.toggle('selected', selectedButton === fillButton);
+}
+
 // A new photo starts fitted, so nothing is cut off until a crop is chosen.
 function fitPhoto() {
     centerPhoto();
     setZoom(photo.minimumZoom);
+    markMode(fitButton);
 }
 
 // The exact cover is one tap away because the slider alone can hardly find it again.
 function fillPhoto() {
     centerPhoto();
     setZoom(1);
+    markMode(fillButton);
+}
+
+// Shows the undithered photo at a new zoom; the dither follows when the gesture ends.
+function changeZoom(zoom) {
+    photo.zoom = Math.min(MAXIMUM_ZOOM, Math.max(photo.minimumZoom, zoom));
+    zoomSlider.value = photo.zoom;
+    markMode(null);
+    movePhoto(0, 0);
+    ditherPending = true;
+    withdrawConverted();
+    drawPhoto();
 }
 
 function zoomMoved() {
     if (photo) {
-        photo.zoom = Number(zoomSlider.value);
-        movePhoto(0, 0);
-        ditherPending = true;
-        withdrawConverted();
-        drawPhoto();
+        changeZoom(Number(zoomSlider.value));
     }
 }
 
@@ -231,26 +268,29 @@ function zoomReleased() {
     }
 }
 
-function dragStarted(event) {
-    if (!photo || !photo.draggable || drag) {
+function fingerDistance() {
+    const [first, second] = Array.from(pointers.values());
+    return Math.hypot(first.x - second.x, first.y - second.y);
+}
+
+function pointerStarted(event) {
+    if (!photo) {
         return;
     }
 
-    drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     preview.setPointerCapture(event.pointerId);
+
+    if (pointers.size === 2) {
+        pinch = { distance: fingerDistance(), zoom: photo.zoom };
+    }
 }
 
 // The preview may be shown smaller than its 600 pixels, so pointer distances are rescaled.
-function dragMoved(event) {
-    if (!drag || event.pointerId !== drag.pointerId) {
-        return;
-    }
-
+function dragBy(last, event) {
     const panelPixelsPerCssPixel = PANEL_WIDTH / preview.getBoundingClientRect().width;
-    const deltaX = (event.clientX - drag.x) * panelPixelsPerCssPixel;
-    const deltaY = (event.clientY - drag.y) * panelPixelsPerCssPixel;
-    drag.x = event.clientX;
-    drag.y = event.clientY;
+    const deltaX = (event.clientX - last.x) * panelPixelsPerCssPixel;
+    const deltaY = (event.clientY - last.y) * panelPixelsPerCssPixel;
 
     movePhoto(deltaX, deltaY);
     ditherPending = true;
@@ -258,14 +298,49 @@ function dragMoved(event) {
     drawPhoto();
 }
 
-// Same pending dither as the zoom slider.
-function dragEnded(event) {
-    if (!drag || event.pointerId !== drag.pointerId) {
+function pointerMoved(event) {
+    const last = pointers.get(event.pointerId);
+    if (!last) {
         return;
     }
 
-    drag = null;
-    zoomReleased();
+    const previous = { x: last.x, y: last.y };
+    last.x = event.clientX;
+    last.y = event.clientY;
+
+    if (pinch && pointers.size === 2 && pinch.distance > 0) {
+        changeZoom(pinch.zoom * (fingerDistance() / pinch.distance));
+    } else if (!pinch && pointers.size === 1 && photo.draggable) {
+        dragBy(previous, event);
+    }
+}
+
+// Same pending dither as the zoom slider, once the last finger lifts. A pinch stays a pinch until
+// then, so the finger left over does not jerk the photo.
+function pointerEnded(event) {
+    if (!pointers.delete(event.pointerId)) {
+        return;
+    }
+
+    if (pointers.size === 0) {
+        pinch = null;
+        zoomReleased();
+    }
+}
+
+function wheelZoomed(event) {
+    if (!photo) {
+        return;
+    }
+
+    event.preventDefault();
+    let pixels = event.deltaY;
+    if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) {
+        pixels *= WHEEL_LINE_PIXELS;
+    }
+    changeZoom(photo.zoom * Math.exp(-pixels * WHEEL_ZOOM_PER_PIXEL));
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(zoomReleased, WHEEL_DITHER_DELAY_MILLISECONDS);
 }
 
 photoPicker.addEventListener('change', previewPicked);
@@ -276,7 +351,8 @@ zoomSlider.addEventListener('input', zoomMoved);
 zoomSlider.addEventListener('change', zoomReleased);
 zoomSlider.addEventListener('pointerup', zoomReleased);
 zoomSlider.max = MAXIMUM_ZOOM;
-preview.addEventListener('pointerdown', dragStarted);
-preview.addEventListener('pointermove', dragMoved);
-preview.addEventListener('pointerup', dragEnded);
-preview.addEventListener('pointercancel', dragEnded);
+preview.addEventListener('pointerdown', pointerStarted);
+preview.addEventListener('pointermove', pointerMoved);
+preview.addEventListener('pointerup', pointerEnded);
+preview.addEventListener('pointercancel', pointerEnded);
+preview.addEventListener('wheel', wheelZoomed, { passive: false });

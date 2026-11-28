@@ -6,6 +6,7 @@
 #include "image_collection.hpp"
 #include "image_directory.hpp"
 #include "image_entry.hpp"
+#include "portal_session.hpp"
 #include "power_manager.hpp"
 #include "sd_card_manager.hpp"
 #include "state_store.hpp"
@@ -36,7 +37,13 @@ public:
 
     void register_routes();
 
+    // Requested once the page's Done button was answered; the session loop then ends.
+    [[nodiscard]] FinishRequest finish_request() const;
+
 private:
+    // Answers before the session ends, so the page can say that the frame goes to sleep.
+    void finish_session();
+
     // Sends the sorted ids as a JSON array in chunks, so the list needs no buffer of its own.
     void serve_image_list();
 
@@ -74,6 +81,8 @@ private:
     UploadRoute upload_route;
     ThumbnailStore thumbnail_store;
     ThumbnailRoute thumbnail_route;
+
+    FinishRequest requested_finish;
 };
 
 } // namespace memento

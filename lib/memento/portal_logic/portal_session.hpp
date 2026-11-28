@@ -22,6 +22,7 @@ struct PortalExitReason
         Idle,
         HardCap,
         Button,
+        Finished,
     };
 
     ETL_DECLARE_ENUM_TYPE(PortalExitReason, std::uint8_t)
@@ -29,16 +30,34 @@ struct PortalExitReason
     ETL_ENUM_TYPE(Idle, "Idle")
     ETL_ENUM_TYPE(HardCap, "HardCap")
     ETL_ENUM_TYPE(Button, "Button")
+    ETL_ENUM_TYPE(Finished, "Finished")
+    ETL_END_ENUM_TYPE
+};
+
+// Whether the page asked to end the session (its Done button).
+struct FinishRequest
+{
+    enum enum_type
+    {
+        None,
+        Requested,
+    };
+
+    ETL_DECLARE_ENUM_TYPE(FinishRequest, std::uint8_t)
+    ETL_ENUM_TYPE(None, "None")
+    ETL_ENUM_TYPE(Requested, "Requested")
     ETL_END_ENUM_TYPE
 };
 
 // Decides whether the portal session ends. Times are `millis()` values; the math stays correct
-// across a `millis()` wrap. Any button action other than None ends the session; a press wins over
-// the hard cap, and the hard cap wins over idle.
+// across a `millis()` wrap. Any button action other than None ends the session, and so does a
+// finish request from the page; a press wins over a finish request, both win over the hard cap,
+// and the hard cap wins over idle.
 [[nodiscard]] PortalExitReason portal_exit_reason(
     std::uint32_t now_milliseconds,
     std::uint32_t start_milliseconds,
     std::uint32_t last_activity_milliseconds,
-    ButtonAction button);
+    ButtonAction button,
+    FinishRequest finish);
 
 } // namespace memento

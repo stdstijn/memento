@@ -395,7 +395,8 @@ void MementoApplication::run_portal()
             millis(),
             session_start_miliseconds,
             captive_portal.last_request_milliseconds(),
-            button);
+            button,
+            portal_routes.finish_request());
     }
 
     ESP_LOGI(tag, "portal exit: %s", exit_reason.c_str());

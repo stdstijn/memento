@@ -43,6 +43,7 @@ public:
 
 private:
     void serve_page();
+    void serve_stylesheet();
     void serve_script();
     void serve_converter();
     void serve_editor();

@@ -4,9 +4,38 @@ const message = document.getElementById('message');
 const list = document.getElementById('images');
 const picker = document.getElementById('picker');
 const uploads = document.getElementById('uploads');
+const sheet = document.getElementById('photo-sheet');
+const sheetPicture = document.getElementById('sheet-picture');
+const sheetName = document.getElementById('sheet-name');
+const sheetCurrent = document.getElementById('sheet-current');
+const sheetView = document.getElementById('sheet-view');
+const sheetActions = document.getElementById('sheet-actions');
+const sheetConfirm = document.getElementById('sheet-confirm');
+const toast = document.getElementById('toast');
+const headerCount = document.getElementById('header-count');
+const infoTab = document.querySelector('.tab[data-view="view-info"]');
+const finishButton = document.getElementById('finish');
+const finishedScreen = document.getElementById('finished');
+
+// Converted photo ids are 8 base-36 digits; earlier times are not from this portal.
+const TIME_ID_LENGTH = 8;
+const EARLIEST_PHOTO_TIME = Date.UTC(2024, 0, 1);
+const DAY_MILLISECONDS = 24 * 60 * 60 * 1000;
+const TOAST_MILLISECONDS = 3000;
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+
+// Rough levels for a single lithium cell, not measured on this frame's battery.
+const BATTERY_FULL_MV = 3900;
+const BATTERY_HALF_MV = 3600;
+const HOUR_SECONDS = 60 * 60;
+const DAY_SECONDS = 24 * HOUR_SECONDS;
 
 // Raised by every load(), so a thumbnail queue from an older list stops.
 let thumbnailGeneration = 0;
+
+// The photo the sheet shows, and the timer that hides the toast.
+let sheetId = null;
+let toastTimer = null;
 
 function getJson(url) {
     return fetch(url).then((response) => {
@@ -20,60 +49,230 @@ function getJson(url) {
 
 function describeFreeSpace(bytes) {
     if (bytes === null) {
-        return 'SD free space unknown';
+        return 'unknown';
     }
 
-    return (bytes / 1e9).toFixed(1) + ' GB free on the SD card';
+    return (bytes / 1e9).toFixed(1) + ' GB';
 }
 
-function deletePhoto(id) {
-    if (!confirm('Delete photo ' + id + '?')) {
-        return;
+function describeInterval(seconds) {
+    if (seconds % DAY_SECONDS === 0) {
+        const days = seconds / DAY_SECONDS;
+        if (days === 1) {
+            return 'every day';
+        }
+        return 'every ' + days + ' days';
+    }
+    if (seconds % HOUR_SECONDS === 0) {
+        return 'every ' + seconds / HOUR_SECONDS + ' h';
     }
 
-    fetch('/api/images/' + id, { method: 'DELETE' })
-        .then((response) =>
-            response.text().then((text) => {
-                if (!response.ok) {
-                    alert('Delete failed: ' + text);
-                }
-            })
-        )
-        .catch((error) => {
-            alert('Delete failed: ' + error.message);
-        })
-        .then(load);
+    return 'every ' + Math.round(seconds / 60) + ' min';
 }
 
-// The photo on the panel is marked in the list; its id is in the status.
+// Returns the level name and how much of the battery icon is filled.
+function batteryLevel(millivolts) {
+    if (millivolts >= BATTERY_FULL_MV) {
+        return { name: 'Full', fill: 1 };
+    }
+    if (millivolts >= BATTERY_HALF_MV) {
+        return { name: 'Half', fill: 0.5 };
+    }
+
+    return { name: 'Low', fill: 0.15 };
+}
+
+function batteryIcon(fill) {
+    const icon = document.createElementNS(SVG_NAMESPACE, 'svg');
+    icon.setAttribute('viewBox', '0 0 28 16');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.classList.add('battery-icon');
+
+    const body = document.createElementNS(SVG_NAMESPACE, 'rect');
+    body.setAttribute('x', '1');
+    body.setAttribute('y', '1');
+    body.setAttribute('width', '23');
+    body.setAttribute('height', '14');
+    body.setAttribute('rx', '3');
+    body.classList.add('battery-body');
+
+    const tip = document.createElementNS(SVG_NAMESPACE, 'rect');
+    tip.setAttribute('x', '25');
+    tip.setAttribute('y', '5');
+    tip.setAttribute('width', '2');
+    tip.setAttribute('height', '6');
+    tip.setAttribute('rx', '1');
+    tip.classList.add('battery-tip');
+
+    const level = document.createElementNS(SVG_NAMESPACE, 'rect');
+    level.setAttribute('x', '3');
+    level.setAttribute('y', '3');
+    level.setAttribute('width', String(19 * fill));
+    level.setAttribute('height', '10');
+    level.setAttribute('rx', '1.5');
+    level.classList.add('battery-level');
+
+    icon.append(body, tip, level);
+    return icon;
+}
+
+function statTile(label, value, detail) {
+    const name = document.createElement('span');
+    name.className = 'stat-label';
+    name.textContent = label;
+
+    const amount = document.createElement('span');
+    amount.className = 'stat-value';
+    amount.append(value);
+
+    const tile = document.createElement('div');
+    tile.className = 'stat';
+    tile.append(name, amount);
+
+    if (detail) {
+        const note = document.createElement('span');
+        note.className = 'stat-detail';
+        note.textContent = detail;
+        tile.append(note);
+    }
+
+    return tile;
+}
+
+function showStatus(info) {
+    headerCount.textContent = info.count + ' / ' + info.max;
+
+    const battery = batteryLevel(info.battery_mv);
+    const batteryValue = document.createElement('span');
+    batteryValue.className = 'battery battery-' + battery.name.toLowerCase();
+    batteryValue.append(batteryIcon(battery.fill), battery.name);
+
+    status.replaceChildren(
+        statTile('Photos', String(info.count), 'of ' + info.max),
+        statTile('Shown this round', String(info.shown), 'new photo ' + describeInterval(info.interval_seconds)),
+        statTile('Battery', batteryValue, info.battery_mv + ' mV'),
+        statTile('Free on SD card', describeFreeSpace(info.sd_free_bytes), '')
+    );
+
+    const hasProblem = info.last_problem !== null;
+    problem.hidden = !hasProblem;
+    problem.textContent = 'Last problem: ' + info.last_problem;
+    infoTab.classList.toggle('alert', hasProblem);
+}
+
+// A short message above the tab bar that hides itself.
+function showToast(text) {
+    toast.textContent = text;
+    toast.classList.add('visible');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('visible'), TOAST_MILLISECONDS);
+}
+
+async function deletePhoto(id) {
+    try {
+        const response = await fetch('/api/images/' + id, { method: 'DELETE' });
+        const text = await response.text();
+        if (response.ok) {
+            showToast('Photo deleted');
+        } else {
+            showToast('Delete failed: ' + text);
+        }
+    } catch (error) {
+        showToast('Delete failed: ' + error.message);
+    }
+
+    await load();
+}
+
+// The thumbnail is copied from the gallery tile, so opening the sheet makes no request.
+function openSheet(item) {
+    sheetId = item.dataset.id;
+    sheetName.textContent = sheetId;
+    sheetCurrent.hidden = !item.classList.contains('current');
+    sheetView.href = '/images/' + sheetId + '.bmp';
+    sheetActions.hidden = false;
+    sheetConfirm.hidden = true;
+
+    const context = sheetPicture.getContext('2d');
+    context.clearRect(0, 0, sheetPicture.width, sheetPicture.height);
+    const thumbnail = item.querySelector('.thumbnail');
+    sheetPicture.classList.toggle('empty', !thumbnail);
+    if (thumbnail) {
+        context.drawImage(thumbnail, 0, 0, sheetPicture.width, sheetPicture.height);
+    }
+
+    sheet.showModal();
+}
+
+async function confirmDelete() {
+    sheet.close();
+    await deletePhoto(sheetId);
+}
+
+// The photo on the panel gets a badge in the gallery; its id is in the status.
 function markCurrent(id) {
     for (const item of list.children) {
         if (item.dataset.id === id) {
-            item.append(' (on the frame now)');
+            const badge = document.createElement('span');
+            badge.className = 'badge';
+            badge.textContent = 'On the frame';
+            item.classList.add('current');
+            item.querySelector('.tile-picture').append(badge);
         }
     }
+}
+
+// Converted photos are named after their upload time (photoId in convert.js), so their ids give
+// the time; null for other names. A name that happens to decode to a recent time sorts among them.
+function photoTime(id) {
+    if (id.length !== TIME_ID_LENGTH) {
+        return null;
+    }
+
+    const time = parseInt(id, ID_RADIX);
+    if (time < EARLIEST_PHOTO_TIME || time > Date.now() + DAY_MILLISECONDS) {
+        return null;
+    }
+
+    return time;
+}
+
+// Newest converted photos first, then the other names in the device's order.
+function newestFirst(ids) {
+    const timed = ids.filter((id) => photoTime(id) !== null);
+    const named = ids.filter((id) => photoTime(id) === null);
+    timed.sort((first, second) => photoTime(second) - photoTime(first));
+
+    return timed.concat(named);
 }
 
 function showList(ids) {
     message.textContent = ids.length + ' photos';
     list.replaceChildren();
 
-    for (const id of ids) {
-        const view = document.createElement('a');
-        view.href = '/images/' + id + '.bmp';
-        view.textContent = 'view';
-
-        const remove = document.createElement('button');
-        remove.textContent = 'delete';
-        remove.addEventListener('click', () => deletePhoto(id));
-
+    for (const id of newestFirst(ids)) {
         const placeholder = document.createElement('span');
         placeholder.className = 'thumbnail-placeholder';
         placeholder.textContent = '(no picture)';
 
+        const picture = document.createElement('span');
+        picture.className = 'tile-picture';
+        picture.append(placeholder);
+
+        const name = document.createElement('span');
+        name.className = 'tile-name';
+        name.textContent = id;
+
         const item = document.createElement('li');
+        item.className = 'tile';
         item.dataset.id = id;
-        item.append(placeholder, ' ', id + ' ', view, ' ', remove);
+
+        const button = document.createElement('button');
+        button.className = 'tile-button';
+        button.append(picture, name);
+        button.addEventListener('click', () => openSheet(item));
+
+        item.append(button);
         list.appendChild(item);
     }
 }
@@ -122,13 +321,7 @@ function load() {
         })
         .then(() => getJson('/api/status'))
         .then((info) => {
-            status.textContent =
-                info.count + ' of ' + info.max + ' photos, ' +
-                info.shown + ' shown this round, ' +
-                'battery ' + info.battery_mv + ' mV, ' +
-                describeFreeSpace(info.sd_free_bytes) + '.';
-            problem.hidden = info.last_problem === null;
-            problem.textContent = 'Last problem: ' + info.last_problem;
+            showStatus(info);
             markCurrent(info.current);
         })
         .catch((error) => {
@@ -232,10 +425,15 @@ async function uploadThumbnail(id, thumbnail, result) {
 function addUploadRow(rows, label) {
     const progress = document.createElement('progress');
     const result = document.createElement('span');
+    result.className = 'upload-result';
     result.textContent = 'waiting';
 
+    const name = document.createElement('span');
+    name.className = 'upload-name';
+    name.textContent = label;
+
     const item = document.createElement('li');
-    item.append(label + ' ', progress, ' ', result);
+    item.append(name, result, progress);
     rows.appendChild(item);
 
     return { progress, result };
@@ -264,6 +462,68 @@ async function uploadPicked() {
     picker.disabled = false;
     await load();
 }
+
+// The tab bar shows one view at a time; the hidden views keep their state.
+function showView(viewId) {
+    for (const view of document.querySelectorAll('.view')) {
+        view.hidden = view.id !== viewId;
+    }
+
+    for (const tab of document.querySelectorAll('.tab')) {
+        const active = tab.dataset.view === viewId;
+        tab.classList.toggle('active', active);
+        if (active) {
+            tab.setAttribute('aria-current', 'page');
+        } else {
+            tab.removeAttribute('aria-current');
+        }
+    }
+
+    window.scrollTo(0, 0);
+}
+
+for (const tab of document.querySelectorAll('.tab')) {
+    tab.addEventListener('click', () => showView(tab.dataset.view));
+}
+
+// Ends the portal so the frame sleeps now. The frame turns Wi-Fi off right after it answers, so a
+// lost connection counts as finished too; only an error answer keeps the app open.
+async function finishSession() {
+    finishButton.disabled = true;
+    try {
+        const response = await fetch('/api/finish', { method: 'POST' });
+        if (!response.ok) {
+            showToast('The frame did not finish (' + response.status + ')');
+            finishButton.disabled = false;
+            return;
+        }
+    } catch (error) {
+        // Expected when Wi-Fi went off before the answer arrived.
+    }
+
+    thumbnailGeneration += 1;
+    for (const part of document.querySelectorAll('header, main, nav')) {
+        part.hidden = true;
+    }
+    finishedScreen.hidden = false;
+}
+
+finishButton.addEventListener('click', finishSession);
+
+document.getElementById('sheet-delete').addEventListener('click', () => {
+    sheetActions.hidden = true;
+    sheetConfirm.hidden = false;
+});
+document.getElementById('sheet-cancel').addEventListener('click', () => sheet.close());
+document.getElementById('sheet-confirm-delete').addEventListener('click', confirmDelete);
+document.getElementById('sheet-close').addEventListener('click', () => sheet.close());
+
+// A tap on the dimmed backdrop lands on the dialog itself and closes the sheet.
+sheet.addEventListener('click', (event) => {
+    if (event.target === sheet) {
+        sheet.close();
+    }
+});
 
 picker.addEventListener('change', uploadPicked);
 load();
