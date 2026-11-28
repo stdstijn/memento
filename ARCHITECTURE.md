@@ -145,7 +145,8 @@ Everything lives under `/memento/` on the card. There is no manifest or database
 | `images/<id>.bmp` | one photo; the files in this folder are the collection |
 | `images/<id>.tmp` | an upload in progress; never listed, removed at the next portal start |
 | `thumbs/<id>.jpg` | optional thumbnail of a photo for the portal's list; not part of the collection |
-| `thumbs/<id>.tmp` | a thumbnail upload in progress; never served, overwritten by the next upload of that id |
+| `thumbs/<id>.png` | optional preview of a photo for the portal's photo sheet; not part of the collection |
+| `thumbs/<id>.tmp` | a thumbnail or preview upload in progress; never served, overwritten by the next upload of that id |
 | `state_a.bin`, `state_b.bin` | the two slots of the state record |
 | `wifi.txt` | optional portal network name and password |
 
@@ -206,19 +207,21 @@ Line 1 is the name (1 to 32 bytes), line 2 the password (8 to 63 printable ASCII
 CRLF endings and a byte-order mark are accepted. A missing, oversized (over 128 bytes) or invalid
 file makes the portal use the firmware defaults and logs why. The password is never logged or shown.
 
-### 3.4 Thumbnails
+### 3.4 Thumbnails and previews
 
-- **What:** a JPEG of the dithered photo at 300 × 224 (half the panel), about 15–25 KB, at most
-  32 KB. Only the portal's list uses it; the frame works without any.
+- **What:** the thumbnail is a JPEG of the dithered photo at 300 × 224 (half the panel), about
+  15–25 KB, at most 32 KB, for the portal's list. The preview is the dithered photo pixel for pixel
+  as a 600 × 448 PNG, at most 128 KB, a fast stand-in for the BMP in the portal's photo sheet. The
+  frame works without either.
 - **Path** derived from the id, so it costs no RAM per photo. The wake-time listing does not read
-  `thumbs/`, and thumbnails are not part of the collection fingerprint or the state record.
+  `thumbs/`, and neither file is part of the collection fingerprint or the state record.
 - **Made off the device:** by the page when a photo is uploaded, or by `tools/prepare_images` next
-  to the BMPs. The device decodes nothing; on upload it checks only the size and the JPEG start
-  (`FF D8 FF`) and end (`FF D9`) markers (`thumbnail.cpp`). Files copied to the card are served as
-  they are.
-- **Lifetime:** deleting a photo in the portal removes its thumbnail too, best effort. One left
-  behind by a photo deleted on a PC is never served (the photo must exist) and is replaced when the
-  id is used again.
+  to the BMPs. The device decodes nothing; on upload it checks only the size and the start and end
+  markers (`thumbnail.cpp`): JPEG `FF D8 FF` … `FF D9`, PNG signature … IEND chunk. Files copied to
+  the card are served as they are.
+- **Lifetime:** deleting a photo in the portal removes its thumbnail and preview too, best effort.
+  One left behind by a photo deleted on a PC is never served (the photo must exist) and is replaced
+  when the id is used again.
 
 ## 4. The portal
 
@@ -244,9 +247,11 @@ The page and its scripts are embedded in the firmware; photo conversion happens 
 | `GET /api/status` | JSON: `count`, `max`, `shown`, `interval_seconds`, `battery_mv`, `sd_free_bytes`, `last_problem`, `current` (the photo on the panel) |
 | `GET /images/<id>.bmp` | the display BMP |
 | `GET /thumbs/<id>.jpg` | the photo's thumbnail; 404 when the photo or its thumbnail is missing |
+| `GET /previews/<id>.png` | the photo's preview; 404 when the photo or its preview is missing |
 | `DELETE /api/images/<id>` | removes a photo and updates the state |
 | `POST /api/images` | uploads one display BMP (multipart) |
 | `POST /api/thumbs/<id>` | uploads the thumbnail of an existing photo (multipart, replaces an older one) |
+| `POST /api/previews/<id>` | uploads the preview of an existing photo (multipart, replaces an older one) |
 | `POST /api/finish` | answers, then ends the session like a button press (the page's Done button) |
 | anything else | 302 redirect to the page |
 
@@ -263,10 +268,11 @@ so a half-written photo never appears. The state is then updated so the shuffle 
 server handles one request at a time, so a stalled upload ends in a watchdog reset, which was accepted
 because the frame then sleeps and the temp file is removed at the next portal start.
 
-A thumbnail is a separate request after its photo. It must be multipart, because the library turns a
-raw body into a `String`, which stops at the first zero byte. It is written to `thumbs/<id>.tmp`,
-checked and renamed over any older `<id>.jpg` (SdFat's rename does not replace, so the old file is
-removed first). A rejected or failed thumbnail leaves the photo as it is, only without a picture.
+A thumbnail and a preview are separate requests after their photo. They must be multipart, because
+the library turns a raw body into a `String`, which stops at the first zero byte. Each is written to
+`thumbs/<id>.tmp`, checked and renamed over any older `<id>.jpg` or `<id>.png` (SdFat's rename does
+not replace, so the old file is removed first). A rejected or failed one leaves the photo as it is,
+only without that picture.
 
 ### 4.4 Conversion in the browser
 
@@ -312,7 +318,7 @@ session then ends only on a press or the 30 min cap.
 | Problems are shown on button wakes only; the record is in RTC memory | A timer wake would replace a decorative photo with text; the card may be the failing part, so nothing is written to it |
 | Arduino framework with the Inkplate library, not the ESP-IDF component | Better maintained, and it wraps the board's peripherals |
 | The platform is pinned (`espressif32@8.0.0`) | It no longer follows the global install; the newer framework starts the task watchdog itself, so the firmware reconfigures it |
-| Thumbnails are made by the browser or the PC tool and stored as `thumbs/<id>.jpg` | The device cannot decode or scale photos cheaply; a path from the id needs no index, and keeping them out of the collection leaves the wake path untouched |
+| Thumbnails and previews are made by the browser or the PC tool and stored as `thumbs/<id>.jpg` and `.png` | The device cannot decode or scale photos cheaply; a path from the id needs no index, and keeping them out of the collection leaves the wake path untouched |
 | Not built: OTA, HTTPS, accounts, a settings page, keeping originals | Not needed while USB flashing and a plain card are available |
 
 ## 6. Build, test and verify

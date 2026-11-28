@@ -54,8 +54,9 @@ private:
     // Sends one display BMP through send_file().
     void serve_image_file();
 
-    // Sends "<id>.jpg" from the thumbnail directory, or 404 when the photo has none.
-    void serve_thumbnail_file();
+    // Sends the photo's thumbnail ("<id>.jpg") or preview ("<id>.png") from the thumbnail
+    // directory, or 404 when the photo has none.
+    void serve_thumbnail_file(ThumbnailStore::Kind kind);
 
     // Sends an open file in segment-sized writes, feeding the watchdog per write, because the
     // library's stream send has no hook and a slow client could outlast the watchdog. Closes it.
@@ -63,7 +64,8 @@ private:
 
     // Removes the file first, then updates and saves the state. A failure before the file is gone
     // leaves both untouched; a failed save leaves a fingerprint mismatch, so the next wake resets
-    // the round once instead of showing a missing photo. The thumbnail goes too, best effort.
+    // the round once instead of showing a missing photo. The thumbnail and preview go too, best
+    // effort.
     void delete_image();
 
     // Counts the free clusters and logs how long that took; nullopt when the card reports an error.
@@ -81,6 +83,7 @@ private:
     UploadRoute upload_route;
     ThumbnailStore thumbnail_store;
     ThumbnailRoute thumbnail_route;
+    ThumbnailRoute preview_route;
 
     FinishRequest requested_finish;
 };

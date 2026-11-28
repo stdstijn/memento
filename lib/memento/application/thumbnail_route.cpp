@@ -24,25 +24,36 @@ constexpr char content_type_header[] = "Content-Type";
 // The prefix the library itself checks to choose multipart parsing.
 constexpr char multipart_content_type_prefix[] = "multipart/";
 
+constexpr char thumbnail_upload_uri[] = "/api/thumbs/{}";
+constexpr char preview_upload_uri[] = "/api/previews/{}";
+
 } // namespace
 
 ThumbnailRoute::ThumbnailRoute(
     CaptivePortal& captive_portal,
     ImageCollection& image_collection,
     ThumbnailStore& thumbnail_store,
-    PowerManager& power_manager)
+    PowerManager& power_manager,
+    ThumbnailStore::Kind kind)
     : captive_portal(captive_portal),
       image_collection(image_collection),
       thumbnail_store(thumbnail_store),
       power_manager(power_manager),
+      kind(kind),
       upload_outcome(UploadOutcome::None)
 {
 }
 
 void ThumbnailRoute::register_route()
 {
+    const char* uri = thumbnail_upload_uri;
+    if (kind == ThumbnailStore::Kind::Preview)
+    {
+        uri = preview_upload_uri;
+    }
+
     captive_portal.on(
-        UriBraces("/api/thumbs/{}"),
+        UriBraces(uri),
         HTTP_POST,
         [this]() { answer_upload(); },
         [this]() { receive_upload(); });
@@ -107,17 +118,17 @@ void ThumbnailRoute::start_upload()
 
     if (!is_valid_image_id(id))
     {
-        ESP_LOGW(tag, "thumbnail rejected: invalid id");
+        ESP_LOGW(tag, "thumbnail or preview rejected: invalid id");
         upload_outcome = UploadOutcome::InvalidId;
         return;
     }
     if (!image_collection.contains(id))
     {
-        ESP_LOGW(tag, "thumbnail rejected: photo %s not found", id_argument.c_str());
+        ESP_LOGW(tag, "thumbnail or preview rejected: photo %s not found", id_argument.c_str());
         upload_outcome = UploadOutcome::PhotoNotFound;
         return;
     }
-    if (!thumbnail_store.begin_upload(id))
+    if (!thumbnail_store.begin_upload(id, kind))
     {
         upload_outcome = UploadOutcome::StorageError;
         return;
@@ -183,6 +194,10 @@ void ThumbnailRoute::answer_upload()
         {
             status = http_bad_request;
             message = "not a JPEG of at most 32 KB";
+            if (kind == ThumbnailStore::Kind::Preview)
+            {
+                message = "not a PNG of at most 128 KB";
+            }
             break;
         }
         case UploadOutcome::Receiving:

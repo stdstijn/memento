@@ -31,6 +31,7 @@ constexpr char json_content_type[] = "application/json";
 constexpr char text_content_type[] = "text/plain";
 constexpr char bmp_content_type[] = "image/bmp";
 constexpr char jpeg_content_type[] = "image/jpeg";
+constexpr char png_content_type[] = "image/png";
 constexpr char content_type_header[] = "Content-Type";
 
 // The list and status change with every delete; a cached copy would show a deleted photo.
@@ -78,7 +79,18 @@ PortalRoutes::PortalRoutes(
       earlier_problem(earlier_problem),
       upload_route(captive_portal, image_collection, state_store, sd_card_manager, power_manager),
       thumbnail_store(sd_card_manager),
-      thumbnail_route(captive_portal, image_collection, thumbnail_store, power_manager),
+      thumbnail_route(
+          captive_portal,
+          image_collection,
+          thumbnail_store,
+          power_manager,
+          ThumbnailStore::Kind::Thumbnail),
+      preview_route(
+          captive_portal,
+          image_collection,
+          thumbnail_store,
+          power_manager,
+          ThumbnailStore::Kind::Preview),
       requested_finish(FinishRequest::None)
 {
 }
@@ -89,7 +101,14 @@ void PortalRoutes::register_routes()
     captive_portal.on("/api/status", HTTP_GET, [this]() { serve_status(); });
     captive_portal.on(UriBraces("/images/{}.bmp"), HTTP_GET, [this]() { serve_image_file(); });
     captive_portal.on(UriBraces("/api/images/{}"), HTTP_DELETE, [this]() { delete_image(); });
-    captive_portal.on(UriBraces("/thumbs/{}.jpg"), HTTP_GET, [this]() { serve_thumbnail_file(); });
+    captive_portal.on(
+        UriBraces("/thumbs/{}.jpg"),
+        HTTP_GET,
+        [this]() { serve_thumbnail_file(ThumbnailStore::Kind::Thumbnail); });
+    captive_portal.on(
+        UriBraces("/previews/{}.png"),
+        HTTP_GET,
+        [this]() { serve_thumbnail_file(ThumbnailStore::Kind::Preview); });
     captive_portal.on("/api/finish", HTTP_POST, [this]() { finish_session(); });
 
     // The library calls the upload callbacks for raw bodies too; both upload routes tell them apart
@@ -99,6 +118,7 @@ void PortalRoutes::register_routes()
 
     upload_route.register_route();
     thumbnail_route.register_route();
+    preview_route.register_route();
 }
 
 FinishRequest PortalRoutes::finish_request() const
@@ -260,7 +280,7 @@ void PortalRoutes::serve_image_file()
     send_file(file, path, bmp_content_type);
 }
 
-void PortalRoutes::serve_thumbnail_file()
+void PortalRoutes::serve_thumbnail_file(ThumbnailStore::Kind kind)
 {
     WebServer& server = captive_portal.web_server();
     const String id_argument = server.pathArg(0);
@@ -280,17 +300,23 @@ void PortalRoutes::serve_thumbnail_file()
         return;
     }
 
-    // Photos uploaded before thumbnails existed have none; the page shows a placeholder.
-    const ImagePath path = thumbnail_path(id);
+    // Photos uploaded before thumbnails or previews existed have none; the page falls back.
+    const ImagePath path = ThumbnailStore::published_path_of(id, kind);
     FsFile file = sd_card_manager.get_filesystem().open(path.c_str(), O_RDONLY);
     if (!file)
     {
-        ESP_LOGD(tag, "no thumbnail for %s", id_argument.c_str());
+        ESP_LOGD(tag, "no %s", path.c_str());
         server.send(http_not_found, text_content_type, "thumbnail not found");
         return;
     }
 
-    send_file(file, path, jpeg_content_type);
+    const char* content_type = jpeg_content_type;
+    if (kind == ThumbnailStore::Kind::Preview)
+    {
+        content_type = png_content_type;
+    }
+
+    send_file(file, path, content_type);
 }
 
 void PortalRoutes::send_file(FsFile& file, const ImagePath& path, const char* content_type)

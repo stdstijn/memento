@@ -10,8 +10,9 @@
 namespace memento
 {
 
-// POST /api/thumbs/<id>: receives one multipart JPEG thumbnail for an existing photo. It must be
-// multipart because the library turns a raw body into a String, which stops at the first zero byte.
+// POST /api/thumbs/<id> (JPEG thumbnail) or POST /api/previews/<id> (PNG preview), chosen by the
+// kind: receives one multipart file for an existing photo. It must be multipart because the
+// library turns a raw body into a String, which stops at the first zero byte.
 class ThumbnailRoute
 {
 public:
@@ -19,7 +20,8 @@ public:
         CaptivePortal& captive_portal,
         ImageCollection& image_collection,
         ThumbnailStore& thumbnail_store,
-        PowerManager& power_manager);
+        PowerManager& power_manager,
+        ThumbnailStore::Kind kind);
 
     void register_route();
 
@@ -48,6 +50,7 @@ private:
     ImageCollection& image_collection;
     ThumbnailStore& thumbnail_store;
     PowerManager& power_manager;
+    const ThumbnailStore::Kind kind;
 
     UploadOutcome upload_outcome;
 };

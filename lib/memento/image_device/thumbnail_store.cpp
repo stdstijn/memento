@@ -15,16 +15,37 @@ constexpr char tag[] = "ThumbnailStore";
 
 constexpr char thumbnail_directory_path[] = "/memento/thumbs";
 
+[[nodiscard]] std::uint64_t max_size_of(ThumbnailStore::Kind kind)
+{
+    if (kind == ThumbnailStore::Kind::Preview)
+    {
+        return max_preview_size;
+    }
+
+    return max_thumbnail_size;
+}
+
 } // namespace
 
 ThumbnailStore::ThumbnailStore(SDCardManager& sd_card_manager)
     : sd_card_manager(sd_card_manager),
+      kind(Kind::Thumbnail),
       received_bytes(0),
       active(false)
 {
 }
 
-bool ThumbnailStore::begin_upload(etl::string_view id)
+ImagePath ThumbnailStore::published_path_of(etl::string_view id, Kind kind)
+{
+    if (kind == Kind::Preview)
+    {
+        return preview_path(id);
+    }
+
+    return thumbnail_path(id);
+}
+
+bool ThumbnailStore::begin_upload(etl::string_view id, Kind upload_kind)
 {
     abort_upload();
 
@@ -53,8 +74,9 @@ bool ThumbnailStore::begin_upload(etl::string_view id)
         ESP_LOGI(tag, "created %s", thumbnail_directory_path);
     }
 
+    kind = upload_kind;
     temp_path = thumbnail_temp_path(id);
-    published_path = thumbnail_path(id);
+    published_path = published_path_of(id, kind);
     received_bytes = 0;
 
     file = filesystem.open(temp_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC);
@@ -75,10 +97,11 @@ bool ThumbnailStore::append(etl::span<const std::uint8_t> chunk)
         return false;
     }
 
+    const std::uint64_t max_size = max_size_of(kind);
     std::size_t writable = 0;
-    if (received_bytes < max_thumbnail_size)
+    if (received_bytes < max_size)
     {
-        writable = etl::min<std::size_t>(chunk.size(), max_thumbnail_size - received_bytes);
+        writable = etl::min<std::size_t>(chunk.size(), max_size - received_bytes);
     }
     received_bytes += chunk.size();
 
@@ -115,13 +138,14 @@ ThumbnailStore::Result ThumbnailStore::finish_upload()
         return Result::StorageError;
     }
 
-    if (received_bytes > max_thumbnail_size)
+    if (received_bytes > max_size_of(kind))
     {
         ESP_LOGW(
             tag,
-            "rejecting thumbnail of %u bytes; the limit is %u",
+            "rejecting %s of %u bytes; the limit is %u",
+            published_path.c_str(),
             static_cast<unsigned>(received_bytes),
-            static_cast<unsigned>(max_thumbnail_size));
+            static_cast<unsigned>(max_size_of(kind)));
         remove_temp_file();
         return Result::InvalidFile;
     }
@@ -177,8 +201,13 @@ void ThumbnailStore::remove(etl::string_view id)
         return;
     }
 
+    remove_published_file(thumbnail_path(id));
+    remove_published_file(preview_path(id));
+}
+
+void ThumbnailStore::remove_published_file(const ImagePath& path)
+{
     SdFat& filesystem = sd_card_manager.get_filesystem();
-    const ImagePath path = thumbnail_path(id);
 
     if (!filesystem.exists(path.c_str()))
     {
@@ -204,10 +233,21 @@ ThumbnailStore::Result ThumbnailStore::validate_temp_file()
     }
 
     const std::uint64_t file_size = written.size();
-    etl::array<std::uint8_t, jpeg_start_marker_size> first_bytes{};
-    etl::array<std::uint8_t, jpeg_end_marker_size> last_bytes{};
 
-    // A file too short for both markers is rejected by is_valid_thumbnail without reading it.
+    // The buffers fit the longer PNG markers; a thumbnail uses only the JPEG markers' length.
+    static_assert(png_start_marker_size >= jpeg_start_marker_size);
+    static_assert(png_end_marker_size >= jpeg_end_marker_size);
+    etl::array<std::uint8_t, png_start_marker_size> start_buffer{};
+    etl::array<std::uint8_t, png_end_marker_size> end_buffer{};
+    etl::span<std::uint8_t> first_bytes(start_buffer.data(), jpeg_start_marker_size);
+    etl::span<std::uint8_t> last_bytes(end_buffer.data(), jpeg_end_marker_size);
+    if (kind == Kind::Preview)
+    {
+        first_bytes = {start_buffer.data(), png_start_marker_size};
+        last_bytes = {end_buffer.data(), png_end_marker_size};
+    }
+
+    // A file too short for both markers is rejected by the check below without reading it.
     if (file_size >= first_bytes.size() + last_bytes.size())
     {
         bool read_ok = written.read(first_bytes.data(), first_bytes.size()) ==
@@ -226,15 +266,19 @@ ThumbnailStore::Result ThumbnailStore::validate_temp_file()
 
     written.close();
 
-    if (!is_valid_thumbnail(
-            {first_bytes.data(), first_bytes.size()},
-            {last_bytes.data(), last_bytes.size()},
-            file_size))
+    bool valid = is_valid_thumbnail(first_bytes, last_bytes, file_size);
+    if (kind == Kind::Preview)
+    {
+        valid = is_valid_preview(first_bytes, last_bytes, file_size);
+    }
+
+    if (!valid)
     {
         ESP_LOGW(
             tag,
-            "rejecting thumbnail: not a JPEG of at most %u bytes",
-            static_cast<unsigned>(max_thumbnail_size));
+            "rejecting %s: not a plausible file of at most %u bytes",
+            published_path.c_str(),
+            static_cast<unsigned>(max_size_of(kind)));
         return Result::InvalidFile;
     }
 
