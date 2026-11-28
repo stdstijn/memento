@@ -19,6 +19,7 @@ void run_wake_policy_tests();
 void run_state_sequence_tests();
 void run_portal_session_tests();
 void run_wifi_credentials_tests();
+void run_error_policy_tests();
 
 int main()
 {
@@ -34,5 +35,6 @@ int main()
     run_state_sequence_tests();
     run_portal_session_tests();
     run_wifi_credentials_tests();
+    run_error_policy_tests();
     return UNITY_END();
 }
