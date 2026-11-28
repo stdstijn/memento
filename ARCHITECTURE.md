@@ -79,7 +79,7 @@ and every error path returns to the code that calls it.
    before 3 s, long if still held.
 2. `mode_for_wake` picks the mode (2.3). A long press waits up to 10 s for the release.
 3. It arms the 120 s watchdog, initializes the display (no refresh) and, for the cycle and portal
-   modes, mounts the SD card. A failure of the watchdog or the display turns the wake into a
+   modes and a power-on, mounts the SD card. A failure of the watchdog or the display turns the wake into a
    sleep-only wake.
 4. `run()` runs the mode, shows a problem message if the policy allows (2.5), and calls
    `go_to_sleep`.
@@ -107,7 +107,9 @@ HTTP request, sample the button, ask whether the session ends. Afterwards stop W
 | Power-on, watchdog reset, unknown | any | Sleep only |
 
 `mode_for_wake` is a pure function with native tests. A software restart (including the restart
-backstop) counts as unknown, so it sleeps instead of resuming whatever was running.
+backstop) counts as unknown, so it sleeps instead of resuming whatever was running. A power-on reads
+the saved interval for its sleep (`reads_saved_interval`); the other sleep-only wakes sleep the 6 h
+default without touching the card, because after a reset the card may be what hung.
 
 ### 2.4 Safety nets
 

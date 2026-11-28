@@ -32,4 +32,9 @@ ApplicationMode mode_for_wake(WakeReason reason, ButtonAction button)
     }
 }
 
+bool reads_saved_interval(WakeReason reason)
+{
+    return reason == WakeReason::PowerOn;
+}
+
 } // namespace memento

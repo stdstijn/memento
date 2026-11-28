@@ -174,8 +174,8 @@ void MementoApplication::setup()
 
     // A chip reset leaves the IO expander as it was, so the SD card may still be powered from an
     // interrupted wake. Display initialization switches it off, which is all a wake with nothing
-    // to do needs.
-    if (application_mode == ApplicationMode::SleepOnly)
+    // to do needs, except a power-on, which reads the saved interval.
+    if (application_mode == ApplicationMode::SleepOnly && !reads_saved_interval(wake_reason))
     {
         return;
     }
@@ -204,6 +204,7 @@ void MementoApplication::run()
         }
         case ApplicationMode::SleepOnly:
         {
+            load_saved_interval();
             break;
         }
     }
@@ -236,6 +237,17 @@ FrameState MementoApplication::load_frame_state()
     sleep_interval_seconds = state.interval_seconds;
 
     return state;
+}
+
+void MementoApplication::load_saved_interval()
+{
+    if (!reads_saved_interval(wake_reason) || !sd_card_manager.is_initialized())
+    {
+        return;
+    }
+
+    load_frame_state();
+    ESP_LOGI(tag, "power-on: sleeping the saved interval of %u s", sleep_interval_seconds);
 }
 
 void MementoApplication::run_cycle()
