@@ -52,6 +52,9 @@ THUMBNAIL_SIZE = (SIZE[0] // 2, SIZE[1] // 2)
 THUMBNAIL_QUALITY = 75
 # The device rejects larger uploads (max_thumbnail_size in thumbnail.hpp).
 THUMBNAIL_MAX_BYTES = 32 * 1024
+# Portal previews, matching the page: the display image pixel for pixel as a palette PNG. The
+# device rejects larger ones (max_preview_size in thumbnail.hpp).
+PREVIEW_MAX_BYTES = 128 * 1024
 
 # Test fixture layout.
 # Text color that stays readable on each bar, in PALETTE order.
@@ -109,6 +112,11 @@ def make_thumbnail(image: Image.Image) -> Image.Image:
     colour it shows from a distance.
     """
     return image.resize(THUMBNAIL_SIZE, Image.Resampling.BOX)
+
+
+def make_preview(image: Image.Image) -> Image.Image:
+    """Return the display image as palette indices, saved as the portal's photo-sheet preview."""
+    return image.quantize(palette=palette_image(), dither=Image.Dither.NONE)
 
 
 def image_id_from_path(source: Path) -> str:
@@ -281,6 +289,7 @@ def prepare_collection(
             make_thumbnail(image).save(
                 thumbs / f"{image_id}.jpg", format="JPEG", quality=THUMBNAIL_QUALITY
             )
+            make_preview(image).save(thumbs / f"{image_id}.png", format="PNG", optimize=True)
     except BaseException:
         # The output directory was created above, so removing it only discards partial output.
         shutil.rmtree(output)

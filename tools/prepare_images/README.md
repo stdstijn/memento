@@ -26,11 +26,13 @@ like the SD card:
 ```
 memento-card/memento/images/<id>.bmp
 memento-card/memento/thumbs/<id>.jpg
+memento-card/memento/thumbs/<id>.png
 ```
 
 Copy `images/` and `thumbs/` to `/memento/` on the card while the frame is off, or upload single
-BMPs through the portal (the page makes their thumbnails itself). The thumbnails (300x224 JPEGs
-of the dithered image) are only shown in the portal's photo list; the frame works without them.
+BMPs through the portal (the page makes their thumbnails and previews itself). The thumbnails
+(300x224 JPEGs of the dithered image) are shown in the portal's photo list, and the previews (the
+display image pixel for pixel as a palette PNG) in its photo sheet; the frame works without them.
 
 The id is the file name, lowercased, keeping only `a-z` and `0-9` (`IMG_1234.jpg` becomes
 `img1234`); an id longer than 16 characters or two photos with the same id are refused.

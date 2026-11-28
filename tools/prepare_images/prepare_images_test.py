@@ -20,6 +20,7 @@ from prepare_images import (
     MAX_IMAGES,
     NUMBER_CENTER,
     PALETTE,
+    PREVIEW_MAX_BYTES,
     SIZE,
     THUMBNAIL_MAX_BYTES,
     THUMBNAIL_SIZE,
@@ -57,6 +58,20 @@ class PreparationTests(unittest.TestCase):
 
     def thumbnail_path(self, image_id):
         return self.output / "memento" / "thumbs" / f"{image_id}.jpg"
+
+    def preview_path(self, image_id):
+        return self.output / "memento" / "thumbs" / f"{image_id}.png"
+
+    def assert_preview(self, path, display_path):
+        """Assert the file passes the device's preview check and shows the display BMP exactly."""
+        data = path.read_bytes()
+        self.assertLessEqual(len(data), PREVIEW_MAX_BYTES)
+        self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertEqual(data[-8:], b"IEND\xaeB`\x82")
+        with Image.open(path) as preview, Image.open(display_path) as display:
+            self.assertEqual(preview.format, "PNG")
+            self.assertEqual(preview.size, SIZE)
+            self.assertEqual(preview.convert("RGB").tobytes(), display.convert("RGB").tobytes())
 
     def assert_thumbnail(self, path):
         """Assert the file passes the device's thumbnail check and has the page's size."""
@@ -129,6 +144,13 @@ class PreparationTests(unittest.TestCase):
         )
         for image_id in ids:
             self.assert_thumbnail(self.thumbnail_path(image_id))
+
+    def test_every_image_gets_an_exact_preview_within_the_device_limit(self):
+        ids = prepare_collection(
+            [self.make_source("photo.png")], self.output, fixture=True, numbered=2
+        )
+        for image_id in ids:
+            self.assert_preview(self.preview_path(image_id), self.image_path(image_id))
 
     # --- Photos and ids --------------------------------------------------------------------
 
