@@ -1,4 +1,4 @@
-// Photo conversion without the DOM, so Node can test it (web/test/convert_test.js).
+// Photo conversion without the DOM, so Node can test it (web/convert_test.js).
 
 const PANEL_WIDTH = 600;
 const PANEL_HEIGHT = 448;

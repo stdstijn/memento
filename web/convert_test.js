@@ -1,4 +1,4 @@
-// Run with: node --test web/test/
+// Run with: node --test web/convert_test.js
 const test = require('node:test');
 const assert = require('node:assert');
 
