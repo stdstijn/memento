@@ -1,0 +1,354 @@
+# Memento: architecture
+
+How the firmware is built and why, for someone who knows embedded C++ but not this project.
+Anything not measured is marked *unverified*.
+
+## 1. Overview
+
+Memento is a battery-powered e-paper photo frame. It shows one photo from a shuffled collection,
+changes it on a slow timer or a button press, and sleeps in between. Photos are added through a web
+page that the frame serves itself (its own Wi-Fi network), so there is no app and no cloud.
+
+| Part | Notes |
+|---|---|
+| Board | Soldered Inkplate 6COLOR: ESP32 with PSRAM, 600 × 448 e-paper with 7 colors, no partial refresh |
+| Storage | microSD, FAT32 recommended (exFAT also works) |
+| Input | the board's wake button; a short and a long press are told apart by duration |
+| Power | Li-ion battery; the firmware only reads its voltage (uncalibrated) |
+| Stack | Arduino framework on PlatformIO (`espressif32@8.0.0`), InkplateLibrary 11.2.1, ETL, C++ gnu++20 |
+
+PlatformIO environments: `memento_app` (the firmware), `memento_poc` (a separate hardware bring-up
+program) and `native` (unit tests on the host).
+
+### What a wake does
+
+| Wake | Result |
+|---|---|
+| Power-on, reset button, watchdog reset, unknown | sleeps again; the panel is not changed |
+| Timer (default 6 h) | shows the next photo |
+| Button, short press | shows the next photo |
+| Button, held 3 s | after the release, starts the portal: Wi-Fi network and web page. The panel is not changed |
+
+- A refresh takes about 30 s and is the only thing that changes the panel.
+- Photos are shuffled with a shuffle bag: every photo once per round, then a new round.
+- On a button wake the frame shows a short message when the card or a photo cannot be read, or when
+  there are no photos yet.
+
+**The guaranteed-sleep rule.** Every wake ends in deep sleep and nothing may hang without the
+watchdog covering it. `MementoApplication::go_to_sleep` is the only function that enters deep sleep,
+and every error path returns to the code that calls it.
+
+### Repository layout
+
+| Path | Content |
+|---|---|
+| `src/` | entry points: `main.cpp` (firmware), `hardware_diagnostics.cpp` (bring-up) |
+| `lib/memento/application/` | wake flow, wake and error policy, portal and upload routes |
+| `lib/memento/{image,state,portal}_logic/`, `*_device/` | the domains: portable code and board-backed code |
+| `lib/memento/hardware/`, `core/` | board wrappers; types shared by two or more domains |
+| `web/` | the portal's browser code, embedded in the firmware |
+| `tools/prepare_images/` | PC tool that makes display-ready photos |
+| `test/` | native unit tests |
+| `hardware/case/` | printable case parts and the scripts that generate them |
+
+## 2. Architecture
+
+### 2.1 Domains and rules
+
+| Domain | Owns |
+|---|---|
+| **application** | coordinates the others; wake modes and their policy; watchdog and sleep; the portal routes |
+| **image** | the photo collection, shuffle bag and display BMP contract; scanning, loading and storing photos |
+| **state** | the on-card state record and its two-slot store |
+| **portal** | session end rules and `wifi.txt` parsing; the access point, DNS and web server |
+| **hardware** | wrappers for display, SD, power and watchdog, button and battery; knows nothing about photos or state |
+| **core** | only types used by at least two domains; no policy |
+| **web** | browser code; talks to the device only through the HTTP routes |
+
+- image, state and portal may use `hardware` and `core`, never each other; `hardware` may use only `core`.
+- The application is the only place that knows several domains. A library never decides what the
+  user sees.
+- `_logic` libraries have no Arduino or ESP-IDF calls and are tested on the host. The `native`
+  environment compiles an explicit source list in `platformio.ini`, so add a new portable source there.
+
+### 2.2 The wake flow
+
+`main.cpp` calls `setup()` and then `run()`; `run()` never returns.
+
+1. `setup()` reads the wake reason and, on a button wake, samples the press: short if released
+   before 3 s, long if still held.
+2. `mode_for_wake` picks the mode (2.3). A long press waits up to 10 s for the release.
+3. It arms the 120 s watchdog, initializes the display (no refresh) and, for the cycle and portal
+   modes, mounts the SD card. A failure of the watchdog or the display turns the wake into a
+   sleep-only wake.
+4. `run()` runs the mode, shows a problem message if the policy allows (2.5), and calls
+   `go_to_sleep`.
+5. `go_to_sleep` powers the SD card down, waits up to 60 s if the button is still held (a held
+   button would wake the chip at once), sets the timer and button wakes, disarms the watchdog and
+   enters deep sleep. The interval comes from the saved state, or the 6 h default.
+
+**Cycle:** load the state, list `/memento/images`, show the "no photos" message on a button wake if
+there are none, reconcile the state with the listing, draw the next photo from the shuffle bag,
+load the BMP and refresh the panel, then save the state. The state is saved only after the refresh
+succeeded; if the save fails it is only logged, and a later cycle may repeat the photo.
+
+**Portal:** check the card, remove stale upload files, list the images, arm the restart backstop,
+start the access point, DNS and web server, then loop: feed the watchdog, serve one DNS and one
+HTTP request, sample the button, ask whether the session ends. Afterwards stop Wi-Fi.
+
+### 2.3 Wake modes
+
+| Wake reason | Button | Mode |
+|---|---|---|
+| Timer | any | Cycle |
+| Button | short | Cycle |
+| Button | long | Portal |
+| Power-on, watchdog reset, unknown | any | Sleep only |
+
+`mode_for_wake` is a pure function with native tests. A software restart (including the restart
+backstop) counts as unknown, so it sleeps instead of resuming whatever was running.
+
+### 2.4 Safety nets
+
+| Net | Covers | How |
+|---|---|---|
+| Cycle watchdog | any hang in a wake | the ESP-IDF task watchdog, armed in `setup()` for 120 s with panic; the portal loop and the upload and photo routes feed it; a reset becomes a sleep-only wake |
+| Restart backstop | a portal loop that hangs | a one-shot timer of 35 min started before the portal; it restarts the chip |
+| Session limits | a portal left open | ends after 10 min without a request, 30 min in total, or a button press |
+| Release waits | a stuck button | 10 s at portal start; 60 s at sleep, then only the timer wake is armed |
+| One sleep function | a path that forgets to sleep | `go_to_sleep` is the only caller of deep sleep |
+
+A hung panel refresh waits on the library's busy pin without a timeout, so only the watchdog covers
+it; a new refresh path must run with the watchdog armed.
+
+### 2.5 Problems shown to the user
+
+The application classifies the failures a user can act on; the libraries keep returning `bool` or
+`etl::expected`. `FrameProblem` (`error_policy.hpp`) has four values: `CardUnreadable`,
+`PhotoUnreadable`, `PortalNoCard`, `PortalNoWifi`.
+
+- `should_show_problem` and `problem_lines` are pure and tested. A problem is shown only on a button
+  wake (a timer wake would replace the photo with text) and not again while it is still on the
+  panel. The text is at most three lines of 32 characters and never holds the Wi-Fi password.
+- The last problem and the wake it happened in are kept in ESP32 RTC memory: it survives deep sleep
+  and is lost on power loss. Whether it survives a watchdog reset is *unverified*.
+- A successful photo cycle clears the record; starting the portal clears a portal problem.
+- The portal shows the earlier problem as `last_problem` in `/api/status`.
+- A failed state save, a failed display and a watchdog recovery are not problems; they stay in the log.
+
+## 3. On-card formats
+
+Everything lives under `/memento/` on the card. There is no manifest or database: the files are the data.
+
+| Path | What |
+|---|---|
+| `images/<id>.bmp` | one photo; the files in this folder are the collection |
+| `images/<id>.tmp` | an upload in progress; never listed, removed at the next portal start |
+| `state_a.bin`, `state_b.bin` | the two slots of the state record |
+| `wifi.txt` | optional portal network name and password |
+
+Other files are ignored. A blank card works; the image folder is created. Deleting both state files
+only resets the shuffle progress.
+
+### 3.1 Photos
+
+- **Id:** the file name without `.bmp`, 1 to 16 characters from `[a-z0-9]`. Ids are sorted bytewise;
+  up to 1000 photos are used (the 1000 smallest ids if there are more).
+- **Listing** reads the folder, not the files. A damaged photo is found when it is shown.
+- **Display BMP:** pre-dithered, the device never converts. 600 × 448, 24-bit (B, G, R), bottom-up,
+  uncompressed, 54-byte header, no row padding, exactly 806,454 bytes. Every pixel must be one of
+  the seven panel colors: black `000000`, white `FFFFFF`, green `00FF00`, blue `0000FF`, red `FF0000`,
+  yellow `FFFF00`, orange `FF8000`. The full header rules are in `display_bmp.cpp`.
+
+### 3.2 The state record
+
+One 176-byte record, written alternately to two slots; integers are little-endian. The table is
+also in `state_codec.hpp`.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | magic `0x4D454D4F` |
+| 4 | 2 | version (currently 6) |
+| 6 | 2 | reserved (zero) |
+| 8 | 4 | sequence number |
+| 12 | 4 | interval seconds (0 means the 6 h default) |
+| 16 | 1 | low-battery hold (stored for the not yet implemented battery policy) |
+| 17 | 3 | reserved |
+| 20 | 17 | current image id (NUL terminated) |
+| 37 | 3 | reserved |
+| 40 | 125 | shown images: one bit per sorted photo index |
+| 165 | 3 | reserved |
+| 168 | 4 | collection fingerprint |
+| 172 | 4 | CRC-32 of bytes 0 to 171 |
+
+- **Fingerprint:** a CRC-32 of the sorted ids. Progress refers to photos by sorted index, so on a
+  mismatch (a file added or removed on a PC) the round restarts once. The portal updates the bits and
+  the fingerprint together when it adds or deletes a photo, so its changes keep the round.
+- **Load:** if both slots are valid the newer sequence number wins; if one is valid it is used; if
+  none is valid the defaults are used (nothing shown, 6 h).
+- **Save:** write the missing, invalid or older slot with the next sequence number, sync, read it back
+  and verify. A power loss mid-write damages at most that slot. The panel and the state cannot be
+  updated atomically: a loss between the refresh and the save shows a photo again later.
+- **Versions:** another version is rejected and the state resets; there is no migration.
+
+### 3.3 `wifi.txt`
+
+Optional; replaces the portal's default network name and password. The firmware never writes it.
+
+```
+NetworkName
+password123
+```
+
+Line 1 is the name (1 to 32 bytes), line 2 the password (8 to 63 printable ASCII characters). LF or
+CRLF endings and a byte-order mark are accepted. A missing, oversized (over 128 bytes) or invalid
+file makes the portal use the firmware defaults and logs why. The password is never logged or shown.
+
+## 4. The portal
+
+A Wi-Fi access point, a DNS server and a small web server that run only during a portal session.
+The page and its scripts are embedded in the firmware; photo conversion happens in the browser.
+
+### 4.1 Network
+
+- WPA2 access point at `4.3.2.1`, with the credentials from `wifi.txt` or the firmware defaults.
+- DNS answers every name with that address. The page is at `http://memento.home.arpa/`; any other
+  path redirects there, which makes a phone offer a sign-in pop-up. The Android pop-up cannot pick
+  files, so the page tells the user to open the address in a normal browser.
+- `web/` files are embedded with `board_build.embed_files` and sent from flash with `no-store`.
+  Nothing is loaded from outside.
+- The WPA2 password is the only protection: no HTTPS, no login.
+
+### 4.2 Routes
+
+| Route | Purpose |
+|---|---|
+| `GET /` and `/portal.js`, `/convert.js`, `/editor.js` | the page and its scripts |
+| `GET /api/images` | JSON array of the sorted ids |
+| `GET /api/status` | JSON: `count`, `max`, `shown`, `interval_seconds`, `battery_mv`, `sd_free_bytes`, `last_problem`, `current` (the photo on the panel) |
+| `GET /images/<id>.bmp` | the display BMP |
+| `DELETE /api/images/<id>` | removes a photo and updates the state |
+| `POST /api/images` | uploads one display BMP (multipart) |
+| anything else | 302 redirect to the page |
+
+Errors are plain text with a status code (400, 404, 409, 507, 500). Every route registers through
+`CaptivePortal::on`, which records the request time for the idle exit. Deleting the last photo is
+allowed.
+
+### 4.3 Uploads
+
+The device converts nothing. The file name must be `<id>.bmp` with an unused valid id and the
+collection must not be full. The body is written to `<id>.tmp`; at the end the whole file is read back
+and checked (size, header, every pixel), then renamed to `<id>.bmp`. A failure removes the temp file,
+so a half-written photo never appears. The state is then updated so the shuffle round continues. The
+server handles one request at a time, so a stalled upload ends in a watchdog reset, which was accepted
+because the frame then sleeps and the temp file is removed at the next portal start.
+
+### 4.4 Conversion in the browser
+
+`web/convert.js` (no DOM, tested in Node) and `web/editor.js`: the photo is decoded with its EXIF
+orientation, drawn on a 600 × 448 canvas with Fit, Fill, zoom and drag, dithered to the seven panel
+colors with serpentine Floyd-Steinberg, and encoded as a display BMP. The preview shows the dithered
+result, so it is exactly what the panel will show. Converted photos are named by the upload time in
+base 36, so newer photos sort last. Photos can also be made on a PC with `tools/prepare_images` and
+uploaded or copied to the card.
+
+### 4.5 Session limits
+
+A session ends on the first of: a button press, 30 min after the start, or 10 min without an HTTP
+request. Every request that reaches a route counts as activity, including captive-portal probes and
+upload chunks, so a laptop that probes every few seconds keeps the idle timer from expiring and the
+session then ends only on a press or the 30 min cap.
+
+## 5. Decisions
+
+| Decision | Why |
+|---|---|
+| The files on the card are the collection; no manifest or index | A manifest and the files drifted apart, and an index-and-cache design was too big to review. Listing the folder is cheap next to the photo load and the refresh |
+| State on the SD card in two checksummed slots, not NVS | It must survive power loss, the card is needed anyway, and a loss mid-write damages at most one slot |
+| Shuffle bag | A random pick per wake repeats photos too often with a small collection |
+| Progress resets when the file set changes; the portal keeps it | Progress is by sorted index, so it is only valid for one file set |
+| No state migration | Nothing is released yet; the format may change |
+| Display-ready BMPs, converted in the browser | The preview is the exact stored file, the device needs no image decoder, and an upload takes a few seconds. It replaced an earlier plan to convert on the device |
+| The wake timer is the ESP32 deep-sleep timer | No time synchronization is needed. The cost: an absolute schedule is lost after power loss |
+| One button, told apart by press duration | No extra hardware |
+| A captive portal instead of an app | Nothing to build or install; any browser works |
+| Access point at `4.3.2.1`, page at `memento.home.arpa` | Android sent no captive-portal probe at the private default `192.168.4.1`; `home.arpa` is reserved for home networks and not forced to HTTPS |
+| Default credentials in the firmware, optional `wifi.txt`, never written by the device | Changeable without reflashing; deleting the file is the recovery; security is deliberately light |
+| No panel message when the portal starts | A refresh takes too long; the Wi-Fi network appearing is the signal. A failed start is the exception (2.5) |
+| Sleep-only wakes still initialize the display | A reset can leave the SD card powered; initialization switches it off |
+| Problems are shown on button wakes only; the record is in RTC memory | A timer wake would replace a decorative photo with text; the card may be the failing part, so nothing is written to it |
+| Arduino framework with the Inkplate library, not the ESP-IDF component | Better maintained, and it wraps the board's peripherals |
+| The platform is pinned (`espressif32@8.0.0`) | It no longer follows the global install; the newer framework starts the task watchdog itself, so the firmware reconfigures it |
+| Not built: OTA, HTTPS, accounts, thumbnails, a settings page, keeping originals | Not needed while USB flashing and a plain card are available |
+
+## 6. Build, test and verify
+
+```sh
+pio test -e native                 # unit tests on the host
+pio run -e memento_app             # firmware
+pio run -e memento_poc             # hardware bring-up firmware
+pio run -e memento_app -t upload   # flash the firmware
+pio device monitor -b 115200       # logs
+node --check web/portal.js         # syntax of the page code
+node --test web/convert_test.js    # converter tests
+```
+
+Run the `pio` commands one after another: the environments share build metadata. A new source in
+`src/` or in the native test build must be added to that environment's `build_src_filter` in
+`platformio.ini`. Changes to `web/` need a firmware rebuild, because the files are embedded.
+
+| Suite | What it covers |
+|---|---|
+| Native (Unity, in `test/`) | the `_logic` libraries, `mode_for_wake` and the error policy |
+| Node (`web/convert_test.js`) | placement, dithering and BMP encoding of `web/convert.js` |
+| `tools/prepare_images` | the PC tool; `python -m unittest discover -p "*_test.py"` and Ruff, inside its virtual environment |
+
+The device libraries, the hardware wrappers, the portal routes and the page behavior (`portal.js`,
+`editor.js`) are not unit-tested: they need the board or a browser.
+
+**Test-only build flags**, set per build and not meant for normal use:
+`PLATFORMIO_BUILD_FLAGS=-DMEMENTO_CYCLE_TEST_INTERVAL_SECONDS=60` makes the timer wake every 60 s,
+and `-DMEMENTO_WATCHDOG_TEST` hangs the cycle on purpose to test watchdog recovery. Flash the normal
+build afterwards.
+
+**On the board.** After a change to the firmware the maintainer runs checks on the board and judges
+them by the serial log. They cover watchdog recovery, a broken photo file, state-slot recovery,
+adding and removing photos with the progress kept, a held button at sleep, a full portal session
+from a phone or laptop, and the problem messages (card removed, broken photo, portal without a
+card). These checks are kept outside the repository.
+
+## 7. Limits and known issues
+
+**Limits**
+
+- The panel has no partial refresh: every change takes about 30 s, and nothing else can use the
+  panel meanwhile.
+- The portal serves one request at a time. A client that stalls mid-upload ends in a watchdog reset
+  (the frame then sleeps), and a laptop that keeps probing keeps the session open until the 30 min cap.
+- Up to 1000 photos with ids of at most 16 characters. More than that needs an index file.
+- The interval is the 6 h default; nothing in the portal changes it, and there are no thumbnails.
+- The battery voltage is read but not calibrated, the low-battery hold is not implemented (the state
+  record only reserves its flag), and the sleep current has not been measured.
+- A failed state save is only logged, so the user sees nothing: the photo is shown, but the progress
+  is not kept and a later cycle may repeat it.
+- The state and the photos live on a FAT-family filesystem without a journal, so a power loss during
+  a write can still corrupt the card; the two state slots only limit the damage to the state.
+  exFAT works, but its behavior on power loss is unmeasured.
+- There is no HTTPS or login; the WPA2 password protects the portal.
+
+**Unverified**
+
+- Whether the problem record in RTC memory survives a watchdog reset.
+- The `PortalNoWifi` message and the portal's temp-file and listing failures: they cannot be
+  provoked on a working board.
+- Waking on the button's release to avoid the 60 s wait at sleep (it needs wake-on-high with this
+  button circuit).
+
+**Harmless log lines**
+
+- `netstack cb reg failed` when Wi-Fi is turned off at the end of a portal session: Wi-Fi turns off
+  and the frame sleeps normally.
+- The task watchdog's own panic line carries a timestamp that is off by about a tenth; the
+  application's clock is right.
+- `Bus already started in Master Mode` warnings from the display library at start.
