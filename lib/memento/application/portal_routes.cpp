@@ -69,7 +69,8 @@ PortalRoutes::PortalRoutes(
       battery_monitor(battery_monitor),
       power_manager(power_manager),
       earlier_problem(earlier_problem),
-      upload_route(captive_portal, image_collection, state_store, sd_card_manager, power_manager)
+      upload_route(captive_portal, image_collection, state_store, sd_card_manager, power_manager),
+      thumbnail_store(sd_card_manager)
 {
 }
 
@@ -303,6 +304,7 @@ void PortalRoutes::delete_image()
         server.send(http_internal_error, text_content_type, "photo file could not be removed");
         return;
     }
+    thumbnail_store.remove(id);
 
     ImageStore image_store(image_collection);
     if (!image_store.delete_image(id, state))

@@ -8,6 +8,7 @@
 #include "power_manager.hpp"
 #include "sd_card_manager.hpp"
 #include "state_store.hpp"
+#include "thumbnail_store.hpp"
 #include "upload_route.hpp"
 
 #include <etl/optional.h>
@@ -47,7 +48,7 @@ private:
 
     // Removes the file first, then updates and saves the state. A failure before the file is gone
     // leaves both untouched; a failed save leaves a fingerprint mismatch, so the next wake resets
-    // the round once instead of showing a missing photo.
+    // the round once instead of showing a missing photo. The thumbnail goes too, best effort.
     void delete_image();
 
     // Counts the free clusters and logs how long that took; nullopt when the card reports an error.
@@ -63,6 +64,7 @@ private:
     const FrameProblem& earlier_problem;
 
     UploadRoute upload_route;
+    ThumbnailStore thumbnail_store;
 };
 
 } // namespace memento
