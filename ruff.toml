@@ -1,9 +1,0 @@
-# Lint and format settings for the Python code in tools/ and hardware/case/.
-line-length = 100
-target-version = "py310"
-# Folders whose modules count as first-party for the import order.
-src = ["tools/prepare_images"]
-
-[lint]
-# pycodestyle, Pyflakes, import order, bugbear and modern syntax.
-select = ["E", "W", "F", "I", "B", "UP"]

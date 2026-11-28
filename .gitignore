@@ -10,7 +10,6 @@
 # Python tools: virtual environments and caches
 .venv/
 __pycache__/
-.ruff_cache/
 
 # Case: inputs from Soldered (download them, see hardware/case/README.md)
 /hardware/case/Soldered Inkplate*.step

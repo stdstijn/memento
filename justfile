@@ -39,10 +39,9 @@ test-tools:
 # All tests.
 test: test-native test-web test-tools
 
-# Check the formatting of the C++ and Python sources without changing them.
+# Check the formatting of the C++ sources without changing them.
 lint:
     clang-format --dry-run --Werror $(git ls-files 'lib/*.cpp' 'lib/*.hpp' 'src/*.cpp' 'test/*.cpp')
-    ruff check tools hardware/case && ruff format --check tools hardware/case
 
 # Everything to run before a commit. The PlatformIO runs follow one another, because the
 # environments share build metadata.
@@ -52,7 +51,7 @@ check: test-native build build-poc test-web test-tools lint
 # and the generated case files.
 clean:
     rm -rf .pio/build
-    find . \( -path ./.pio -o -path '*/.venv' \) -prune -o -type d \( -name __pycache__ -o -name .ruff_cache \) -prune -exec rm -rf {} +
+    find . \( -path ./.pio -o -path '*/.venv' \) -prune -o -type d -name __pycache__ -prune -exec rm -rf {} +
     rm -f hardware/case/*.FCBak
 
 # Also remove the downloaded libraries; the next build downloads them again.

@@ -304,7 +304,7 @@ after another: the environments share build metadata. A new source in
 |---|---|
 | Native (Unity, in `test/`) | the `_logic` libraries, `mode_for_wake` and the error policy |
 | Node (`web/convert_test.js`) | placement, dithering and BMP encoding of `web/convert.js` |
-| `tools/prepare_images` | the PC tool; `python -m unittest discover -p "*_test.py"` inside its virtual environment, and Ruff for lint and format |
+| `tools/prepare_images` | the PC tool; `python -m unittest discover -p "*_test.py"` inside its virtual environment |
 
 The device libraries, the hardware wrappers, the portal routes and the page behavior (`portal.js`,
 `editor.js`) are not unit-tested: they need the board or a browser.

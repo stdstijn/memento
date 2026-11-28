@@ -46,9 +46,4 @@ shuffle order.
 
 ```sh
 .venv/bin/python -m unittest discover -p "*_test.py"   # tests
-ruff check .                                            # lint
-ruff format .                                           # format
 ```
-
-[Ruff](https://docs.astral.sh/ruff/) is a system tool, not part of the virtual environment; its
-settings are in `ruff.toml` at the repository root.
