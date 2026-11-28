@@ -21,7 +21,11 @@ using ShownImages = etl::bitset<max_images>;
 
 struct FrameState
 {
+    // The photo currently onb display.
     ImageId current_image_id;
+    // The photo the next cycle shows instead of drawing one; empty when none was picked.
+    ImageId next_image_id;
+
     ShownImages shown_images;
 
     std::uint32_t interval_seconds = default_interval_seconds;

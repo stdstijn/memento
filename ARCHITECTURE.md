@@ -168,13 +168,13 @@ the first thumbnail upload. Deleting both state files only resets the shuffle pr
 
 ### 3.2 The state record
 
-One 176-byte record, written alternately to two slots; integers are little-endian. The table is
+One 196-byte record, written alternately to two slots; integers are little-endian. The table is
 also in `state_codec.hpp`.
 
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 4 | magic `0x4D454D4F` |
-| 4 | 2 | version (currently 6) |
+| 4 | 2 | version (currently 7) |
 | 6 | 2 | reserved (zero) |
 | 8 | 4 | sequence number |
 | 12 | 4 | interval seconds (0 means the 6 h default) |
@@ -182,16 +182,19 @@ also in `state_codec.hpp`.
 | 17 | 3 | reserved |
 | 20 | 17 | current image id (NUL terminated) |
 | 37 | 3 | reserved |
-| 40 | 125 | shown images: one bit per sorted photo index |
-| 165 | 3 | reserved |
-| 168 | 4 | collection fingerprint |
-| 172 | 4 | CRC-32 of bytes 0 to 171 |
+| 40 | 17 | next image id (NUL terminated; empty when none was picked) |
+| 57 | 3 | reserved |
+| 60 | 125 | shown images: one bit per sorted photo index |
+| 185 | 3 | reserved |
+| 188 | 4 | collection fingerprint |
+| 192 | 4 | CRC-32 of bytes 0 to 191 |
 
 - **Fingerprint:** a CRC-32 of the sorted ids. Progress refers to photos by sorted index, so on a
   mismatch (a file added or removed on a PC) the round restarts once. The portal updates the bits and
   the fingerprint together when it adds or deletes a photo, so its changes keep the round.
 - **Load:** if both slots are valid the newer sequence number wins; if one is valid it is used; if
-  none is valid the defaults are used (nothing shown, 6 h).
+  none is valid the defaults are used (nothing shown, 6 h). A record of an older version or size
+  counts as invalid, so a firmware with a new version starts once from the defaults.
 - **Save:** write the missing, invalid or older slot with the next sequence number, sync, read it back
   and verify. A power loss mid-write damages at most that slot. The panel and the state cannot be
   updated atomically: a loss between the refresh and the save shows a photo again later.

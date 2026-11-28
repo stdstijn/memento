@@ -36,6 +36,9 @@ struct StoredState
     StoredImageId current_image_id{}; // NUL terminated, zero padded
     ReservedBytes<3> reserved_after_image_id{};
 
+    StoredImageId next_image_id{}; // NUL terminated, zero padded; empty for none
+    ReservedBytes<3> reserved_after_next_image_id{};
+
     StoredShownImages shown_images{}; // bit i = byte i/8, bit i%8
     ReservedBytes<3> reserved_after_shown_images{};
 
@@ -77,6 +80,10 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
     writer.write_unchecked(
         record.reserved_after_image_id.data(),
         record.reserved_after_image_id.size());
+    writer.write_unchecked(record.next_image_id.data(), record.next_image_id.size());
+    writer.write_unchecked(
+        record.reserved_after_next_image_id.data(),
+        record.reserved_after_next_image_id.size());
     writer.write_unchecked(record.shown_images.data(), record.shown_images.size());
     writer.write_unchecked(
         record.reserved_after_shown_images.data(),
@@ -114,6 +121,8 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
 
     read_array(record.current_image_id);
     read_array(record.reserved_after_image_id);
+    read_array(record.next_image_id);
+    read_array(record.reserved_after_next_image_id);
     read_array(record.shown_images);
     read_array(record.reserved_after_shown_images);
     record.collection_fingerprint = reader.read_unchecked<std::uint32_t>();
@@ -166,6 +175,7 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
     record.low_battery_hold = state.low_battery_hold;
 
     etl::ranges::copy(state.current_image_id, record.current_image_id.begin());
+    etl::ranges::copy(state.next_image_id, record.next_image_id.begin());
 
     record.shown_images = pack_bits(state.shown_images);
 
@@ -183,6 +193,7 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
     state.low_battery_hold = record.low_battery_hold != 0;
 
     state.current_image_id.assign(record.current_image_id.data());
+    state.next_image_id.assign(record.next_image_id.data());
 
     state.shown_images = unpack_bits(record.shown_images);
 
@@ -200,13 +211,15 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
         etl::ranges::all_of(record.reserved_after_version, is_zero) &&
         etl::ranges::all_of(record.reserved_after_battery_hold, is_zero) &&
         etl::ranges::all_of(record.reserved_after_image_id, is_zero) &&
+        etl::ranges::all_of(record.reserved_after_next_image_id, is_zero) &&
         etl::ranges::all_of(record.reserved_after_shown_images, is_zero);
 
     const bool flag_is_boolean = record.low_battery_hold <= 1;
 
-    const bool image_id_is_terminated = record.current_image_id.back() == '\0';
+    const bool image_ids_are_terminated =
+        record.current_image_id.back() == '\0' && record.next_image_id.back() == '\0';
 
-    return reserved_are_zero && flag_is_boolean && image_id_is_terminated;
+    return reserved_are_zero && flag_is_boolean && image_ids_are_terminated;
 }
 
 } // namespace

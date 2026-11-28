@@ -81,6 +81,7 @@ void test_state_codec_round_trips_and_uses_documented_layout()
 {
     memento::FrameState original;
     original.current_image_id = "holiday_01";
+    original.next_image_id = "garden_02";
     original.interval_seconds = 12345;
     original.sequence_number = 0x12345678U;
     original.collection_fingerprint = 0x89ABCDEFU;
@@ -90,14 +91,14 @@ void test_state_codec_round_trips_and_uses_documented_layout()
 
     const memento::EncodedState encoded = memento::encode_state(original);
 
-    TEST_ASSERT_EQUAL_UINT32(176, encoded.size());
+    TEST_ASSERT_EQUAL_UINT32(196, encoded.size());
 
     TEST_ASSERT_EQUAL_UINT8(0x4F, encoded[0]);
     TEST_ASSERT_EQUAL_UINT8(0x4D, encoded[1]);
     TEST_ASSERT_EQUAL_UINT8(0x45, encoded[2]);
     TEST_ASSERT_EQUAL_UINT8(0x4D, encoded[3]);
 
-    TEST_ASSERT_EQUAL_UINT8(6, encoded[4]);
+    TEST_ASSERT_EQUAL_UINT8(7, encoded[4]);
     TEST_ASSERT_EQUAL_UINT8(0, encoded[5]);
 
     TEST_ASSERT_EQUAL_UINT8(0x78, encoded[8]);
@@ -110,21 +111,24 @@ void test_state_codec_round_trips_and_uses_documented_layout()
 
     TEST_ASSERT_EQUAL_UINT8(1, encoded[16]);
     TEST_ASSERT_EQUAL_UINT8('h', encoded[20]);
-    TEST_ASSERT_EQUAL_UINT8(0x81, encoded[40]);
+    TEST_ASSERT_EQUAL_UINT8('g', encoded[40]);
+    TEST_ASSERT_EQUAL_UINT8(0, encoded[49]);
+    TEST_ASSERT_EQUAL_UINT8(0x81, encoded[60]);
 
-    TEST_ASSERT_EQUAL_UINT8(0xEF, encoded[168]);
-    TEST_ASSERT_EQUAL_UINT8(0xCD, encoded[169]);
-    TEST_ASSERT_EQUAL_UINT8(0xAB, encoded[170]);
-    TEST_ASSERT_EQUAL_UINT8(0x89, encoded[171]);
+    TEST_ASSERT_EQUAL_UINT8(0xEF, encoded[188]);
+    TEST_ASSERT_EQUAL_UINT8(0xCD, encoded[189]);
+    TEST_ASSERT_EQUAL_UINT8(0xAB, encoded[190]);
+    TEST_ASSERT_EQUAL_UINT8(0x89, encoded[191]);
 
     TEST_ASSERT_EQUAL_UINT32(
-        calculate_standard_crc32(encoded.data(), 172),
+        calculate_standard_crc32(encoded.data(), 192),
         get_stored_checksum(encoded));
 
     const auto decoded = memento::decode_state(encoded);
     TEST_ASSERT_TRUE(decoded.has_value());
 
     TEST_ASSERT_EQUAL_STRING(original.current_image_id.c_str(), decoded->current_image_id.c_str());
+    TEST_ASSERT_EQUAL_STRING(original.next_image_id.c_str(), decoded->next_image_id.c_str());
     TEST_ASSERT_EQUAL_UINT32(original.interval_seconds, decoded->interval_seconds);
     TEST_ASSERT_EQUAL_UINT32(original.sequence_number, decoded->sequence_number);
     TEST_ASSERT_EQUAL_UINT32(original.collection_fingerprint, decoded->collection_fingerprint);
@@ -168,12 +172,14 @@ void test_state_codec_round_trips_empty_and_maximum_length_ids()
 
     TEST_ASSERT_TRUE(decoded_empty.has_value());
     TEST_ASSERT_TRUE(decoded_empty->current_image_id.empty());
+    TEST_ASSERT_TRUE(decoded_empty->next_image_id.empty());
 
     memento::FrameState maximum_id_state;
 
     for (std::size_t index = 0; index < memento::max_image_id_length; ++index)
     {
         maximum_id_state.current_image_id.push_back('x');
+        maximum_id_state.next_image_id.push_back('y');
     }
 
     const auto decoded_maximum = memento::decode_state(memento::encode_state(maximum_id_state));
@@ -186,6 +192,9 @@ void test_state_codec_round_trips_empty_and_maximum_length_ids()
     TEST_ASSERT_EQUAL_STRING(
         maximum_id_state.current_image_id.c_str(),
         decoded_maximum->current_image_id.c_str());
+    TEST_ASSERT_EQUAL_STRING(
+        maximum_id_state.next_image_id.c_str(),
+        decoded_maximum->next_image_id.c_str());
 }
 
 void test_state_codec_rejects_invalid_records()
@@ -201,6 +210,12 @@ void test_state_codec_rejects_invalid_records()
     old_version[4] = 2;
     rewrite_checksum(old_version);
     TEST_ASSERT_TRUE(has_decode_error(old_version, "UnsupportedVersion"));
+
+    // A version 6 record (before next_image_id) resets to defaults like any older one.
+    auto previous_version = valid;
+    previous_version[4] = 6;
+    rewrite_checksum(previous_version);
+    TEST_ASSERT_TRUE(has_decode_error(previous_version, "UnsupportedVersion"));
 
     auto bad_checksum = valid;
     bad_checksum[20] ^= 0x01;
@@ -226,8 +241,13 @@ void test_state_codec_rejects_invalid_records()
     rewrite_checksum(invalid_reserved_after_image_id);
     TEST_ASSERT_TRUE(has_decode_error(invalid_reserved_after_image_id, "InvalidField"));
 
+    auto invalid_reserved_after_next_image_id = valid;
+    invalid_reserved_after_next_image_id[57] = 1;
+    rewrite_checksum(invalid_reserved_after_next_image_id);
+    TEST_ASSERT_TRUE(has_decode_error(invalid_reserved_after_next_image_id, "InvalidField"));
+
     auto invalid_reserved_after_shown_images = valid;
-    invalid_reserved_after_shown_images[165] = 1;
+    invalid_reserved_after_shown_images[185] = 1;
     rewrite_checksum(invalid_reserved_after_shown_images);
     TEST_ASSERT_TRUE(has_decode_error(invalid_reserved_after_shown_images, "InvalidField"));
 
@@ -243,6 +263,14 @@ void test_state_codec_rejects_invalid_records()
     }
     rewrite_checksum(unterminated_image_id);
     TEST_ASSERT_TRUE(has_decode_error(unterminated_image_id, "InvalidField"));
+
+    auto unterminated_next_image_id = valid;
+    for (std::size_t index = 40; index < 57; ++index)
+    {
+        unterminated_next_image_id[index] = 'x';
+    }
+    rewrite_checksum(unterminated_next_image_id);
+    TEST_ASSERT_TRUE(has_decode_error(unterminated_next_image_id, "InvalidField"));
 }
 
 void test_state_codec_accepts_nonzero_padding_before_final_nul()
