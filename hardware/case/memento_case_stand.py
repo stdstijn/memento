@@ -14,7 +14,8 @@ easel outline: no supports, and the leg is loaded along the layer lines.
 Screws: self-tap M3x6 button heads into the Ø2.5 holes until the head is STANDOFF above the
 plate (= the floor thickness + a little play).
 
-Run:   freecadcmd memento_case_stand.py   (after memento_case.py: it reads part_back_shell.step and part_bezel.step)
+Run:   freecadcmd memento_case_stand.py
+Run it after memento_case.py: it reads part_back_shell.step and part_bezel.step.
 Coordinate frame = official Case.step: x right, y up (seen from the front), z toward the viewer.
 """
 
@@ -161,7 +162,7 @@ def build_screws(lock_y):
 
 
 def desk_box(thick, length=150.0, width=220.0):
-    """Box lying under the desk plane (local: y along the desk, z up), placed in case coordinates."""
+    """Box under the desk plane (local: y along the desk, z up), placed in case coordinates."""
     box = Part.makeBox(width, length, thick, V(-width / 2.0, -25, -thick))
     pl = App.Placement(V(0, REAR_EDGE[0], REAR_EDGE[1]), App.Rotation(V(1, 0, 0), -(90.0 - TILT)))
     return moved(box, pl)
@@ -201,10 +202,13 @@ def main():
     desk = build_desk()
 
     log(
-        f"Stand: {WIDTH:.0f} mm wide, plate {PLATE_Y[1] - PLATE_Y[0]:.0f} x {PLATE_T:.0f} mm, tilt {TILT:.0f} deg, foot {FOOT_DIST:.0f} mm behind the rear edge"
+        f"Stand: {WIDTH:.0f} mm wide, "
+        f"plate {PLATE_Y[1] - PLATE_Y[0]:.0f} x {PLATE_T:.0f} mm, tilt {TILT:.0f} deg, "
+        f"foot {FOOT_DIST:.0f} mm behind the rear edge"
     )
     log(
-        f"Screws: 2x M3x{SCREW_L:.0f} button head (ISO 7380) at x {KEYHOLES_X}, y {LOCK_Y:.1f} (locked) / {KEYHOLE_ENTRY_Y:.1f} (entry), head underside "
+        f"Screws: 2x M3x{SCREW_L:.0f} button head (ISO 7380) at x {KEYHOLES_X}, "
+        f"y {LOCK_Y:.1f} (locked) / {KEYHOLE_ENTRY_Y:.1f} (entry), head underside "
         f"{STANDOFF:.1f} mm above the plate, engagement {SCREW_L - STANDOFF:.1f} mm"
     )
 
@@ -216,12 +220,15 @@ def main():
     check("Screws@in", screws_entry, [("Back_shell", back)])
     head_top = STANDOFF + HEAD_H
     log(
-        f"  head in pocket: {STANDOFF - KEYHOLE_FLOOR:.2f} mm to the floor, {POCKET_TOP_Z - head_top:.2f} mm to the pocket roof; shank D{SCREW_D:.1f} in the D3.5 slot end"
+        f"  head in pocket: {STANDOFF - KEYHOLE_FLOOR:.2f} mm to the floor, "
+        f"{POCKET_TOP_Z - head_top:.2f} mm to the pocket roof; "
+        f"shank D{SCREW_D:.1f} in the D3.5 slot end"
     )
     low = min(height(v.Point.y, v.Point.z) for v in stand.Vertexes)
     frame_low = min(height(v.Point.y, v.Point.z) for v in back.Vertexes)
     log(
-        f"  lowest stand point {low:.2f} mm above the desk (leg end on the desk = 0), lowest frame point {frame_low:.2f} mm"
+        f"  lowest stand point {low:.2f} mm above the desk (leg end on the desk = 0), "
+        f"lowest frame point {frame_low:.2f} mm"
     )
     if low < -0.01 or frame_low < -0.05:
         FAILS.append("something is below the desk")
@@ -240,14 +247,20 @@ def main():
     # horizontal position along the desk (positive = behind the rear edge)
     s_com = (cy - REAR_EDGE[0]) * ALONG[0] + (cz - REAR_EDGE[1]) * ALONG[1]
     on_desk = [v.Point for v in stand.Vertexes if abs(height(v.Point.y, v.Point.z)) < 0.01]
-    s_of = lambda p: (p.y - REAR_EDGE[0]) * ALONG[0] + (p.z - REAR_EDGE[1]) * ALONG[1]
+
+    def s_of(point):
+        return (point.y - REAR_EDGE[0]) * ALONG[0] + (point.z - REAR_EDGE[1]) * ALONG[1]
+
     foot_front, foot_back = min(s_of(p) for p in on_desk), max(s_of(p) for p in on_desk)
     log(
-        f"Foot: leg end cut flat on the desk, contact {foot_front:.1f}..{foot_back:.1f} mm behind the rear edge ({foot_back - foot_front:.1f} mm deep, {WIDTH:.0f} mm wide)"
+        "Foot: leg end cut flat on the desk, "
+        f"contact {foot_front:.1f}..{foot_back:.1f} mm behind the rear edge "
+        f"({foot_back - foot_front:.1f} mm deep, {WIDTH:.0f} mm wide)"
     )
     log("")
     log(
-        f"Stability: frame mass ~{m / 1000.0:.0f} g (estimate), centre of mass y {cy:.1f} z {cz:.1f}"
+        f"Stability: frame mass ~{m / 1000.0:.0f} g (estimate), "
+        f"centre of mass y {cy:.1f} z {cz:.1f}"
     )
     log(
         f"  centre of mass {s_com:.1f} mm behind the rear bottom edge (> 0: leans on the stand), "
@@ -257,7 +270,10 @@ def main():
         FAILS.append(f"frame barely leans on the stand ({s_com:.1f} mm)")
 
     # ---- exports
-    out = lambda n: os.path.join(here(), n)
+
+    def out(name):
+        return os.path.join(here(), name)
+
     p = moved(stand, App.Placement(V(), App.Rotation(V(0, 1, 0), -90)))  # width (x) -> up
     bb = p.BoundBox
     p = moved(p, App.Placement(V(-bb.Center.x, -bb.Center.y, -bb.ZMin), App.Rotation()))
