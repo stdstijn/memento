@@ -13,6 +13,7 @@ constexpr etl::string_view display_image_extension{".bmp"};
 constexpr etl::string_view upload_temp_extension{".tmp"};
 constexpr etl::string_view thumbnail_directory{"/memento/thumbs/"};
 constexpr etl::string_view thumbnail_extension{".jpg"};
+constexpr etl::string_view preview_extension{".png"};
 
 static_assert(
     display_image_directory.size() + max_image_id_length + display_image_extension.size() <=
@@ -26,6 +27,10 @@ static_assert(
     thumbnail_directory.size() + max_image_id_length + thumbnail_extension.size() <=
         max_image_path_length,
     "thumbnail path does not fit in ImagePath");
+static_assert(
+    thumbnail_directory.size() + max_image_id_length + preview_extension.size() <=
+        max_image_path_length,
+    "preview path does not fit in ImagePath");
 static_assert(
     thumbnail_directory.size() + max_image_id_length + upload_temp_extension.size() <=
         max_image_path_length,
@@ -112,6 +117,11 @@ etl::optional<ImageId> image_id_from_upload_temp_file_name(etl::string_view file
 ImagePath thumbnail_path(etl::string_view id)
 {
     return make_path(thumbnail_directory, id, thumbnail_extension);
+}
+
+ImagePath preview_path(etl::string_view id)
+{
+    return make_path(thumbnail_directory, id, preview_extension);
 }
 
 ImagePath thumbnail_temp_path(etl::string_view id)

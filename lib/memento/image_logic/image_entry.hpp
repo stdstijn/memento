@@ -42,7 +42,10 @@ struct ImageEntry
 // Thumbnails are not part of the collection; their paths are derived from the photo's id.
 [[nodiscard]] ImagePath thumbnail_path(etl::string_view id);
 
-// A thumbnail upload is written here first and renamed to the thumbnail path once it is valid.
+// The photo's preview lives next to its thumbnail; also derived from the id.
+[[nodiscard]] ImagePath preview_path(etl::string_view id);
+
+// A thumbnail or preview upload is written here first and renamed to its path once it is valid.
 [[nodiscard]] ImagePath thumbnail_temp_path(etl::string_view id);
 
 // Returns the id of a thumbnail file name ("<id>.jpg"), or nullopt for any other name.

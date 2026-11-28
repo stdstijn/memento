@@ -94,6 +94,7 @@ void test_upload_temp_file_names_map_to_ids()
 void test_thumbnail_paths_are_derived_from_ids()
 {
     TEST_ASSERT_EQUAL_STRING("/memento/thumbs/abc01.jpg", memento::thumbnail_path("abc01").c_str());
+    TEST_ASSERT_EQUAL_STRING("/memento/thumbs/abc01.png", memento::preview_path("abc01").c_str());
     TEST_ASSERT_EQUAL_STRING(
         "/memento/thumbs/abc01.tmp",
         memento::thumbnail_temp_path("abc01").c_str());
