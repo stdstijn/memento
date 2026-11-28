@@ -1,6 +1,7 @@
 #include "portal_routes.hpp"
 
 #include "collection_state.hpp"
+#include "epoch_text.hpp"
 #include "image_entry.hpp"
 #include "image_store.hpp"
 #include "json_text.hpp"
@@ -64,6 +65,11 @@ constexpr std::size_t last_problem_text_capacity = 35;
 // The longest photo id, two quotes and the terminator.
 constexpr std::size_t current_text_capacity = max_image_id_length + 3;
 
+// The library puts a plain-text body into this argument.
+constexpr char plain_body_argument[] = "plain";
+// {"was_set":false,"offset_seconds":} with a 64-bit number and the terminator.
+constexpr std::size_t clock_answer_capacity = 64;
+
 // Near one TCP segment, so a full list goes out in a few writes instead of one per id.
 constexpr std::size_t image_list_chunk_capacity = 1400;
 // A comma, two quotes and the closing bracket around the longest id.
@@ -79,6 +85,7 @@ PortalRoutes::PortalRoutes(
     SDCardManager& sd_card_manager,
     BatteryMonitor& battery_monitor,
     PowerManager& power_manager,
+    RTCManager& rtc_manager,
     const FrameProblem& earlier_problem)
     : captive_portal(captive_portal),
       image_collection(image_collection),
@@ -87,6 +94,7 @@ PortalRoutes::PortalRoutes(
       sd_card_manager(sd_card_manager),
       battery_monitor(battery_monitor),
       power_manager(power_manager),
+      rtc_manager(rtc_manager),
       earlier_problem(earlier_problem),
       upload_route(captive_portal, image_collection, state_store, sd_card_manager, power_manager),
       thumbnail_store(sd_card_manager),
@@ -121,6 +129,7 @@ void PortalRoutes::register_routes()
         HTTP_GET,
         [this]() { serve_thumbnail_file(ThumbnailStore::Kind::Preview); });
     captive_portal.on("/api/finish", HTTP_POST, [this]() { finish_session(); });
+    captive_portal.on("/api/time", HTTP_POST, [this]() { set_clock(); });
 
     // The library calls the upload callbacks for raw bodies too; the upload routes tell them apart
     // by Content-Type. If-None-Match lets a cached picture be answered 304. collectHeaders()
@@ -147,6 +156,68 @@ void PortalRoutes::finish_session()
     requested_finish = FinishRequest::Requested;
 
     ESP_LOGI(tag, "finish requested");
+}
+
+void PortalRoutes::set_clock()
+{
+    WebServer& server = captive_portal.web_server();
+    const String body = server.arg(plain_body_argument);
+    const etl::optional<std::uint32_t> phone_epoch =
+        parse_epoch_seconds(etl::string_view(body.c_str(), body.length()));
+
+    if (!phone_epoch.has_value())
+    {
+        ESP_LOGW(tag, "clock not set: the request held no time in seconds");
+        server.send(http_bad_request, text_content_type, "not a time in seconds");
+        return;
+    }
+
+    const bool was_set = rtc_manager.is_set();
+    std::int64_t offset_seconds = 0;
+    if (was_set)
+    {
+        offset_seconds = static_cast<std::int64_t>(rtc_manager.get_epoch()) -
+                         static_cast<std::int64_t>(*phone_epoch);
+    }
+
+    rtc_manager.set_epoch(*phone_epoch);
+
+    if (!was_set)
+    {
+        ESP_LOGI(tag, "RTC was not set; set to %u", static_cast<unsigned>(*phone_epoch));
+    }
+    else if (offset_seconds < 0)
+    {
+        ESP_LOGI(
+            tag,
+            "RTC was %lld s behind; set to %u",
+            static_cast<long long>(-offset_seconds),
+            static_cast<unsigned>(*phone_epoch));
+    }
+    else
+    {
+        ESP_LOGI(
+            tag,
+            "RTC was %lld s ahead; set to %u",
+            static_cast<long long>(offset_seconds),
+            static_cast<unsigned>(*phone_epoch));
+    }
+
+    etl::array<char, clock_answer_capacity> answer{};
+    const char* was_set_text = "false";
+    if (was_set)
+    {
+        was_set_text = "true";
+    }
+    std::snprintf(
+        answer.data(),
+        answer.size(),
+        "{\"was_set\":%s,\"offset_seconds\":%lld}",
+        was_set_text,
+        static_cast<long long>(offset_seconds));
+
+    server.sendHeader(cache_control_header, no_store);
+    server.send(http_ok, json_content_type, answer.data());
 }
 
 void PortalRoutes::serve_image_list()

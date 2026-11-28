@@ -74,6 +74,7 @@ MementoApplication::MementoApplication()
       image_directory(sd_card_manager, image_collection),
       image_manager(image_collection, display, sd_card_manager),
       battery_monitor(inkplate),
+      rtc_manager(inkplate),
       earlier_problem(FrameProblem::None),
       portal_routes(
           captive_portal,
@@ -83,6 +84,7 @@ MementoApplication::MementoApplication()
           sd_card_manager,
           battery_monitor,
           power_manager,
+          rtc_manager,
           earlier_problem),
       wake_reason(WakeReason::Unknown),
       button_action(ButtonAction::None),

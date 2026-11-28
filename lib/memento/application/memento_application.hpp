@@ -11,6 +11,7 @@
 #include "memento_types.hpp"
 #include "portal_routes.hpp"
 #include "power_manager.hpp"
+#include "rtc_manager.hpp"
 #include "sd_card_manager.hpp"
 #include "state_store.hpp"
 #include "wifi_credentials.hpp"
@@ -71,6 +72,7 @@ private:
     ImageManager image_manager;
     CaptivePortal captive_portal;
     BatteryMonitor battery_monitor;
+    RTCManager rtc_manager;
 
     // The problem an earlier wake recorded, as the portal shows it.
     FrameProblem earlier_problem;

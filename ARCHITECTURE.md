@@ -253,12 +253,18 @@ The page and its scripts are embedded in the firmware; photo conversion happens 
 | `POST /api/thumbs/<id>` | uploads the thumbnail of an existing photo (multipart, replaces an older one) |
 | `POST /api/previews/<id>` | uploads the preview of an existing photo (multipart, replaces an older one) |
 | `POST /api/finish` | answers, then ends the session like a button press (the page's Done button) |
+| `POST /api/time` | sets the board's RTC to the phone's time (plain UTC seconds); JSON answer `was_set`, `offset_seconds` (the RTC minus the phone before setting) |
 | anything else | 302 redirect to the page |
 
 Thumbnails and previews carry `Cache-Control: private, max-age=2592000` and an `ETag` of the file
 size (the card has no reliable file dates); a request whose `If-None-Match` matches is answered 304
 without data. The page, its scripts, the list and the status are sent with `no-store` (they change
 with a firmware update or a delete); the display BMP carries no cache header.
+
+The page sends the phone's time once when it opens. The frame reads its RTC (the board's PCF85063A)
+before setting it, so every portal open logs how far the clock drifted since the last one (`RTC was
+3 s behind; set to …`, or `RTC was not set`). The time is stored as UTC; nothing uses it yet, and the
+wake schedule still runs on the deep-sleep timer.
 
 Errors are plain text with a status code (400, 404, 409, 507, 500). Every route registers through
 `CaptivePortal::on`, which records the request time for the idle exit. Deleting the last photo is

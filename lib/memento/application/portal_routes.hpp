@@ -8,6 +8,7 @@
 #include "image_entry.hpp"
 #include "portal_session.hpp"
 #include "power_manager.hpp"
+#include "rtc_manager.hpp"
 #include "sd_card_manager.hpp"
 #include "state_store.hpp"
 #include "thumbnail_route.hpp"
@@ -33,6 +34,7 @@ public:
         SDCardManager& sd_card_manager,
         BatteryMonitor& battery_monitor,
         PowerManager& power_manager,
+        RTCManager& rtc_manager,
         const FrameProblem& earlier_problem);
 
     void register_routes();
@@ -43,6 +45,10 @@ public:
 private:
     // Answers before the session ends, so the page can say that the frame goes to sleep.
     void finish_session();
+
+    // Sets the RTC to the phone's time (POST /api/time, plain UTC seconds). The clock is read
+    // first, so every portal open logs and answers how far it drifted since the last one.
+    void set_clock();
 
     // Sends the sorted ids as a JSON array in chunks, so the list needs no buffer of its own.
     void serve_image_list();
@@ -78,6 +84,7 @@ private:
     SDCardManager& sd_card_manager;
     BatteryMonitor& battery_monitor;
     PowerManager& power_manager;
+    RTCManager& rtc_manager;
     const FrameProblem& earlier_problem;
 
     UploadRoute upload_route;
