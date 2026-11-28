@@ -5,6 +5,7 @@
 #include "error_policy.hpp"
 #include "image_collection.hpp"
 #include "image_directory.hpp"
+#include "image_entry.hpp"
 #include "power_manager.hpp"
 #include "sd_card_manager.hpp"
 #include "state_store.hpp"
@@ -42,9 +43,12 @@ private:
     // collection first; nothing is saved.
     void serve_status();
 
-    // Sends one display BMP in segment-sized writes, feeding the watchdog per write, because the
-    // library's stream send has no hook and a slow client could outlast the watchdog.
+    // Sends one display BMP through send_file().
     void serve_image_file();
+
+    // Sends an open file in segment-sized writes, feeding the watchdog per write, because the
+    // library's stream send has no hook and a slow client could outlast the watchdog. Closes it.
+    void send_file(FsFile& file, const ImagePath& path, const char* content_type);
 
     // Removes the file first, then updates and saves the state. A failure before the file is gone
     // leaves both untouched; a failed save leaves a fingerprint mismatch, so the next wake resets

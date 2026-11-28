@@ -206,7 +206,8 @@ void PortalRoutes::serve_image_file()
         return;
     }
 
-    FsFile file = sd_card_manager.get_filesystem().open(display_image_path(id).c_str(), O_RDONLY);
+    const ImagePath path = display_image_path(id);
+    FsFile file = sd_card_manager.get_filesystem().open(path.c_str(), O_RDONLY);
     if (!file)
     {
         ESP_LOGE(tag, "photo %s could not be opened", id_argument.c_str());
@@ -214,12 +215,18 @@ void PortalRoutes::serve_image_file()
         return;
     }
 
+    send_file(file, path, bmp_content_type);
+}
+
+void PortalRoutes::send_file(FsFile& file, const ImagePath& path, const char* content_type)
+{
+    WebServer& server = captive_portal.web_server();
     const std::uint32_t started_at_milliseconds = millis();
     const std::size_t file_size = static_cast<std::size_t>(file.size());
 
     // The headers carry the file size and no body; send() logs a harmless empty-content warning.
     server.setContentLength(file_size);
-    server.send(http_ok, bmp_content_type, "");
+    server.send(http_ok, content_type, "");
 
     WiFiClient client = server.client();
     etl::array<std::uint8_t, image_send_chunk_size> chunk{};
@@ -229,7 +236,7 @@ void PortalRoutes::serve_image_file()
     {
         if (!power_manager.feed_watchdog())
         {
-            ESP_LOGE(tag, "photo %s send stopped: watchdog not fed", id_argument.c_str());
+            ESP_LOGE(tag, "%s send stopped: watchdog not fed", path.c_str());
             break;
         }
 
@@ -238,8 +245,8 @@ void PortalRoutes::serve_image_file()
         {
             ESP_LOGE(
                 tag,
-                "photo %s read failed at %u bytes",
-                id_argument.c_str(),
+                "%s read failed at %u bytes",
+                path.c_str(),
                 static_cast<unsigned>(sent_bytes));
             break;
         }
@@ -254,8 +261,8 @@ void PortalRoutes::serve_image_file()
         {
             ESP_LOGW(
                 tag,
-                "photo %s send stopped at %u bytes",
-                id_argument.c_str(),
+                "%s send stopped at %u bytes",
+                path.c_str(),
                 static_cast<unsigned>(sent_bytes));
             break;
         }
@@ -268,7 +275,7 @@ void PortalRoutes::serve_image_file()
         ESP_LOGI(
             tag,
             "served %s in %u ms",
-            id_argument.c_str(),
+            path.c_str(),
             static_cast<unsigned>(millis() - started_at_milliseconds));
     }
 }
