@@ -4,6 +4,7 @@
 #include "epoch_text.hpp"
 #include "image_entry.hpp"
 #include "image_store.hpp"
+#include "interval_text.hpp"
 #include "json_text.hpp"
 #include "wifi_credentials.hpp"
 
@@ -132,6 +133,7 @@ void PortalRoutes::register_routes()
         [this]() { serve_thumbnail_file(ThumbnailStore::Kind::Preview); });
     captive_portal.on("/api/finish", HTTP_POST, [this]() { finish_session(); });
     captive_portal.on("/api/time", HTTP_POST, [this]() { set_clock(); });
+    captive_portal.on("/api/interval", HTTP_POST, [this]() { set_interval(); });
 
     // The library calls the upload callbacks for raw bodies too; the upload routes tell them apart
     // by Content-Type. If-None-Match lets a cached picture be answered 304. collectHeaders()
@@ -220,6 +222,36 @@ void PortalRoutes::set_clock()
 
     server.sendHeader(cache_control_header, no_store);
     server.send(http_ok, json_content_type, answer.data());
+}
+
+void PortalRoutes::set_interval()
+{
+    WebServer& server = captive_portal.web_server();
+    const String body = server.arg(plain_body_argument);
+    const etl::optional<std::uint32_t> interval_seconds =
+        parse_interval_seconds(etl::string_view(body.c_str(), body.length()));
+
+    if (!interval_seconds.has_value())
+    {
+        ESP_LOGW(tag, "interval not set: the request held no offered interval");
+        server.send(http_bad_request, text_content_type, "not an offered interval");
+        return;
+    }
+
+    FrameState state = state_store.load();
+    state.interval_seconds = *interval_seconds;
+
+    if (!state_store.save(state))
+    {
+        ESP_LOGE(tag, "interval not saved");
+        server.send(http_internal_error, text_content_type, "interval not saved");
+        return;
+    }
+
+    server.sendHeader(cache_control_header, no_store);
+    server.send(http_ok, text_content_type, "saved");
+
+    ESP_LOGI(tag, "interval set to %u s", static_cast<unsigned>(*interval_seconds));
 }
 
 void PortalRoutes::serve_image_list()

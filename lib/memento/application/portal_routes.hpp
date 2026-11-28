@@ -50,6 +50,11 @@ private:
     // first, so every portal open logs and answers how far it drifted since the last one.
     void set_clock();
 
+    // Saves the interval between photos (POST /api/interval, plain seconds, one of
+    // portal_interval_seconds). The application reads it back when the session ends, so the
+    // sleep after the portal already uses it.
+    void set_interval();
+
     // Sends the sorted ids as a JSON array in chunks, so the list needs no buffer of its own.
     void serve_image_list();
 

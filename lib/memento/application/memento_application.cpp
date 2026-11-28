@@ -431,6 +431,9 @@ void MementoApplication::run_portal()
 
     captive_portal.stop();
     log_heap("portal stopped");
+
+    // The page may have changed the interval; the sleep after the portal uses the saved one.
+    load_frame_state();
 }
 
 [[noreturn]] void MementoApplication::go_to_sleep(std::uint32_t interval_seconds)

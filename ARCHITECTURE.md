@@ -85,7 +85,8 @@ and every error path returns to the code that calls it.
    `go_to_sleep`.
 5. `go_to_sleep` powers the SD card down, waits up to 60 s if the button is still held (a held
    button would wake the chip at once), sets the timer and button wakes, disarms the watchdog and
-   enters deep sleep. The interval comes from the saved state, or the 6 h default.
+   enters deep sleep. The interval comes from the saved state, or the 6 h default; a portal reads
+   the state again when it ends, so a new interval from the page applies to that sleep.
 
 **Cycle:** load the state, list `/memento/images`, show the "no photos" message on a button wake if
 there are none, reconcile the state with the listing, draw the next photo from the shuffle bag,
@@ -254,6 +255,7 @@ The page and its scripts are embedded in the firmware; photo conversion happens 
 | `POST /api/previews/<id>` | uploads the preview of an existing photo (multipart, replaces an older one) |
 | `POST /api/finish` | answers, then ends the session like a button press (the page's Done button) |
 | `POST /api/time` | sets the board's RTC to the phone's time (plain UTC seconds); JSON answer `was_set`, `offset_seconds` (the RTC minus the phone before setting) |
+| `POST /api/interval` | saves the interval between photos (plain seconds: 10800, 21600, 43200 or 86400, that is 3, 6, 12 or 24 h; anything else is 400); answers `saved` |
 | anything else | 302 redirect to the page |
 
 Thumbnails and previews carry `Cache-Control: private, max-age=2592000` and an `ETag` of the file
@@ -388,7 +390,7 @@ without a card). These checks are kept outside the repository.
 - The portal serves one request at a time. A client that stalls mid-upload ends in a watchdog reset
   (the frame then sleeps), and a laptop that keeps probing keeps the session open until the 30 min cap.
 - Up to 1000 photos with ids of at most 16 characters. More than that needs an index file.
-- The interval is the 6 h default; nothing in the portal changes it.
+- The portal offers only 3, 6, 12 or 24 h; another saved interval is kept until the page changes it.
 - Thumbnails load one at a time, so a long list takes a while to fill in. Photos uploaded before
   thumbnails or previews existed, or copied without them, show a placeholder or the thumbnail;
   there is no back-fill.
