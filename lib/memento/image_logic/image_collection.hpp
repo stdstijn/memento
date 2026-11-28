@@ -62,7 +62,6 @@ public:
 
 private:
     Entries entries;
-    // TODO: Add mutex for thread safety if needed
 };
 
 } // namespace memento

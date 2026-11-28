@@ -216,8 +216,6 @@ void MementoApplication::run_cycle()
 
     // TODO: Apply calibrated battery hysteresis to the persisted low_battery_hold flag.
     // While holding, show a charge message once and use a recheck interval without photo refresh.
-    // TODO: Replace the temporary BMP loader with the agreed display-ready pixel format;
-    // keep conversion/dithering in image preparation and, later, portal uploads.
 
     if (!sd_card_manager.is_initialized())
     {
@@ -317,9 +315,6 @@ void MementoApplication::run_cycle()
 
 void MementoApplication::run_portal()
 {
-    // TODO: Wire uploads, previews, deletion and interval settings. Write or delete the display
-    // image file, then update the shuffle state and collection fingerprint and save it.
-
     if (!sd_card_manager.is_initialized())
     {
         ESP_LOGE(tag, "portal skipped: SD unavailable");

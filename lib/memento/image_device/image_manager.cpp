@@ -63,8 +63,6 @@ const ImageEntry* ImageManager::get_next_image(FrameState& state)
 
 bool ImageManager::display_image(const ImageEntry& entry)
 {
-    // TODO: Replace this temporary BMP path/loader with the final display-ready pixel format;
-    // conversion and dithering stay in image preparation/upload, not the wake cycle.
     return display_bmp(display_image_path(entry.id).c_str(), sd_card_manager, display);
 }
 
