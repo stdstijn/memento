@@ -9,6 +9,7 @@
 #include "power_manager.hpp"
 #include "sd_card_manager.hpp"
 #include "state_store.hpp"
+#include "thumbnail_route.hpp"
 #include "thumbnail_store.hpp"
 #include "upload_route.hpp"
 
@@ -46,6 +47,9 @@ private:
     // Sends one display BMP through send_file().
     void serve_image_file();
 
+    // Sends "<id>.jpg" from the thumbnail directory, or 404 when the photo has none.
+    void serve_thumbnail_file();
+
     // Sends an open file in segment-sized writes, feeding the watchdog per write, because the
     // library's stream send has no hook and a slow client could outlast the watchdog. Closes it.
     void send_file(FsFile& file, const ImagePath& path, const char* content_type);
@@ -69,6 +73,7 @@ private:
 
     UploadRoute upload_route;
     ThumbnailStore thumbnail_store;
+    ThumbnailRoute thumbnail_route;
 };
 
 } // namespace memento

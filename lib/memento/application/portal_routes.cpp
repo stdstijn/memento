@@ -28,6 +28,8 @@ constexpr int http_internal_error = 500;
 constexpr char json_content_type[] = "application/json";
 constexpr char text_content_type[] = "text/plain";
 constexpr char bmp_content_type[] = "image/bmp";
+constexpr char jpeg_content_type[] = "image/jpeg";
+constexpr char content_type_header[] = "Content-Type";
 
 // The list and status change with every delete; a cached copy would show a deleted photo.
 constexpr char cache_control_header[] = "Cache-Control";
@@ -70,7 +72,8 @@ PortalRoutes::PortalRoutes(
       power_manager(power_manager),
       earlier_problem(earlier_problem),
       upload_route(captive_portal, image_collection, state_store, sd_card_manager, power_manager),
-      thumbnail_store(sd_card_manager)
+      thumbnail_store(sd_card_manager),
+      thumbnail_route(captive_portal, image_collection, thumbnail_store, power_manager)
 {
 }
 
@@ -80,8 +83,15 @@ void PortalRoutes::register_routes()
     captive_portal.on("/api/status", HTTP_GET, [this]() { serve_status(); });
     captive_portal.on(UriBraces("/images/{}.bmp"), HTTP_GET, [this]() { serve_image_file(); });
     captive_portal.on(UriBraces("/api/images/{}"), HTTP_DELETE, [this]() { delete_image(); });
+    captive_portal.on(UriBraces("/thumbs/{}.jpg"), HTTP_GET, [this]() { serve_thumbnail_file(); });
+
+    // The library calls the upload callbacks for raw bodies too; both upload routes tell them apart
+    // by Content-Type. collectHeaders() replaces the list, so it is called once, here.
+    const char* collected_headers[] = {content_type_header};
+    captive_portal.web_server().collectHeaders(collected_headers, 1);
 
     upload_route.register_route();
+    thumbnail_route.register_route();
 }
 
 void PortalRoutes::serve_image_list()
@@ -216,6 +226,39 @@ void PortalRoutes::serve_image_file()
     }
 
     send_file(file, path, bmp_content_type);
+}
+
+void PortalRoutes::serve_thumbnail_file()
+{
+    WebServer& server = captive_portal.web_server();
+    const String id_argument = server.pathArg(0);
+    const etl::string_view id(id_argument.c_str(), id_argument.length());
+
+    if (!is_valid_image_id(id))
+    {
+        ESP_LOGW(tag, "thumbnail request rejected: invalid id");
+        server.send(http_bad_request, text_content_type, "invalid photo id");
+        return;
+    }
+    // A thumbnail left behind by a photo deleted on a PC is not served.
+    if (!image_collection.contains(id))
+    {
+        ESP_LOGW(tag, "thumbnail request rejected: photo %s not found", id_argument.c_str());
+        server.send(http_not_found, text_content_type, "photo not found");
+        return;
+    }
+
+    // Photos uploaded before thumbnails existed have none; the page shows a placeholder.
+    const ImagePath path = thumbnail_path(id);
+    FsFile file = sd_card_manager.get_filesystem().open(path.c_str(), O_RDONLY);
+    if (!file)
+    {
+        ESP_LOGD(tag, "no thumbnail for %s", id_argument.c_str());
+        server.send(http_not_found, text_content_type, "thumbnail not found");
+        return;
+    }
+
+    send_file(file, path, jpeg_content_type);
 }
 
 void PortalRoutes::send_file(FsFile& file, const ImagePath& path, const char* content_type)

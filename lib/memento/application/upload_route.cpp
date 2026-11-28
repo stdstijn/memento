@@ -47,10 +47,6 @@ UploadRoute::UploadRoute(
 
 void UploadRoute::register_route()
 {
-    // The library calls the upload callback for raw bodies too; Content-Type tells them apart.
-    const char* collected_headers[] = {content_type_header};
-    captive_portal.web_server().collectHeaders(collected_headers, 1);
-
     captive_portal.on(
         "/api/images",
         HTTP_POST,
