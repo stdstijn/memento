@@ -55,6 +55,13 @@ private:
     // sleep after the portal already uses it.
     void set_interval();
 
+    // Saves the photo the next cycle shows (POST /api/next, the id as plain text); it must be in
+    // the collection. Picking another replaces it.
+    void pick_next_image();
+
+    // Clears the picked photo (DELETE /api/next), so the next cycle draws from the shuffle.
+    void clear_next_image();
+
     // Sends the sorted ids as a JSON array in chunks, so the list needs no buffer of its own.
     void serve_image_list();
 

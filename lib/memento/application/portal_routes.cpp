@@ -54,7 +54,7 @@ constexpr std::size_t etag_capacity = 23;
 // One TCP segment (CONFIG_LWIP_TCP_MSS), so each write fills a segment.
 constexpr std::size_t image_send_chunk_size = 1436;
 
-// Six numbers of at most 20 digits each, the problem line, a photo id, the RTC time and their
+// Six numbers of at most 20 digits each, the problem line, two photo ids, the RTC time and their
 // names. Room for the network name below plus the other fields.
 constexpr std::size_t status_capacity = 512;
 constexpr std::size_t network_text_capacity =
@@ -63,7 +63,7 @@ constexpr std::size_t network_text_capacity =
 constexpr std::size_t free_bytes_text_capacity = 21;
 // A panel message line of at most 32 characters, two quotes and the terminator.
 constexpr std::size_t last_problem_text_capacity = 35;
-// The longest photo id, two quotes and the terminator.
+// The longest photo id, two quotes and the terminator; also used for the next photo.
 constexpr std::size_t current_text_capacity = max_image_id_length + 3;
 // The 10 digits of the largest 32-bit number and the terminator.
 constexpr std::size_t rtc_epoch_text_capacity = 11;
@@ -134,6 +134,8 @@ void PortalRoutes::register_routes()
     captive_portal.on("/api/finish", HTTP_POST, [this]() { finish_session(); });
     captive_portal.on("/api/time", HTTP_POST, [this]() { set_clock(); });
     captive_portal.on("/api/interval", HTTP_POST, [this]() { set_interval(); });
+    captive_portal.on("/api/next", HTTP_POST, [this]() { pick_next_image(); });
+    captive_portal.on("/api/next", HTTP_DELETE, [this]() { clear_next_image(); });
 
     // The library calls the upload callbacks for raw bodies too; the upload routes tell them apart
     // by Content-Type. If-None-Match lets a cached picture be answered 304. collectHeaders()
@@ -254,6 +256,61 @@ void PortalRoutes::set_interval()
     ESP_LOGI(tag, "interval set to %u s", static_cast<unsigned>(*interval_seconds));
 }
 
+void PortalRoutes::pick_next_image()
+{
+    WebServer& server = captive_portal.web_server();
+    const String body = server.arg(plain_body_argument);
+    const etl::string_view id(body.c_str(), body.length());
+
+    if (!is_valid_image_id(id))
+    {
+        ESP_LOGW(tag, "next photo not picked: invalid id");
+        server.send(http_bad_request, text_content_type, "invalid photo id");
+        return;
+    }
+    if (!image_collection.contains(id))
+    {
+        ESP_LOGW(tag, "next photo not picked: %s not found", body.c_str());
+        server.send(http_not_found, text_content_type, "photo not found");
+        return;
+    }
+
+    FrameState state = state_store.load();
+    state.next_image_id.assign(id.begin(), id.end());
+
+    if (!state_store.save(state))
+    {
+        ESP_LOGE(tag, "next photo not saved");
+        server.send(http_internal_error, text_content_type, "next photo not saved");
+        return;
+    }
+
+    server.sendHeader(cache_control_header, no_store);
+    server.send(http_ok, text_content_type, "saved");
+
+    ESP_LOGI(tag, "next photo picked: %s", body.c_str());
+}
+
+void PortalRoutes::clear_next_image()
+{
+    WebServer& server = captive_portal.web_server();
+
+    FrameState state = state_store.load();
+    state.next_image_id.clear();
+
+    if (!state_store.save(state))
+    {
+        ESP_LOGE(tag, "next photo not cleared");
+        server.send(http_internal_error, text_content_type, "next photo not cleared");
+        return;
+    }
+
+    server.sendHeader(cache_control_header, no_store);
+    server.send(http_ok, text_content_type, "cleared");
+
+    ESP_LOGI(tag, "next photo cleared");
+}
+
 void PortalRoutes::serve_image_list()
 {
     WebServer& server = captive_portal.web_server();
@@ -325,6 +382,13 @@ void PortalRoutes::serve_status()
         std::snprintf(current_text, sizeof(current_text), "\"%s\"", state.current_image_id.c_str());
     }
 
+    // The id of the photo picked to come next, in quotes, or null when none was picked.
+    char next_text[current_text_capacity] = "null";
+    if (!state.next_image_id.empty())
+    {
+        std::snprintf(next_text, sizeof(next_text), "\"%s\"", state.next_image_id.c_str());
+    }
+
     // The access point's name; it may hold any bytes, so it is escaped. null if it does not fit.
     etl::string<network_text_capacity> network_text;
     if (!append_json_string(network_text, captive_portal.network_name()))
@@ -350,7 +414,7 @@ void PortalRoutes::serve_status()
         "{\"count\":%u,\"max\":%u,\"current\":%s,"
         "\"shown\":%u,\"interval_seconds\":%u,"
         "\"battery_mv\":%u,\"sd_free_bytes\":%s,\"network\":%s,"
-        "\"last_problem\":%s,\"rtc_epoch\":%s}",
+        "\"last_problem\":%s,\"rtc_epoch\":%s,\"next\":%s}",
         static_cast<unsigned>(image_collection.count()),
         static_cast<unsigned>(max_images),
         current_text,
@@ -360,7 +424,8 @@ void PortalRoutes::serve_status()
         free_bytes_text,
         network_text.c_str(),
         last_problem_text,
-        rtc_epoch_text);
+        rtc_epoch_text,
+        next_text);
 
     if (length < 0 || static_cast<std::size_t>(length) >= sizeof(status))
     {

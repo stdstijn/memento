@@ -253,7 +253,7 @@ The page and its scripts are embedded in the firmware; photo conversion happens 
 |---|---|
 | `GET /` and `/portal.css`, `/portal.js`, `/convert.js`, `/editor.js` | the page, its stylesheet and its scripts |
 | `GET /api/images` | JSON array of the sorted ids |
-| `GET /api/status` | JSON: `count`, `max`, `shown`, `interval_seconds`, `battery_mv`, `sd_free_bytes`, `network`, `last_problem`, `current` (the photo on the panel), `rtc_epoch` (the RTC in UTC seconds, null when not set) |
+| `GET /api/status` | JSON: `count`, `max`, `shown`, `interval_seconds`, `battery_mv`, `sd_free_bytes`, `network`, `last_problem`, `current` (the photo on the panel), `rtc_epoch` (the RTC in UTC seconds, null when not set), `next` (the photo picked to come next, or null) |
 | `GET /images/<id>.bmp` | the display BMP |
 | `GET /thumbs/<id>.jpg` | the photo's thumbnail; 404 when the photo or its thumbnail is missing; cached for 30 days (below) |
 | `GET /previews/<id>.png` | the photo's preview; 404 when the photo or its preview is missing; cached for 30 days (below) |
@@ -264,6 +264,8 @@ The page and its scripts are embedded in the firmware; photo conversion happens 
 | `POST /api/finish` | answers, then ends the session like a button press (the page's Done button) |
 | `POST /api/time` | sets the board's RTC to the phone's time (plain UTC seconds); JSON answer `was_set`, `offset_seconds` (the RTC minus the phone before setting) |
 | `POST /api/interval` | saves the interval between photos (plain seconds: 10800, 21600, 43200 or 86400, that is 3, 6, 12 or 24 h; anything else is 400); answers `saved` |
+| `POST /api/next` | picks the photo the next cycle shows (its id as plain text; 400 for an invalid id, 404 when it is not on the card); answers `saved` |
+| `DELETE /api/next` | clears the picked photo; answers `cleared` |
 | anything else | 302 redirect to the page |
 
 Thumbnails and previews carry `Cache-Control: private, max-age=2592000` and an `ETag` of the file
