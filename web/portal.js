@@ -1,5 +1,6 @@
 const status = document.getElementById('status');
 const statusDetails = document.getElementById('status-details');
+const clockDetails = document.getElementById('clock-details');
 const problem = document.getElementById('problem');
 const message = document.getElementById('message');
 const list = document.getElementById('images');
@@ -41,6 +42,10 @@ const MILLIVOLTS_PER_VOLT = 1000;
 const BAR_BLOCKS = 20;
 const HOUR_SECONDS = 60 * 60;
 const DAY_SECONDS = 24 * HOUR_SECONDS;
+const MINUTE_SECONDS = 60;
+const MILLISECONDS_PER_SECOND = 1000;
+// A clock that was off by less than this many units is described in the next smaller unit.
+const DRIFT_UNIT_LIMIT = 2;
 
 // The device serves one request at a time, so pictures are fetched one after another instead of
 // by the browser's parallel image loading. Each entry is { url, resolve }.
@@ -173,6 +178,52 @@ function describeDetails(info) {
     parts.push(location.host);
 
     return parts.join(' · ');
+}
+
+// "3 s", "5 min" or "4 h": how far the frame's clock was off.
+function describeDrift(seconds) {
+    if (seconds < DRIFT_UNIT_LIMIT * MINUTE_SECONDS) {
+        return seconds + ' s';
+    }
+    if (seconds < DRIFT_UNIT_LIMIT * HOUR_SECONDS) {
+        return Math.round(seconds / MINUTE_SECONDS) + ' min';
+    }
+
+    return Math.round(seconds / HOUR_SECONDS) + ' h';
+}
+
+// The frame's answer to POST /api/time: whether its clock was set and how far it was off (the
+// clock minus the phone, so negative is behind).
+function describeClock(answer) {
+    if (!answer.was_set) {
+        return 'Clock: set from this phone (it was not set)';
+    }
+    if (answer.offset_seconds === 0) {
+        return 'Clock: set from this phone (it was right)';
+    }
+
+    const drift = describeDrift(Math.abs(answer.offset_seconds));
+    if (answer.offset_seconds < 0) {
+        return 'Clock: set from this phone (it was ' + drift + ' behind)';
+    }
+
+    return 'Clock: set from this phone (it was ' + drift + ' ahead)';
+}
+
+// Sent once when the page opens, before the list, so every portal open sets the frame's clock
+// and shows how far it had drifted since the last one. A failure only leaves the clock as it was.
+async function setFrameClock() {
+    const seconds = Math.floor(Date.now() / MILLISECONDS_PER_SECOND);
+    try {
+        const response = await fetch('/api/time', { method: 'POST', body: String(seconds) });
+        if (!response.ok) {
+            clockDetails.textContent = 'Clock: not set (' + response.status + ')';
+            return;
+        }
+        clockDetails.textContent = describeClock(await response.json());
+    } catch (error) {
+        clockDetails.textContent = 'Clock: not set (' + error.message + ')';
+    }
 }
 
 function showStatus(info) {
@@ -746,4 +797,4 @@ sheet.addEventListener('click', (event) => {
 });
 
 picker.addEventListener('change', uploadPicked);
-load();
+setFrameClock().then(load);
