@@ -8,46 +8,51 @@
   </head>
   <body>
     <header>
-      <h1>Memento</h1>
+      <h1>memento</h1>
       <span id="header-count"></span>
     </header>
 
     <main>
       <section class="view" id="view-photos">
+        <figure id="on-frame" class="on-frame" hidden>
+          <canvas id="on-frame-picture" width="300" height="224"></canvas>
+          <figcaption>
+            <span class="kicker">On the frame now</span>
+            <strong id="on-frame-name"></strong>
+            <span id="on-frame-added"></span>
+          </figcaption>
+        </figure>
+        <h2>Collection <small id="collection-count"></small></h2>
         <p id="message">Loading photos…</p>
         <ul id="images"></ul>
       </section>
 
       <section class="view" id="view-add" hidden>
-        <h2>Add a photo</h2>
         <label id="photo-choose" class="choose-area" for="photo-picker">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 8"/></svg>
           <strong>Choose a photo</strong>
-          <span>The preview shows exactly what the frame will show.</span>
+          <span>You'll see exactly how the frame will show it.</span>
         </label>
         <input type="file" id="photo-picker" class="visually-hidden" accept="image/*">
-        <p id="photo-choose-note" class="note">Nothing happens? Open http://memento.home.arpa in your
-          browser; the Wi-Fi sign-in pop-up cannot pick photos.</p>
+        <p id="photo-choose-note" class="note">Nothing happens? Open memento.home.arpa in your
+          browser. The Wi-Fi sign-in window can't pick photos.</p>
 
         <div id="editor" hidden>
-          <canvas id="preview" width="600" height="448"></canvas>
+          <div class="preview-stage">
+            <canvas id="preview" width="600" height="448"></canvas>
+          </div>
           <p id="drag-hint" class="note"></p>
           <div class="editor-controls">
             <div class="segmented">
               <button id="fit-photo" disabled>Fit</button>
               <button id="fill-photo" disabled>Fill</button>
             </div>
-            <div class="zoom">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M8.5 11h5"/></svg>
-              <input type="range" id="zoom" min="1" step="any" value="1" aria-label="Zoom" disabled>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M8.5 11h5M11 8.5v5"/></svg>
-            </div>
+            <input type="range" id="zoom" min="1" step="any" value="1" aria-label="Zoom" disabled>
           </div>
-          <p id="preview-info" class="note"></p>
-          <button id="upload-converted" class="wide" hidden>Add to frame</button>
+          <button id="upload-converted" hidden>Add to the frame</button>
           <div class="button-row">
-            <a id="download" class="button secondary" hidden>Download BMP</a>
             <label class="button secondary" for="photo-picker">Choose another</label>
+            <a id="download" class="button secondary" hidden>Save a copy</a>
           </div>
         </div>
         <ul id="converted-uploads" class="upload-rows"></ul>
@@ -56,21 +61,26 @@
       <section class="view" id="view-info" hidden>
         <p id="problem" class="banner" hidden></p>
 
-        <h2>Frame</h2>
         <div id="status" class="stats">Loading status…</div>
-        <button id="finish" class="wide">Done – let the frame sleep</button>
-
-        <h2>Help</h2>
-        <div class="card">
-          <p><strong>Connect:</strong> join the frame's Wi-Fi and open http://memento.home.arpa
-            in your browser. The Wi-Fi sign-in pop-up cannot pick photos.</p>
-          <p><strong>Finish:</strong> tap Done above or press the frame's button once. The frame
-            also goes back to sleep after 10 minutes without use, or after 30 minutes.</p>
-        </div>
+        <button id="finish">Done, let the frame sleep</button>
 
         <details class="card">
-          <summary>Add photos</summary>
-          <p>Pick display BMPs made by prepare_images.py; the file name becomes the photo name.</p>
+          <summary>How the frame works</summary>
+          <p>A short press on the frame's button shows the next photo. Hold it for 3 seconds to open
+            this page again.</p>
+          <p>Join the frame's Wi-Fi and open memento.home.arpa in your browser. The Wi-Fi sign-in
+            window can't pick photos.</p>
+          <p>Tap Done or press the frame's button once to finish. The frame also goes back to sleep
+            after 10 minutes without use, or after 30 minutes.</p>
+        </details>
+
+        <details class="card">
+          <summary>Details</summary>
+          <p id="status-details"></p>
+          <p>Add photos that are already prepared for the panel: 24-bit BMP files of exactly
+            600 × 448 pixels that use only the panel's seven colours (black, white, green, blue,
+            red, yellow and orange). The file name, up to 16 lowercase letters and digits, becomes
+            the photo's name.</p>
           <input type="file" id="picker" accept=".bmp" multiple>
           <ul id="uploads" class="upload-rows"></ul>
         </details>
@@ -80,22 +90,22 @@
     <dialog id="photo-sheet" class="sheet">
       <div class="sheet-body">
         <div class="sheet-top">
-          <span class="sheet-handle"></span>
-          <button id="sheet-close" class="icon-button" aria-label="Close">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-          </button>
+          <span id="sheet-current" class="kicker"></span>
+          <button id="sheet-close" class="close" aria-label="Close">×</button>
         </div>
         <canvas id="sheet-picture" width="300" height="224"></canvas>
-        <p class="sheet-title"><span id="sheet-name"></span>
-          <span id="sheet-current" class="badge" hidden>On the frame now</span></p>
+        <div>
+          <p id="sheet-name" class="sheet-name"></p>
+          <span id="sheet-added" class="sheet-added"></span>
+        </div>
         <div id="sheet-actions" class="button-row">
-          <a id="sheet-view" class="button secondary">View full</a>
+          <a id="sheet-view" class="button secondary">View full size</a>
           <button id="sheet-delete" class="danger">Delete</button>
         </div>
-        <div id="sheet-confirm" hidden>
-          <p>Delete this photo from the frame? This cannot be undone.</p>
+        <div id="sheet-confirm" class="confirm" hidden>
+          <span>Delete this photo from the frame? This can't be undone.</span>
           <div class="button-row">
-            <button id="sheet-cancel" class="secondary">Cancel</button>
+            <button id="sheet-cancel" class="secondary">Keep it</button>
             <button id="sheet-confirm-delete" class="danger">Delete</button>
           </div>
         </div>
@@ -105,23 +115,23 @@
     <div id="toast" role="status"></div>
 
     <div id="finished" class="finished" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
-      <h2>The frame is going to sleep</h2>
-      <p>You can close this page. Hold the frame's button for 3 seconds to come back.</p>
+      <canvas id="finished-picture" width="300" height="224"></canvas>
+      <h2>Goodnight</h2>
+      <p>The frame is going to sleep. Hold its button for 3 seconds to open this page again.</p>
     </div>
 
     <nav class="tabs">
       <button class="tab active" data-view="view-photos" aria-current="page">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>
-        Photos
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="10"/><path d="M8 19h13V9"/></svg>
+        <span class="tab-label">Photos</span>
       </button>
       <button class="tab" data-view="view-add">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
-        Add
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14"/><path d="M12 9v6M9 12h6"/></svg>
+        <span class="tab-label">Add</span>
       </button>
       <button class="tab" data-view="view-info">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg>
-        Info
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>
+        <span class="tab-label">Frame</span>
       </button>
     </nav>
 

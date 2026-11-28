@@ -4,7 +4,6 @@
 
 const photoPicker = document.getElementById('photo-picker');
 const preview = document.getElementById('preview');
-const previewInfo = document.getElementById('preview-info');
 const download = document.getElementById('download');
 const uploadConvertedButton = document.getElementById('upload-converted');
 const convertedUploads = document.getElementById('converted-uploads');
@@ -39,8 +38,17 @@ const WHEEL_DITHER_DELAY_MILLISECONDS = 250;
 const WHEEL_LINE_PIXELS = 16;
 let wheelTimer = null;
 
+// Holding the preview this long without moving shows the original photo until the finger lifts.
+const HOLD_MILLISECONDS = 400;
+const HOLD_MOVE_PIXELS = 6;
+let holdTimer = null;
+let holdStart = null;
+let showingOriginal = false;
+
 // The last conversion, kept for the Upload button.
 let convertedIndices = null;
+// The dithered preview, put back after showing the original without dithering again.
+let convertedPixels = null;
 let convertedName = '';
 
 // Two ids from the same millisecond would collide on the device, so each id is at least one
@@ -72,17 +80,21 @@ function drawPhoto() {
     const area = placePhoto(image.width, image.height, photo.zoom, photo.centerX, photo.centerY);
     context.drawImage(image, area.x, area.y, area.width, area.height);
 
-    // The preview never scrolls the page (portal.css), so a finger on it can pinch or drag.
     photo.draggable = area.width > PANEL_WIDTH || area.height > PANEL_HEIGHT;
-    if (photo.draggable) {
-        dragHint.textContent = 'Drag to move, pinch to zoom.';
-        preview.style.cursor = 'grab';
-    } else {
-        dragHint.textContent = 'Pinch to zoom in.';
-        preview.style.cursor = '';
-    }
+    showDragHint();
 
     return context;
+}
+
+// The preview never scrolls the page (portal.css), so a finger on it can pinch, drag or hold.
+function showDragHint() {
+    if (photo.draggable) {
+        dragHint.textContent = 'Drag to move, pinch to zoom, hold to see the original.';
+        preview.style.cursor = 'grab';
+    } else {
+        dragHint.textContent = 'Pinch to zoom in, hold to see the original.';
+        preview.style.cursor = '';
+    }
 }
 
 function nextPhotoId() {
@@ -134,7 +146,7 @@ function withdrawConverted() {
     withdrawDownload();
 }
 
-// The decode and dither times are shown because phones may be slow with big photos.
+// Dithers the drawn photo and offers it for upload and download.
 function convertPhoto() {
     withdrawConverted();
     const context = drawPhoto();
@@ -146,16 +158,18 @@ function convertPhoto() {
 
     paintIndices(indices, MATCH_PALETTE, pixels.data);
     context.putImageData(pixels, 0, 0);
+    convertedPixels = pixels;
     offerDownload(indices);
 
     convertedIndices = indices;
     convertedName = photo.name;
     uploadConvertedButton.hidden = false;
 
-    previewInfo.textContent =
+    // In the browser console only: phones may be slow with big photos.
+    console.log(
         photo.name + ' (' + photo.sourceSize + '): ' +
         'decoded in ' + photo.decodeMs + ' ms, ' +
-        'dithered in ' + ditherMs + ' ms.';
+        'dithered in ' + ditherMs + ' ms.');
 }
 
 async function previewPicked() {
@@ -165,15 +179,13 @@ async function previewPicked() {
         return;
     }
 
-    previewInfo.textContent = 'converting…';
-
     const decodeStart = performance.now();
     let bitmap;
     try {
         // 'from-image' turns the photo upright from its EXIF orientation.
         bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
     } catch (error) {
-        previewInfo.textContent = 'This photo could not be read (' + error.message + ').';
+        console.warn('This photo could not be read (' + error.message + ').');
         showToast('This photo could not be read');
         return;
     }
@@ -281,8 +293,37 @@ function pointerStarted(event) {
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     preview.setPointerCapture(event.pointerId);
 
+    if (pointers.size === 1) {
+        holdStart = { x: event.clientX, y: event.clientY };
+        holdTimer = setTimeout(showOriginal, HOLD_MILLISECONDS);
+    } else {
+        cancelHold();
+    }
+
     if (pointers.size === 2) {
         pinch = { distance: fingerDistance(), zoom: photo.zoom };
+    }
+}
+
+function cancelHold() {
+    clearTimeout(holdTimer);
+    holdTimer = null;
+}
+
+// Draws the photo without dithering; the conversion and its buttons stay as they are.
+function showOriginal() {
+    holdTimer = null;
+    showingOriginal = true;
+    drawPhoto();
+    dragHint.textContent = 'The original photo. Let go to see the frame again.';
+}
+
+// Puts the dithered preview back, unless a drag or pinch changed it and a new dither follows.
+function hideOriginal() {
+    showingOriginal = false;
+    if (!ditherPending && convertedPixels) {
+        preview.getContext('2d').putImageData(convertedPixels, 0, 0);
+        showDragHint();
     }
 }
 
@@ -308,6 +349,11 @@ function pointerMoved(event) {
     last.x = event.clientX;
     last.y = event.clientY;
 
+    const movedSinceDown = Math.hypot(event.clientX - holdStart.x, event.clientY - holdStart.y);
+    if (holdTimer && movedSinceDown > HOLD_MOVE_PIXELS) {
+        cancelHold();
+    }
+
     if (pinch && pointers.size === 2 && pinch.distance > 0) {
         changeZoom(pinch.zoom * (fingerDistance() / pinch.distance));
     } else if (!pinch && pointers.size === 1 && photo.draggable) {
@@ -324,6 +370,10 @@ function pointerEnded(event) {
 
     if (pointers.size === 0) {
         pinch = null;
+        cancelHold();
+        if (showingOriginal) {
+            hideOriginal();
+        }
         zoomReleased();
     }
 }
@@ -356,3 +406,4 @@ preview.addEventListener('pointermove', pointerMoved);
 preview.addEventListener('pointerup', pointerEnded);
 preview.addEventListener('pointercancel', pointerEnded);
 preview.addEventListener('wheel', wheelZoomed, { passive: false });
+preview.addEventListener('contextmenu', (event) => event.preventDefault());

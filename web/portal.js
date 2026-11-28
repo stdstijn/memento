@@ -1,4 +1,5 @@
 const status = document.getElementById('status');
+const statusDetails = document.getElementById('status-details');
 const problem = document.getElementById('problem');
 const message = document.getElementById('message');
 const list = document.getElementById('images');
@@ -8,25 +9,35 @@ const sheet = document.getElementById('photo-sheet');
 const sheetPicture = document.getElementById('sheet-picture');
 const sheetName = document.getElementById('sheet-name');
 const sheetCurrent = document.getElementById('sheet-current');
+const sheetAdded = document.getElementById('sheet-added');
+const onFrame = document.getElementById('on-frame');
+const onFramePicture = document.getElementById('on-frame-picture');
+const onFrameName = document.getElementById('on-frame-name');
+const onFrameAdded = document.getElementById('on-frame-added');
 const sheetView = document.getElementById('sheet-view');
 const sheetActions = document.getElementById('sheet-actions');
 const sheetConfirm = document.getElementById('sheet-confirm');
 const toast = document.getElementById('toast');
 const headerCount = document.getElementById('header-count');
+const collectionCount = document.getElementById('collection-count');
 const infoTab = document.querySelector('.tab[data-view="view-info"]');
 const finishButton = document.getElementById('finish');
 const finishedScreen = document.getElementById('finished');
+const finishedPicture = document.getElementById('finished-picture');
 
 // Converted photo ids are 8 base-36 digits; earlier times are not from this portal.
 const TIME_ID_LENGTH = 8;
 const EARLIEST_PHOTO_TIME = Date.UTC(2024, 0, 1);
 const DAY_MILLISECONDS = 24 * 60 * 60 * 1000;
 const TOAST_MILLISECONDS = 3000;
-const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+// The Goodnight refresh (portal.css); the app stays under it until then, fading out.
+const REFRESH_MILLISECONDS = 1000;
 
 // Rough levels for a single lithium cell, not measured on this frame's battery.
 const BATTERY_FULL_MV = 3900;
 const BATTERY_HALF_MV = 3600;
+// The upload bar fills a whole block at a time; portal.css draws it as this many blocks.
+const BAR_BLOCKS = 20;
 const HOUR_SECONDS = 60 * 60;
 const DAY_SECONDS = 24 * HOUR_SECONDS;
 
@@ -70,7 +81,7 @@ function describeInterval(seconds) {
     return 'every ' + Math.round(seconds / 60) + ' min';
 }
 
-// Returns the level name and how much of the battery icon is filled.
+// Returns the level name and how much of the battery meter is filled.
 function batteryLevel(millivolts) {
     if (millivolts >= BATTERY_FULL_MV) {
         return { name: 'Full', fill: 1 };
@@ -82,38 +93,15 @@ function batteryLevel(millivolts) {
     return { name: 'Low', fill: 0.15 };
 }
 
-function batteryIcon(fill) {
-    const icon = document.createElementNS(SVG_NAMESPACE, 'svg');
-    icon.setAttribute('viewBox', '0 0 28 16');
-    icon.setAttribute('aria-hidden', 'true');
-    icon.classList.add('battery-icon');
+// A bar under the battery level; red when the battery is low (portal.css).
+function batteryMeter(battery) {
+    const level = document.createElement('i');
+    level.style.width = battery.fill * 100 + '%';
 
-    const body = document.createElementNS(SVG_NAMESPACE, 'rect');
-    body.setAttribute('x', '1');
-    body.setAttribute('y', '1');
-    body.setAttribute('width', '23');
-    body.setAttribute('height', '14');
-    body.setAttribute('rx', '3');
-    body.classList.add('battery-body');
-
-    const tip = document.createElementNS(SVG_NAMESPACE, 'rect');
-    tip.setAttribute('x', '25');
-    tip.setAttribute('y', '5');
-    tip.setAttribute('width', '2');
-    tip.setAttribute('height', '6');
-    tip.setAttribute('rx', '1');
-    tip.classList.add('battery-tip');
-
-    const level = document.createElementNS(SVG_NAMESPACE, 'rect');
-    level.setAttribute('x', '3');
-    level.setAttribute('y', '3');
-    level.setAttribute('width', String(19 * fill));
-    level.setAttribute('height', '10');
-    level.setAttribute('rx', '1.5');
-    level.classList.add('battery-level');
-
-    icon.append(body, tip, level);
-    return icon;
+    const meter = document.createElement('span');
+    meter.className = 'meter battery-' + battery.name.toLowerCase();
+    meter.append(level);
+    return meter;
 }
 
 function statTile(label, value, detail) {
@@ -139,20 +127,33 @@ function statTile(label, value, detail) {
     return tile;
 }
 
+function describeCount(count) {
+    if (count === 1) {
+        return '1 photo';
+    }
+
+    return count + ' photos';
+}
+
 function showStatus(info) {
-    headerCount.textContent = info.count + ' / ' + info.max;
-
     const battery = batteryLevel(info.battery_mv);
-    const batteryValue = document.createElement('span');
-    batteryValue.className = 'battery battery-' + battery.name.toLowerCase();
-    batteryValue.append(batteryIcon(battery.fill), battery.name);
+    headerCount.textContent =
+        describeCount(info.count) + ' · battery ' + battery.name.toLowerCase();
+    collectionCount.textContent = info.count + ' / ' + info.max;
 
+    const batteryTile = statTile('Battery', battery.name, '');
+    batteryTile.append(batteryMeter(battery));
+
+    const room = 'room for ' + (info.max - info.count) + ' more';
+    const interval = 'new ' + describeInterval(info.interval_seconds);
     status.replaceChildren(
-        statTile('Photos', String(info.count), 'of ' + info.max),
-        statTile('Shown this round', String(info.shown), 'new photo ' + describeInterval(info.interval_seconds)),
-        statTile('Battery', batteryValue, info.battery_mv + ' mV'),
-        statTile('Free on SD card', describeFreeSpace(info.sd_free_bytes), '')
+        statTile('Photos', String(info.count), room),
+        statTile('This round', info.shown + ' / ' + info.count, interval),
+        batteryTile,
+        statTile('Card', describeFreeSpace(info.sd_free_bytes), 'free')
     );
+    statusDetails.textContent =
+        'Battery ' + info.battery_mv + ' mV (the levels are rough, not measured on this frame).';
 
     const hasProblem = info.last_problem !== null;
     problem.hidden = !hasProblem;
@@ -184,22 +185,48 @@ async function deletePhoto(id) {
     await load();
 }
 
+// Draws a gallery thumbnail into a larger picture; without one the canvas shows its placeholder.
+function drawPicture(canvas, thumbnail) {
+    const context = canvas.getContext('2d');
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    canvas.classList.toggle('empty', !thumbnail);
+    if (thumbnail) {
+        context.drawImage(thumbnail, 0, 0, canvas.width, canvas.height);
+    }
+}
+
+// "Added 14 November" for converted photos (the year only when it is not this year); empty for
+// other names.
+function describeAdded(id) {
+    const time = photoTime(id);
+    if (time === null) {
+        return '';
+    }
+
+    const date = new Date(time);
+    const options = { day: 'numeric', month: 'long' };
+    if (date.getFullYear() !== new Date().getFullYear()) {
+        options.year = 'numeric';
+    }
+
+    return 'Added ' + date.toLocaleDateString('en-GB', options);
+}
+
 // The thumbnail is copied from the gallery tile, so opening the sheet makes no request.
 function openSheet(item) {
     sheetId = item.dataset.id;
     sheetName.textContent = sheetId;
-    sheetCurrent.hidden = !item.classList.contains('current');
+    sheetAdded.textContent = describeAdded(sheetId);
+    if (item.classList.contains('current')) {
+        sheetCurrent.textContent = 'On the frame now';
+    } else {
+        const position = Array.from(list.children).indexOf(item) + 1;
+        sheetCurrent.textContent = 'Photo ' + position + ' of ' + list.children.length;
+    }
     sheetView.href = '/images/' + sheetId + '.bmp';
     sheetActions.hidden = false;
     sheetConfirm.hidden = true;
-
-    const context = sheetPicture.getContext('2d');
-    context.clearRect(0, 0, sheetPicture.width, sheetPicture.height);
-    const thumbnail = item.querySelector('.thumbnail');
-    sheetPicture.classList.toggle('empty', !thumbnail);
-    if (thumbnail) {
-        context.drawImage(thumbnail, 0, 0, sheetPicture.width, sheetPicture.height);
-    }
+    drawPicture(sheetPicture, item.querySelector('.thumbnail'));
 
     sheet.showModal();
 }
@@ -209,15 +236,17 @@ async function confirmDelete() {
     await deletePhoto(sheetId);
 }
 
-// The photo on the panel gets a badge in the gallery; its id is in the status.
+// The photo on the panel is outlined in the gallery and shown above it; its id is in the status.
+// Hidden when that photo is not in the list (for example just deleted).
 function markCurrent(id) {
+    onFrame.hidden = true;
     for (const item of list.children) {
         if (item.dataset.id === id) {
-            const badge = document.createElement('span');
-            badge.className = 'badge';
-            badge.textContent = 'On the frame';
             item.classList.add('current');
-            item.querySelector('.tile-picture').append(badge);
+            onFrameName.textContent = id;
+            onFrameAdded.textContent = describeAdded(id);
+            drawPicture(onFramePicture, item.querySelector('.thumbnail'));
+            onFrame.hidden = false;
         }
     }
 }
@@ -247,7 +276,9 @@ function newestFirst(ids) {
 }
 
 function showList(ids) {
-    message.textContent = ids.length + ' photos';
+    // The count is in the heading; the message only speaks up for an empty collection.
+    message.textContent = 'No photos yet. Add one in the Add tab.';
+    message.hidden = ids.length > 0;
     list.replaceChildren();
 
     for (const id of newestFirst(ids)) {
@@ -259,17 +290,14 @@ function showList(ids) {
         picture.className = 'tile-picture';
         picture.append(placeholder);
 
-        const name = document.createElement('span');
-        name.className = 'tile-name';
-        name.textContent = id;
-
         const item = document.createElement('li');
         item.className = 'tile';
         item.dataset.id = id;
 
         const button = document.createElement('button');
         button.className = 'tile-button';
-        button.append(picture, name);
+        button.setAttribute('aria-label', id);
+        button.append(picture);
         button.addEventListener('click', () => openSheet(item));
 
         item.append(button);
@@ -288,9 +316,13 @@ function fetchThumbnail(id) {
 }
 
 // The device serves one request at a time, so thumbnails are fetched one after another instead
-// of by the browser's parallel image loading.
+// of by the browser's parallel image loading. The photo on the frame comes first, so the picture
+// above the gallery fills in at once.
 async function loadThumbnails(generation) {
-    for (const item of Array.from(list.children)) {
+    const items = Array.from(list.children);
+    const current = items.filter((item) => item.classList.contains('current'));
+    const others = items.filter((item) => !item.classList.contains('current'));
+    for (const item of current.concat(others)) {
         const placeholder = item.querySelector('.thumbnail-placeholder');
         if (!placeholder) {
             continue;
@@ -304,6 +336,9 @@ async function loadThumbnails(generation) {
             image.className = 'thumbnail';
             image.alt = '';
             placeholder.replaceWith(image);
+            if (item.classList.contains('current')) {
+                drawPicture(onFramePicture, image);
+            }
         }
     }
 }
@@ -318,6 +353,7 @@ function load() {
         .then(showList)
         .catch((error) => {
             message.textContent = 'Photos could not be loaded (' + error.message + ').';
+            message.hidden = false;
         })
         .then(() => getJson('/api/status'))
         .then((info) => {
@@ -339,7 +375,7 @@ function uploadFile(file, progress, result) {
 
         request.upload.addEventListener('progress', (event) => {
             if (event.lengthComputable) {
-                progress.value = event.loaded / event.total;
+                progress.value = Math.floor((event.loaded / event.total) * BAR_BLOCKS) / BAR_BLOCKS;
             }
         });
 
@@ -423,7 +459,9 @@ async function uploadThumbnail(id, thumbnail, result) {
 }
 
 function addUploadRow(rows, label) {
+    // Starts at 0: without a value the bar is indeterminate, which some browsers draw full.
     const progress = document.createElement('progress');
+    progress.value = 0;
     const result = document.createElement('span');
     result.className = 'upload-result';
     result.textContent = 'waiting';
@@ -502,10 +540,22 @@ async function finishSession() {
     }
 
     thumbnailGeneration += 1;
-    for (const part of document.querySelectorAll('header, main, nav')) {
-        part.hidden = true;
+
+    // The photo on the frame, copied from the top of the gallery; left out when there is none.
+    finishedPicture.hidden = onFrame.hidden;
+    if (onFramePicture.classList.contains('empty')) {
+        drawPicture(finishedPicture, null);
+    } else {
+        drawPicture(finishedPicture, onFramePicture);
     }
+    document.body.classList.add('finishing');
     finishedScreen.hidden = false;
+
+    setTimeout(() => {
+        for (const part of document.querySelectorAll('header, main, nav')) {
+            part.hidden = true;
+        }
+    }, REFRESH_MILLISECONDS);
 }
 
 finishButton.addEventListener('click', finishSession);
