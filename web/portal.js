@@ -42,6 +42,15 @@ function deletePhoto(id) {
         .then(load);
 }
 
+// The photo on the panel is marked in the list; its id is in the status.
+function markCurrent(id) {
+    for (const item of list.children) {
+        if (item.dataset.id === id) {
+            item.append(' (on the frame now)');
+        }
+    }
+}
+
 function showList(ids) {
     message.textContent = ids.length + ' photos';
     list.replaceChildren();
@@ -56,6 +65,7 @@ function showList(ids) {
         remove.addEventListener('click', () => deletePhoto(id));
 
         const item = document.createElement('li');
+        item.dataset.id = id;
         item.append(id + ' ', view, ' ', remove);
         list.appendChild(item);
     }
@@ -77,6 +87,7 @@ function load() {
                 describeFreeSpace(info.sd_free_bytes) + '.';
             problem.hidden = info.last_problem === null;
             problem.textContent = 'Last problem: ' + info.last_problem;
+            markCurrent(info.current);
         })
         .catch((error) => {
             status.textContent = 'Status could not be loaded (' + error.message + ').';
