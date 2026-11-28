@@ -294,7 +294,9 @@ node --check web/portal.js         # syntax of the page code
 node --test web/convert_test.js    # converter tests
 ```
 
-Run the `pio` commands one after another: the environments share build metadata. A new source in
+A `justfile` wraps these commands (`just` lists them, `just check` runs everything). PlatformIO is
+used for the firmware only; the web and tool tests run through `just`. Run the `pio` commands one
+after another: the environments share build metadata. A new source in
 `src/` or in the native test build must be added to that environment's `build_src_filter` in
 `platformio.ini`. Changes to `web/` need a firmware rebuild, because the files are embedded.
 
@@ -302,7 +304,7 @@ Run the `pio` commands one after another: the environments share build metadata.
 |---|---|
 | Native (Unity, in `test/`) | the `_logic` libraries, `mode_for_wake` and the error policy |
 | Node (`web/convert_test.js`) | placement, dithering and BMP encoding of `web/convert.js` |
-| `tools/prepare_images` | the PC tool; `python -m unittest discover -p "*_test.py"` and Ruff, inside its virtual environment |
+| `tools/prepare_images` | the PC tool; `python -m unittest discover -p "*_test.py"` inside its virtual environment, and Ruff for lint and format |
 
 The device libraries, the hardware wrappers, the portal routes and the page behavior (`portal.js`,
 `editor.js`) are not unit-tested: they need the board or a browser.

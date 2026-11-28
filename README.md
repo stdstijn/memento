@@ -32,6 +32,9 @@ pio test -e native                  # unit tests on the host
 Run the `pio` commands one after another: the environments share build metadata. `memento_poc` is a
 separate hardware bring-up program.
 
+If you have [just](https://github.com/casey/just) installed, `just` lists shortcuts for the same
+commands and for the web and tool tests; `just check` runs everything before a commit.
+
 ## Photos from a PC
 
 [`tools/prepare_images/`](tools/prepare_images/) turns photos into the files the frame can show,
