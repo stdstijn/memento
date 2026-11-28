@@ -223,7 +223,7 @@ void MementoApplication::run_cycle()
         {
             // The portal is the way to add photos, so name the network it will start.
             const WifiCredentials credentials = load_wifi_credentials();
-            const etl::array<const char*, 6> empty_collection_message{
+            const etl::array empty_collection_message{
                 "No photos yet.",
                 "Hold the button 3 s,",
                 "then join Wi-Fi:",

@@ -19,14 +19,14 @@ constexpr std::size_t panel_max_lines = 7;
 
 constexpr char default_wifi_password[] = "memoment";
 
-constexpr etl::array<FrameProblem, 4> shown_problems{
+constexpr etl::array shown_problems{
     FrameProblem::CardUnreadable,
     FrameProblem::PhotoUnreadable,
     FrameProblem::PortalNoCard,
     FrameProblem::PortalNoWifi,
 };
 
-constexpr etl::array<WakeReason, 4> wake_reasons_without_press{
+constexpr etl::array wake_reasons_without_press{
     WakeReason::PowerOn,
     WakeReason::Timer,
     WakeReason::WatchdogReset,
