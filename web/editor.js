@@ -1,5 +1,5 @@
 // The photo editor: convert, fit, fill, zoom, drag, download and upload. It uses uploadFile,
-// addUploadRow and load from portal.js, which the page loads first.
+// addUploadRow, makeThumbnail, uploadThumbnail and load from portal.js, which the page loads first.
 
 const photoPicker = document.getElementById('photo-picker');
 const preview = document.getElementById('preview');
@@ -91,8 +91,13 @@ async function uploadConverted() {
     const id = nextPhotoId();
     const file = new File([encodeDisplayBmp(convertedIndices)], id + '.bmp', { type: 'image/bmp' });
     const row = addUploadRow(convertedUploads, convertedName + ' as ' + id);
+    // Made first: the preview still shows this conversion, but may change during the upload.
+    const thumbnail = await makeThumbnail(preview);
 
-    await uploadFile(file, row.progress, row.result);
+    const uploaded = await uploadFile(file, row.progress, row.result);
+    if (uploaded) {
+        await uploadThumbnail(id, thumbnail, row.result);
+    }
     await load();
 }
 

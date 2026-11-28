@@ -18,6 +18,11 @@ const {
     paintIndices,
     encodeDisplayBmp,
     photoId,
+    THUMBNAIL_WIDTH,
+    THUMBNAIL_HEIGHT,
+    THUMBNAIL_MAX_BYTES,
+    photoIdFromFileName,
+    thumbnailFitsDevice,
 } = require('./convert.js');
 
 const BLACK = 0;
@@ -232,4 +237,30 @@ test('a photo smaller than the panel on an axis stays centered on it', () => {
     const center = panCenter(3000, 4000, 0.8, 1500, 2000, 50, 0);
 
     assert.strictEqual(center.x, 1500);
+});
+
+test('a thumbnail is a whole-pixel quarter of the panel with the same shape', () => {
+    assert.ok(Number.isInteger(THUMBNAIL_WIDTH));
+    assert.ok(Number.isInteger(THUMBNAIL_HEIGHT));
+    assert.strictEqual(THUMBNAIL_WIDTH * PANEL_HEIGHT, THUMBNAIL_HEIGHT * PANEL_WIDTH);
+});
+
+test('photo ids come from file names the device accepts', () => {
+    assert.strictEqual(photoIdFromFileName('mhx3k2a1.bmp'), 'mhx3k2a1');
+    assert.strictEqual(photoIdFromFileName('a'.repeat(16) + '.bmp'), 'a'.repeat(16));
+
+    assert.strictEqual(photoIdFromFileName('a'.repeat(17) + '.bmp'), null);
+    assert.strictEqual(photoIdFromFileName('Holiday.bmp'), null);
+    assert.strictEqual(photoIdFromFileName('holiday.BMP'), null);
+    assert.strictEqual(photoIdFromFileName('holiday.jpg'), null);
+    assert.strictEqual(photoIdFromFileName('my photo.bmp'), null);
+    assert.strictEqual(photoIdFromFileName('.bmp'), null);
+});
+
+test('only thumbnails within the device limit are sent', () => {
+    assert.ok(thumbnailFitsDevice(5000));
+    assert.ok(thumbnailFitsDevice(THUMBNAIL_MAX_BYTES));
+
+    assert.ok(!thumbnailFitsDevice(THUMBNAIL_MAX_BYTES + 1));
+    assert.ok(!thumbnailFitsDevice(0));
 });

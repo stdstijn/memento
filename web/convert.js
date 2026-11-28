@@ -52,6 +52,17 @@ const ID_RADIX = 36;
 // Zoom goes up to this factor; zoom 1 covers the panel exactly, smaller zooms add bars.
 const MAXIMUM_ZOOM = 4;
 
+// A quarter of the panel on each axis, so the thumbnail keeps the panel's shape.
+const THUMBNAIL_WIDTH = PANEL_WIDTH / 4;
+const THUMBNAIL_HEIGHT = PANEL_HEIGHT / 4;
+const THUMBNAIL_TYPE = 'image/jpeg';
+const THUMBNAIL_QUALITY = 0.7;
+// The device rejects larger thumbnails (max_thumbnail_size in thumbnail.hpp).
+const THUMBNAIL_MAX_BYTES = 16 * 1024;
+
+// The device's rule for photo names (is_valid_image_id in image_entry.cpp).
+const PHOTO_FILE_NAME = /^([a-z0-9]{1,16})\.bmp$/;
+
 // The scale at which the photo just covers the whole panel.
 function coverScale(sourceWidth, sourceHeight) {
     return Math.max(PANEL_WIDTH / sourceWidth, PANEL_HEIGHT / sourceHeight);
@@ -247,6 +258,21 @@ function photoId(milliseconds) {
     return milliseconds.toString(ID_RADIX);
 }
 
+// The photo id of a display BMP file name ("<id>.bmp"), or null when the device would reject it.
+function photoIdFromFileName(fileName) {
+    const match = PHOTO_FILE_NAME.exec(fileName);
+    if (!match) {
+        return null;
+    }
+
+    return match[1];
+}
+
+// Empty or larger blobs are not worth sending: the device rejects them.
+function thumbnailFitsDevice(byteCount) {
+    return byteCount > 0 && byteCount <= THUMBNAIL_MAX_BYTES;
+}
+
 // Browsers load this as a plain script; Node's tests load it as a module.
 if (typeof module !== 'undefined') {
     module.exports = {
@@ -265,5 +291,10 @@ if (typeof module !== 'undefined') {
         paintIndices,
         encodeDisplayBmp,
         photoId,
+        THUMBNAIL_WIDTH,
+        THUMBNAIL_HEIGHT,
+        THUMBNAIL_MAX_BYTES,
+        photoIdFromFileName,
+        thumbnailFitsDevice,
     };
 }

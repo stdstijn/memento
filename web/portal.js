@@ -137,7 +137,8 @@ function load() {
         .then(() => loadThumbnails(generation));
 }
 
-// XMLHttpRequest instead of fetch because only it reports upload progress.
+// XMLHttpRequest instead of fetch because only it reports upload progress. Resolves with true
+// when the device stored the photo.
 function uploadFile(file, progress, result) {
     return new Promise((resolve) => {
         const request = new XMLHttpRequest();
@@ -160,18 +161,72 @@ function uploadFile(file, progress, result) {
                 result.textContent = 'failed (' + request.status + '): ' + request.responseText;
             }
 
-            resolve();
+            resolve(request.status === 200);
         });
 
         request.addEventListener('error', () => {
             result.textContent = 'failed: connection lost';
-            resolve();
+            resolve(false);
         });
 
         const form = new FormData();
         form.append('file', file, file.name);
         request.send(form);
     });
+}
+
+// Draws the dithered preview or a decoded display BMP at thumbnail size; resolves with the JPEG,
+// or null when the browser could not encode it.
+function makeThumbnail(source) {
+    const canvas = document.createElement('canvas');
+    canvas.width = THUMBNAIL_WIDTH;
+    canvas.height = THUMBNAIL_HEIGHT;
+
+    const context = canvas.getContext('2d');
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(source, 0, 0, THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT);
+
+    return new Promise((resolve) => canvas.toBlob(resolve, THUMBNAIL_TYPE, THUMBNAIL_QUALITY));
+}
+
+// The browser decodes a picked display BMP for its thumbnail; null when it cannot read it.
+async function thumbnailFromFile(file) {
+    try {
+        const bitmap = await createImageBitmap(file);
+        const thumbnail = await makeThumbnail(bitmap);
+        bitmap.close();
+        return thumbnail;
+    } catch (error) {
+        return null;
+    }
+}
+
+// Sent after the photo as its own request; a thumbnail that fails leaves the photo without one.
+async function uploadThumbnail(id, thumbnail, result) {
+    if (!thumbnail) {
+        result.append('; no thumbnail (could not be made)');
+        return;
+    }
+    if (!thumbnailFitsDevice(thumbnail.size)) {
+        result.append('; no thumbnail (' + thumbnail.size + ' bytes is too large)');
+        return;
+    }
+
+    const form = new FormData();
+    form.append('file', thumbnail, id + '.jpg');
+
+    try {
+        const response = await fetch('/api/thumbs/' + id, { method: 'POST', body: form });
+        if (!response.ok) {
+            const text = await response.text();
+            result.append('; thumbnail failed (' + response.status + '): ' + text);
+            return;
+        }
+
+        result.append('; thumbnail uploaded');
+    } catch (error) {
+        result.append('; thumbnail failed: ' + error.message);
+    }
 }
 
 function addUploadRow(rows, label) {
@@ -195,7 +250,14 @@ async function uploadPicked() {
     const rows = files.map((file) => addUploadRow(uploads, file.name));
 
     for (let index = 0; index < files.length; ++index) {
-        await uploadFile(files[index], rows[index].progress, rows[index].result);
+        const file = files[index];
+        const row = rows[index];
+        const uploaded = await uploadFile(file, row.progress, row.result);
+        const id = photoIdFromFileName(file.name);
+
+        if (uploaded && id) {
+            await uploadThumbnail(id, await thumbnailFromFile(file), row.result);
+        }
     }
 
     picker.value = '';
