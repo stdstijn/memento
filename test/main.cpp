@@ -22,6 +22,7 @@ void run_portal_session_tests();
 void run_wifi_credentials_tests();
 void run_error_policy_tests();
 void run_json_text_tests();
+void run_epoch_text_tests();
 
 int main()
 {
@@ -40,5 +41,6 @@ int main()
     run_wifi_credentials_tests();
     run_error_policy_tests();
     run_json_text_tests();
+    run_epoch_text_tests();
     return UNITY_END();
 }
