@@ -1,6 +1,7 @@
 // Run with: node --test web/convert_test.js
 const test = require('node:test');
 const assert = require('node:assert');
+const zlib = require('node:zlib');
 
 const {
     PANEL_WIDTH,
@@ -24,6 +25,11 @@ const {
     photoIdFromFileName,
     averageHalf,
     thumbnailFitsDevice,
+    PREVIEW_MAX_BYTES,
+    previewFitsDevice,
+    devicePaletteIndices,
+    crc32,
+    encodePalettePng,
 } = require('./convert.js');
 
 const BLACK = 0;
@@ -286,4 +292,99 @@ test('only thumbnails within the device limit are sent', () => {
 
     assert.ok(!thumbnailFitsDevice(THUMBNAIL_MAX_BYTES + 1));
     assert.ok(!thumbnailFitsDevice(0));
+});
+
+test('only previews within the device limit are sent', () => {
+    assert.ok(previewFitsDevice(60000));
+    assert.ok(previewFitsDevice(PREVIEW_MAX_BYTES));
+
+    assert.ok(!previewFitsDevice(PREVIEW_MAX_BYTES + 1));
+    assert.ok(!previewFitsDevice(0));
+});
+
+// The chunks of a PNG as { type, data }, after checking the signature and every CRC with zlib's.
+function readPngChunks(bytes) {
+    const buffer = Buffer.from(bytes);
+    const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    assert.deepStrictEqual([...buffer.subarray(0, 8)], signature);
+
+    const chunks = [];
+    let offset = 8;
+    while (offset < buffer.length) {
+        const length = buffer.readUInt32BE(offset);
+        const typeAndData = buffer.subarray(offset + 4, offset + 8 + length);
+        assert.strictEqual(buffer.readUInt32BE(offset + 8 + length), zlib.crc32(typeAndData));
+        const type = typeAndData.subarray(0, 4).toString('latin1');
+        chunks.push({ type, data: typeAndData.subarray(4) });
+        offset += 12 + length;
+    }
+
+    return chunks;
+}
+
+test('crc32 gives the standard check value', () => {
+    assert.strictEqual(crc32(Buffer.from('123456789')), 0xcbf43926);
+    assert.strictEqual(crc32(new Uint8Array(0)), 0);
+});
+
+test('a palette PNG holds the palette and decodes back to the same indices', async () => {
+    const width = 5;
+    const height = 3;
+    const indices = new Uint8Array([0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 4, 5, 6, 0]);
+    const png = await encodePalettePng(indices, width, height, MATCH_PALETTE);
+    const chunks = readPngChunks(png);
+
+    assert.deepStrictEqual(chunks.map((chunk) => chunk.type), ['IHDR', 'PLTE', 'IDAT', 'IEND']);
+
+    const header = chunks[0].data;
+    assert.strictEqual(header.readUInt32BE(0), width);
+    assert.strictEqual(header.readUInt32BE(4), height);
+    assert.deepStrictEqual([...header.subarray(8)], [8, 3, 0, 0, 0]);
+
+    assert.deepStrictEqual([...chunks[1].data], MATCH_PALETTE.flat());
+
+    const rows = zlib.inflateSync(chunks[2].data);
+    assert.strictEqual(rows.length, height * (width + 1));
+    for (let y = 0; y < height; ++y) {
+        assert.strictEqual(rows[y * (width + 1)], 0);
+        assert.deepStrictEqual(
+            [...rows.subarray(y * (width + 1) + 1, (y + 1) * (width + 1))],
+            [...indices.subarray(y * width, (y + 1) * width)],
+        );
+    }
+
+    assert.strictEqual(chunks[3].data.length, 0);
+});
+
+// A smooth gradient through mixed colours, which the dither turns into the noise of a photo.
+function gradientImage(width, height) {
+    const rgba = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; ++y) {
+        for (let x = 0; x < width; ++x) {
+            const red = (255 * x) / width;
+            const green = (255 * y) / height;
+            rgba.set([red, green, 255 - (red + green) / 2, 255], (y * width + x) * 4);
+        }
+    }
+
+    return rgba;
+}
+
+test('a panel-sized dithered preview stays within the device limit', async () => {
+    const gradient = gradientImage(PANEL_WIDTH, PANEL_HEIGHT);
+    const indices = ditherToIndices(gradient, PANEL_WIDTH, PANEL_HEIGHT);
+    const png = await encodePalettePng(indices, PANEL_WIDTH, PANEL_HEIGHT, MATCH_PALETTE);
+
+    assert.ok(previewFitsDevice(png.length), png.length + ' bytes');
+});
+
+test('decoded display BMP pixels map back to the device palette', () => {
+    const rgba = new Uint8ClampedArray(DEVICE_PALETTE.length * 4);
+    DEVICE_PALETTE.forEach((color, index) => rgba.set([...color, 255], index * 4));
+
+    assert.deepStrictEqual([...devicePaletteIndices(rgba)], [0, 1, 2, 3, 4, 5, 6]);
+
+    // A value shifted slightly by the browser still finds its colour.
+    const shifted = new Uint8ClampedArray([250, 130, 3, 255]);
+    assert.deepStrictEqual([...devicePaletteIndices(shifted)], [ORANGE]);
 });

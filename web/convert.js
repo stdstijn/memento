@@ -60,6 +60,29 @@ const THUMBNAIL_TYPE = 'image/jpeg';
 const THUMBNAIL_QUALITY = 0.75;
 // The device rejects larger thumbnails (max_thumbnail_size in thumbnail.hpp).
 const THUMBNAIL_MAX_BYTES = 32 * 1024;
+// The preview is the dithered photo pixel for pixel as a palette PNG (encodePalettePng): exact,
+// and about a fifth of the browser's own full-colour PNG.
+const PREVIEW_TYPE = 'image/png';
+// The device rejects larger previews (max_preview_size in thumbnail.hpp).
+const PREVIEW_MAX_BYTES = 128 * 1024;
+
+// Palette PNG (encodePalettePng): 8-bit indices, colour type 3, no interlace, and filter type 0
+// (none) on every row, which compresses dithered rows about as well as the others.
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const PNG_BIT_DEPTH = 8;
+const PNG_COLOR_TYPE_PALETTE = 3;
+const PNG_IHDR_SIZE = 13;
+// A chunk is its data length, its type, the data and a CRC, each field but the data 4 bytes.
+const PNG_FIELD_SIZE = 4;
+const PNG_DATA_OFFSET = 2 * PNG_FIELD_SIZE;
+const PNG_CHUNK_OVERHEAD = 3 * PNG_FIELD_SIZE;
+const PNG_FILTER_NONE = 0;
+// CRC-32 as PNG (and zlib) define it: reflected polynomial, all bits set before and after.
+const CRC32_POLYNOMIAL = 0xedb88320;
+const CRC32_ALL_BITS = 0xffffffff;
+const BYTE_VALUES = 256;
+const BITS_PER_BYTE = 8;
+const LOW_BYTE = 0xff;
 
 // The device's rule for photo names (is_valid_image_id in image_entry.cpp).
 const PHOTO_FILE_NAME = /^([a-z0-9]{1,16})\.bmp$/;
@@ -128,12 +151,13 @@ function clampChannel(value) {
     return Math.min(CHANNEL_MAX, Math.max(0, value));
 }
 
-function nearestPaletteIndex(red, green, blue) {
+// The index of the closest colour in `palette` (MATCH_PALETTE unless given).
+function nearestPaletteIndex(red, green, blue, palette = MATCH_PALETTE) {
     let bestIndex = 0;
     let bestDistance = Infinity;
 
-    for (let index = 0; index < MATCH_PALETTE.length; ++index) {
-        const color = MATCH_PALETTE[index];
+    for (let index = 0; index < palette.length; ++index) {
+        const color = palette[index];
         const distance =
             (red - color[0]) ** 2 +
             (green - color[1]) ** 2 +
@@ -298,9 +322,113 @@ function averageHalf(rgba, width, height) {
     return half;
 }
 
+// The palette index of every pixel of a decoded display BMP (ImageData layout). The device only
+// accepts DEVICE_PALETTE colours; the nearest one is taken in case the browser shifted a value.
+function devicePaletteIndices(rgba) {
+    const indices = new Uint8Array(rgba.length / CHANNELS_RGBA);
+    for (let pixel = 0; pixel < indices.length; ++pixel) {
+        const offset = pixel * CHANNELS_RGBA;
+        indices[pixel] = nearestPaletteIndex(
+            rgba[offset],
+            rgba[offset + 1],
+            rgba[offset + 2],
+            DEVICE_PALETTE,
+        );
+    }
+
+    return indices;
+}
+
+const CRC32_TABLE = makeCrc32Table();
+
+function makeCrc32Table() {
+    const table = new Uint32Array(BYTE_VALUES);
+    for (let byte = 0; byte < table.length; ++byte) {
+        let value = byte;
+        for (let bit = 0; bit < BITS_PER_BYTE; ++bit) {
+            if (value & 1) {
+                value = CRC32_POLYNOMIAL ^ (value >>> 1);
+            } else {
+                value >>>= 1;
+            }
+        }
+        table[byte] = value;
+    }
+
+    return table;
+}
+
+// The CRC-32 that PNG chunks carry, over `bytes`.
+function crc32(bytes) {
+    let crc = CRC32_ALL_BITS;
+    for (const byte of bytes) {
+        crc = CRC32_TABLE[(crc ^ byte) & LOW_BYTE] ^ (crc >>> BITS_PER_BYTE);
+    }
+
+    return (crc ^ CRC32_ALL_BITS) >>> 0;
+}
+
+// One PNG chunk: length, four-letter type, data and the CRC of type and data.
+function pngChunk(type, data) {
+    const chunk = new Uint8Array(PNG_CHUNK_OVERHEAD + data.length);
+    const view = new DataView(chunk.buffer);
+    view.setUint32(0, data.length);
+    for (let index = 0; index < type.length; ++index) {
+        chunk[PNG_FIELD_SIZE + index] = type.charCodeAt(index);
+    }
+    chunk.set(data, PNG_DATA_OFFSET);
+    const crcEnd = PNG_DATA_OFFSET + data.length;
+    view.setUint32(crcEnd, crc32(chunk.subarray(PNG_FIELD_SIZE, crcEnd)));
+
+    return chunk;
+}
+
+// zlib-compressed bytes, as PNG's image data needs them, from the browser's built-in compressor.
+async function zlibCompress(bytes) {
+    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'));
+
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+// Resolves with the bytes of a PNG that shows `indices` (one per pixel, top row first) in the
+// colours of `palette`. The browser's own canvas PNG stores full colour and is about five times
+// larger for a dithered photo.
+async function encodePalettePng(indices, width, height, palette) {
+    const header = new Uint8Array(PNG_IHDR_SIZE);
+    const headerView = new DataView(header.buffer);
+    headerView.setUint32(0, width);
+    headerView.setUint32(4, height);
+    header[8] = PNG_BIT_DEPTH;
+    header[9] = PNG_COLOR_TYPE_PALETTE;
+    // Compression, filter method and interlace stay 0.
+
+    const colors = new Uint8Array(palette.length * CHANNELS_RGB);
+    palette.forEach((color, index) => colors.set(color, index * CHANNELS_RGB));
+
+    const rows = new Uint8Array(height * (width + 1));
+    for (let y = 0; y < height; ++y) {
+        rows[y * (width + 1)] = PNG_FILTER_NONE;
+        rows.set(indices.subarray(y * width, (y + 1) * width), y * (width + 1) + 1);
+    }
+
+    const parts = [
+        new Uint8Array(PNG_SIGNATURE),
+        pngChunk('IHDR', header),
+        pngChunk('PLTE', colors),
+        pngChunk('IDAT', await zlibCompress(rows)),
+        pngChunk('IEND', new Uint8Array(0)),
+    ];
+
+    return new Uint8Array(await new Blob(parts).arrayBuffer());
+}
+
 // Empty or larger blobs are not worth sending: the device rejects them.
 function thumbnailFitsDevice(byteCount) {
     return byteCount > 0 && byteCount <= THUMBNAIL_MAX_BYTES;
+}
+
+function previewFitsDevice(byteCount) {
+    return byteCount > 0 && byteCount <= PREVIEW_MAX_BYTES;
 }
 
 // Browsers load this as a plain script; Node's tests load it as a module.
@@ -327,5 +455,10 @@ if (typeof module !== 'undefined') {
         photoIdFromFileName,
         averageHalf,
         thumbnailFitsDevice,
+        PREVIEW_MAX_BYTES,
+        previewFitsDevice,
+        devicePaletteIndices,
+        crc32,
+        encodePalettePng,
     };
 }

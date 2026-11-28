@@ -42,8 +42,27 @@ const BAR_BLOCKS = 20;
 const HOUR_SECONDS = 60 * 60;
 const DAY_SECONDS = 24 * HOUR_SECONDS;
 
-// Raised by every load(), so a thumbnail queue from an older list stops.
-let thumbnailGeneration = 0;
+// The device serves one request at a time, so pictures are fetched one after another instead of
+// by the browser's parallel image loading. Each entry is { url, resolve }.
+const pictureQueue = [];
+let pictureQueueRunning = false;
+
+// Previews loaded in this session, by photo id, so a sheet opened again fetches nothing.
+const previews = new Map();
+
+// What uploadPicture sends: the thumbnail for the gallery and the preview for the photo sheet.
+const THUMBNAIL_UPLOAD = {
+    name: 'thumbnail',
+    route: '/api/thumbs/',
+    extension: '.jpg',
+    fitsDevice: thumbnailFitsDevice,
+};
+const PREVIEW_UPLOAD = {
+    name: 'preview',
+    route: '/api/previews/',
+    extension: '.png',
+    fitsDevice: previewFitsDevice,
+};
 
 // The photo the sheet shows, and the timer that hides the toast.
 let sheetId = null;
@@ -227,7 +246,42 @@ function describeAdded(id) {
     return 'Added ' + date.toLocaleDateString('en-GB', options);
 }
 
-// The thumbnail is copied from the gallery tile, so opening the sheet makes no request.
+// Resolves with the photo's preview, fetched before any waiting thumbnail and kept for the
+// session; null when it has none. A missing one is asked for again next time, as it may be
+// uploaded meanwhile.
+async function loadPreview(id) {
+    if (!previews.has(id)) {
+        const image = await queuePicture('/previews/' + id + '.png', { first: true });
+        if (!image) {
+            return null;
+        }
+        previews.set(id, image);
+    }
+
+    return previews.get(id);
+}
+
+// Draws the photo's preview over the thumbnail once it is loaded, if the sheet still shows that
+// photo.
+async function showPreview(id) {
+    const preview = await loadPreview(id);
+    if (preview && sheet.open && sheetId === id) {
+        drawPicture(sheetPicture, preview);
+        sheetView.href = preview.src;
+    }
+}
+
+// The picture above the gallery is drawn from the preview, which is sharp at that size; without
+// one, the thumbnail fills in (showThumbnail).
+async function showFramePreview(id) {
+    const preview = await loadPreview(id);
+    if (preview && !onFrame.hidden && onFrameName.textContent === id) {
+        drawPicture(onFramePicture, preview);
+    }
+}
+
+// The thumbnail is copied from the gallery tile at once; the preview follows (showPreview). Until
+// then, "View full size" opens the display BMP.
 function openSheet(item) {
     sheetId = item.dataset.id;
     sheetName.textContent = sheetId;
@@ -244,6 +298,7 @@ function openSheet(item) {
     drawPicture(sheetPicture, item.querySelector('.thumbnail'));
 
     sheet.showModal();
+    showPreview(sheetId);
 }
 
 async function confirmDelete() {
@@ -252,7 +307,8 @@ async function confirmDelete() {
 }
 
 // The photo on the panel is outlined in the gallery and shown above it; its id is in the status.
-// Hidden when that photo is not in the list (for example just deleted).
+// Hidden when that photo is not in the list (for example just deleted). Its preview is queued
+// here, before loadThumbnails queues the gallery.
 function markCurrent(id) {
     onFrame.hidden = true;
     for (const item of list.children) {
@@ -262,6 +318,7 @@ function markCurrent(id) {
             onFrameAdded.textContent = describeAdded(id);
             drawPicture(onFramePicture, item.querySelector('.thumbnail'));
             onFrame.hidden = false;
+            showFramePreview(id);
         }
     }
 }
@@ -320,49 +377,80 @@ function showList(ids) {
     }
 }
 
-// Resolves with the loaded image, or null when the photo has no thumbnail.
-function fetchThumbnail(id) {
+// Resolves with the loaded image, or null when the device has no such picture.
+function fetchPicture(url) {
     return new Promise((resolve) => {
         const image = new Image();
         image.addEventListener('load', () => resolve(image));
         image.addEventListener('error', () => resolve(null));
-        image.src = '/thumbs/' + id + '.jpg';
+        image.src = url;
     });
 }
 
-// The device serves one request at a time, so thumbnails are fetched one after another instead
-// of by the browser's parallel image loading. The photo on the frame comes first, so the picture
-// above the gallery fills in at once.
-async function loadThumbnails(generation) {
+// Resolves like fetchPicture once the picture's turn came; `first` puts it before the waiting
+// ones (a sheet's preview before gallery thumbnails).
+function queuePicture(url, { first }) {
+    return new Promise((resolve) => {
+        if (first) {
+            pictureQueue.unshift({ url, resolve });
+        } else {
+            pictureQueue.push({ url, resolve });
+        }
+        runPictureQueue();
+    });
+}
+
+async function runPictureQueue() {
+    if (pictureQueueRunning) {
+        return;
+    }
+
+    pictureQueueRunning = true;
+    while (pictureQueue.length > 0) {
+        const entry = pictureQueue.shift();
+        entry.resolve(await fetchPicture(entry.url));
+    }
+    pictureQueueRunning = false;
+}
+
+// Drops the waiting pictures, for example those of an older list; they resolve with null.
+function clearPictureQueue() {
+    for (const entry of pictureQueue.splice(0)) {
+        entry.resolve(null);
+    }
+}
+
+function showThumbnail(item, image) {
+    const placeholder = item.querySelector('.thumbnail-placeholder');
+    if (!image || !placeholder) {
+        return;
+    }
+
+    image.className = 'thumbnail';
+    image.alt = '';
+    placeholder.replaceWith(image);
+    // Only while the preview has not drawn it, for photos without one.
+    if (item.classList.contains('current') && onFramePicture.classList.contains('empty')) {
+        drawPicture(onFramePicture, image);
+    }
+}
+
+// The photo on the frame comes first among the thumbnails, after its preview (markCurrent).
+function loadThumbnails() {
     const items = Array.from(list.children);
     const current = items.filter((item) => item.classList.contains('current'));
     const others = items.filter((item) => !item.classList.contains('current'));
     for (const item of current.concat(others)) {
-        const placeholder = item.querySelector('.thumbnail-placeholder');
-        if (!placeholder) {
-            continue;
-        }
-
-        const image = await fetchThumbnail(item.dataset.id);
-        if (generation !== thumbnailGeneration) {
-            return;
-        }
-        if (image) {
-            image.className = 'thumbnail';
-            image.alt = '';
-            placeholder.replaceWith(image);
-            if (item.classList.contains('current')) {
-                drawPicture(onFramePicture, image);
-            }
-        }
+        queuePicture('/thumbs/' + item.dataset.id + '.jpg', { first: false }).then((image) =>
+            showThumbnail(item, image),
+        );
     }
 }
 
 // The device serves one request at a time, so the status is asked for after the list and the
 // thumbnails after the status.
 function load() {
-    thumbnailGeneration += 1;
-    const generation = thumbnailGeneration;
+    clearPictureQueue();
 
     return getJson('/api/images')
         .then(showList)
@@ -378,7 +466,7 @@ function load() {
         .catch((error) => {
             status.textContent = 'Status could not be loaded (' + error.message + ').';
         })
-        .then(() => loadThumbnails(generation));
+        .then(loadThumbnails);
 }
 
 // XMLHttpRequest instead of fetch because only it reports upload progress. Resolves with true
@@ -432,9 +520,24 @@ function makeThumbnail(pixels) {
     return new Promise((resolve) => canvas.toBlob(resolve, THUMBNAIL_TYPE, THUMBNAIL_QUALITY));
 }
 
+// The dithered photo's palette indices as an exact palette PNG; resolves with null when the
+// browser cannot compress (CompressionStream needs iOS 16.4 or a browser from 2023).
+async function makePreview(indices) {
+    if (typeof CompressionStream === 'undefined') {
+        return null;
+    }
+
+    try {
+        const bytes = await encodePalettePng(indices, PANEL_WIDTH, PANEL_HEIGHT, MATCH_PALETTE);
+        return new Blob([bytes], { type: PREVIEW_TYPE });
+    } catch (error) {
+        return null;
+    }
+}
+
 // The browser decodes a picked display BMP (panel-sized, the device checked it) and reads its
-// pixels back for the thumbnail; null when it cannot read it.
-async function thumbnailFromFile(file) {
+// pixels back; null when it cannot read it.
+async function pixelsFromFile(file) {
     try {
         const bitmap = await createImageBitmap(file);
         const canvas = document.createElement('canvas');
@@ -443,38 +546,53 @@ async function thumbnailFromFile(file) {
         const context = canvas.getContext('2d');
         context.drawImage(bitmap, 0, 0);
         bitmap.close();
-        return await makeThumbnail(context.getImageData(0, 0, PANEL_WIDTH, PANEL_HEIGHT));
+        return context.getImageData(0, 0, PANEL_WIDTH, PANEL_HEIGHT);
     } catch (error) {
         return null;
     }
 }
 
-// Sent after the photo as its own request; a thumbnail that fails leaves the photo without one.
-async function uploadThumbnail(id, thumbnail, result) {
-    if (!thumbnail) {
-        result.append('; no thumbnail (could not be made)');
+// Sent after the photo as its own request; `picture` is THUMBNAIL_UPLOAD or PREVIEW_UPLOAD. One
+// that fails leaves the photo without that picture.
+async function uploadPicture(id, blob, picture, result) {
+    if (!blob) {
+        result.append('; no ' + picture.name + ' (could not be made)');
         return;
     }
-    if (!thumbnailFitsDevice(thumbnail.size)) {
-        result.append('; no thumbnail (' + thumbnail.size + ' bytes is too large)');
+    if (!picture.fitsDevice(blob.size)) {
+        result.append('; no ' + picture.name + ' (' + blob.size + ' bytes is too large)');
         return;
     }
 
     const form = new FormData();
-    form.append('file', thumbnail, id + '.jpg');
+    form.append('file', blob, id + picture.extension);
 
     try {
-        const response = await fetch('/api/thumbs/' + id, { method: 'POST', body: form });
+        const response = await fetch(picture.route + id, { method: 'POST', body: form });
         if (!response.ok) {
             const text = await response.text();
-            result.append('; thumbnail failed (' + response.status + '): ' + text);
+            result.append('; ' + picture.name + ' failed (' + response.status + '): ' + text);
             return;
         }
 
-        result.append('; thumbnail uploaded');
+        result.append('; ' + picture.name + ' uploaded');
     } catch (error) {
-        result.append('; thumbnail failed: ' + error.message);
+        result.append('; ' + picture.name + ' failed: ' + error.message);
     }
+}
+
+// Makes both pictures from the photo's pixels (ImageData) and palette indices and uploads them
+// one after another; without them (a BMP the browser cannot read) both are reported as not made.
+async function uploadPictures(id, pixels, indices, result) {
+    let thumbnail = null;
+    let preview = null;
+    if (pixels && indices) {
+        thumbnail = await makeThumbnail(pixels);
+        preview = await makePreview(indices);
+    }
+
+    await uploadPicture(id, thumbnail, THUMBNAIL_UPLOAD, result);
+    await uploadPicture(id, preview, PREVIEW_UPLOAD, result);
 }
 
 function addUploadRow(rows, label) {
@@ -511,7 +629,12 @@ async function uploadPicked() {
         const id = photoIdFromFileName(file.name);
 
         if (uploaded && id) {
-            await uploadThumbnail(id, await thumbnailFromFile(file), row.result);
+            const pixels = await pixelsFromFile(file);
+            let indices = null;
+            if (pixels) {
+                indices = devicePaletteIndices(pixels.data);
+            }
+            await uploadPictures(id, pixels, indices, row.result);
         }
     }
 
@@ -558,7 +681,7 @@ async function finishSession() {
         // Expected when Wi-Fi went off before the answer arrived.
     }
 
-    thumbnailGeneration += 1;
+    clearPictureQueue();
 
     // The photo on the frame, copied from the top of the gallery; left out when there is none.
     finishedPicture.hidden = onFrame.hidden;

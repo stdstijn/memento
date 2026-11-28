@@ -285,10 +285,17 @@ uploaded or copied to the card.
 
 The page makes the thumbnail from the dithered pixels, or a picked display BMP decoded by the
 browser, by averaging each 2 × 2 block itself (`averageHalf`; canvas scaling turns the dither into
-coloured noise) and encoding the 300 × 224 result with `canvas.toBlob('image/jpeg', 0.75)`; it is
-uploaded only after its photo was stored. The list shows a placeholder per photo and then fetches the thumbnails
-one after another, because the server handles one request at a time; a newer list stops an older
-queue.
+coloured noise) and encoding the 300 × 224 result with `canvas.toBlob('image/jpeg', 0.75)`. It
+writes the preview itself as a palette PNG of the seven colour indices (`encodePalettePng`, using
+the browser's `CompressionStream`); the browser's own canvas PNG stores full colour and is about
+five times larger. Both are uploaded only after their photo was stored; a browser without
+`CompressionStream` uploads no preview.
+
+Pictures are fetched one after another, because the server handles one request at a time: the list
+shows a placeholder per photo and then queues the preview of the photo on the frame (the picture
+above the gallery) and the thumbnails, the photo on the frame's first. Opening a
+photo's sheet shows its thumbnail at once and puts its preview at the front of the queue; a loaded
+preview is kept for the session. A newer list drops the waiting thumbnails of an older one.
 
 ### 4.5 Session limits
 
@@ -369,9 +376,9 @@ without a card). These checks are kept outside the repository.
   (the frame then sleeps), and a laptop that keeps probing keeps the session open until the 30 min cap.
 - Up to 1000 photos with ids of at most 16 characters. More than that needs an index file.
 - The interval is the 6 h default; nothing in the portal changes it.
-- Thumbnails load one at a time, about 45 ms each over Wi-Fi (about 15 ms on the device), so a list
-  of 50 fills in about 2.5 s and one of 1000 would take about 45 s. Photos uploaded before
-  thumbnails existed, or copied without one, show a placeholder; there is no back-fill.
+- Thumbnails load one at a time, so a long list takes a while to fill in. Photos uploaded before
+  thumbnails or previews existed, or copied without them, show a placeholder or the thumbnail;
+  there is no back-fill.
 - The device sends no cache headers for thumbnails, so a browser may show a cached old picture for
   an id that was deleted and reused while the tab stayed open. Ids are upload times, so this is rare.
 - The battery voltage is read but not calibrated, the low-battery hold is not implemented (the state
