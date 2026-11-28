@@ -182,7 +182,7 @@ void ThumbnailRoute::answer_upload()
         case UploadOutcome::InvalidFile:
         {
             status = http_bad_request;
-            message = "not a JPEG of at most 16 KB";
+            message = "not a JPEG of at most 32 KB";
             break;
         }
         case UploadOutcome::Receiving:

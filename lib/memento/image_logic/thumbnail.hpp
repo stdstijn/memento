@@ -8,7 +8,7 @@
 namespace memento
 {
 
-inline constexpr std::uint64_t max_thumbnail_size = 16 * 1024;
+inline constexpr std::uint64_t max_thumbnail_size = 32 * 1024;
 
 inline constexpr std::size_t jpeg_start_marker_size = 3;
 inline constexpr std::size_t jpeg_end_marker_size = 2;

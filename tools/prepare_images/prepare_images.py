@@ -51,7 +51,7 @@ FIXTURE_ID = "fixture"
 THUMBNAIL_SIZE = (SIZE[0] // 4, SIZE[1] // 4)
 THUMBNAIL_QUALITY = 70
 # The device rejects larger uploads (max_thumbnail_size in thumbnail.hpp).
-THUMBNAIL_MAX_BYTES = 16 * 1024
+THUMBNAIL_MAX_BYTES = 32 * 1024
 
 # Test fixture layout.
 # Text color that stays readable on each bar, in PALETTE order.

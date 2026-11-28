@@ -58,7 +58,7 @@ const THUMBNAIL_HEIGHT = PANEL_HEIGHT / 4;
 const THUMBNAIL_TYPE = 'image/jpeg';
 const THUMBNAIL_QUALITY = 0.7;
 // The device rejects larger thumbnails (max_thumbnail_size in thumbnail.hpp).
-const THUMBNAIL_MAX_BYTES = 16 * 1024;
+const THUMBNAIL_MAX_BYTES = 32 * 1024;
 
 // The device's rule for photo names (is_valid_image_id in image_entry.cpp).
 const PHOTO_FILE_NAME = /^([a-z0-9]{1,16})\.bmp$/;

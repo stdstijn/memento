@@ -209,7 +209,7 @@ file makes the portal use the firmware defaults and logs why. The password is ne
 ### 3.4 Thumbnails
 
 - **What:** a JPEG of the dithered photo at 150 × 112 (a quarter of the panel), about 5 KB, at
-  most 16 KB. Only the portal's list uses it; the frame works without any.
+  most 32 KB. Only the portal's list uses it; the frame works without any.
 - **Path** derived from the id, so it costs no RAM per photo. The wake-time listing does not read
   `thumbs/`, and thumbnails are not part of the collection fingerprint or the state record.
 - **Made off the device:** by the page when a photo is uploaded, or by `tools/prepare_images` next
