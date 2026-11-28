@@ -45,8 +45,10 @@ shuffle order.
 ## Development
 
 ```sh
-.venv/bin/pip install -r requirements.txt -r ../requirements.txt
 .venv/bin/python -m unittest discover -p "*_test.py"   # tests
-.venv/bin/ruff check .                                  # lint
-.venv/bin/ruff format .                                 # format
+ruff check .                                            # lint
+ruff format .                                           # format
 ```
+
+[Ruff](https://docs.astral.sh/ruff/) is a system tool, not part of the virtual environment; its
+settings are in `../ruff.toml`.

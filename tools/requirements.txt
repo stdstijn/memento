@@ -1,2 +1,0 @@
-# Development tools shared by every tool; install next to a tool's own requirements.txt.
-ruff>=0.17
