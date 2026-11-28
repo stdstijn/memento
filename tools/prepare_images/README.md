@@ -51,4 +51,4 @@ ruff format .                                           # format
 ```
 
 [Ruff](https://docs.astral.sh/ruff/) is a system tool, not part of the virtual environment; its
-settings are in `../ruff.toml`.
+settings are in `ruff.toml` at the repository root.

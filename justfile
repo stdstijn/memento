@@ -42,7 +42,7 @@ test: test-native test-web test-tools
 # Check the formatting of the C++ and Python sources without changing them.
 lint:
     clang-format --dry-run --Werror $(git ls-files 'lib/*.cpp' 'lib/*.hpp' 'src/*.cpp' 'test/*.cpp')
-    cd tools && ruff check . && ruff format --check .
+    ruff check tools hardware/case && ruff format --check tools hardware/case
 
 # Everything to run before a commit. The PlatformIO runs follow one another, because the
 # environments share build metadata.
