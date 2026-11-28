@@ -64,7 +64,7 @@ LOCK_Y = KEYHOLE_ENTRY_Y + KEYHOLE_SLIDE
 
 def log(msg):
     REPORT.append(str(msg))
-    App.Console.PrintMessage("[Memento] %s\n" % msg)
+    App.Console.PrintMessage(f"[Memento] {msg}\n")
 
 
 def here():
@@ -77,7 +77,7 @@ def here():
 def find(name):
     p = os.path.join(here(), name)
     if not os.path.exists(p):
-        raise RuntimeError("'%s' not found next to the script: run memento_case.py first" % name)
+        raise RuntimeError(f"'{name}' not found next to the script: run memento_case.py first")
     return p
 
 
@@ -179,15 +179,15 @@ def below_desk():
 def check(label, shape, others, min_gap=None):
     for name, o in others:
         v = shape.common(o).Volume if shape.BoundBox.intersect(o.BoundBox) else 0.0
-        line = "  %-8s vs %-12s overlap %.4f mm3" % (label, name, v)
+        line = f"  {label:<8} vs {name:<12} overlap {v:.4f} mm3"
         if min_gap is not None:
             d = shape.distToShape(o)[0]
-            line += ", min gap %.2f mm" % d
+            line += f", min gap {d:.2f} mm"
             if d < min_gap - 0.005:
-                FAILS.append("%s too close to %s (%.2f mm)" % (label, name, d))
+                FAILS.append(f"{label} too close to {name} ({d:.2f} mm)")
                 line += "  <-- TOO CLOSE"
         if v > 0.01:
-            FAILS.append("%s collides with %s (%.3f mm3)" % (label, name, v))
+            FAILS.append(f"{label} collides with {name} ({v:.3f} mm3)")
             line += "  <-- FAIL"
         log(line)
 
@@ -201,13 +201,11 @@ def main():
     desk = build_desk()
 
     log(
-        "Stand: %.0f mm wide, plate %.0f x %.0f mm, tilt %.0f deg, foot %.0f mm behind the rear edge"
-        % (WIDTH, PLATE_Y[1] - PLATE_Y[0], PLATE_T, TILT, FOOT_DIST)
+        f"Stand: {WIDTH:.0f} mm wide, plate {PLATE_Y[1] - PLATE_Y[0]:.0f} x {PLATE_T:.0f} mm, tilt {TILT:.0f} deg, foot {FOOT_DIST:.0f} mm behind the rear edge"
     )
     log(
-        "Screws: 2x M3x%.0f button head (ISO 7380) at x %s, y %.1f (locked) / %.1f (entry), head underside "
-        "%.1f mm above the plate, engagement %.1f mm"
-        % (SCREW_L, KEYHOLES_X, LOCK_Y, KEYHOLE_ENTRY_Y, STANDOFF, SCREW_L - STANDOFF)
+        f"Screws: 2x M3x{SCREW_L:.0f} button head (ISO 7380) at x {KEYHOLES_X}, y {LOCK_Y:.1f} (locked) / {KEYHOLE_ENTRY_Y:.1f} (entry), head underside "
+        f"{STANDOFF:.1f} mm above the plate, engagement {SCREW_L - STANDOFF:.1f} mm"
     )
 
     # ---- fit checks
@@ -218,14 +216,12 @@ def main():
     check("Screws@in", screws_entry, [("Back_shell", back)])
     head_top = STANDOFF + HEAD_H
     log(
-        "  head in pocket: %.2f mm to the floor, %.2f mm to the pocket roof; shank D%.1f in the D3.5 slot end"
-        % (STANDOFF - KEYHOLE_FLOOR, POCKET_TOP_Z - head_top, SCREW_D)
+        f"  head in pocket: {STANDOFF - KEYHOLE_FLOOR:.2f} mm to the floor, {POCKET_TOP_Z - head_top:.2f} mm to the pocket roof; shank D{SCREW_D:.1f} in the D3.5 slot end"
     )
     low = min(height(v.Point.y, v.Point.z) for v in stand.Vertexes)
     frame_low = min(height(v.Point.y, v.Point.z) for v in back.Vertexes)
     log(
-        "  lowest stand point %.2f mm above the desk (leg end on the desk = 0), lowest frame point %.2f mm"
-        % (low, frame_low)
+        f"  lowest stand point {low:.2f} mm above the desk (leg end on the desk = 0), lowest frame point {frame_low:.2f} mm"
     )
     if low < -0.01 or frame_low < -0.05:
         FAILS.append("something is below the desk")
@@ -247,20 +243,18 @@ def main():
     s_of = lambda p: (p.y - REAR_EDGE[0]) * ALONG[0] + (p.z - REAR_EDGE[1]) * ALONG[1]
     foot_front, foot_back = min(s_of(p) for p in on_desk), max(s_of(p) for p in on_desk)
     log(
-        "Foot: leg end cut flat on the desk, contact %.1f..%.1f mm behind the rear edge (%.1f mm deep, %.0f mm wide)"
-        % (foot_front, foot_back, foot_back - foot_front, WIDTH)
+        f"Foot: leg end cut flat on the desk, contact {foot_front:.1f}..{foot_back:.1f} mm behind the rear edge ({foot_back - foot_front:.1f} mm deep, {WIDTH:.0f} mm wide)"
     )
     log("")
     log(
-        "Stability: frame mass ~%.0f g (estimate), centre of mass y %.1f z %.1f"
-        % (m / 1000.0, cy, cz)
+        f"Stability: frame mass ~{m / 1000.0:.0f} g (estimate), centre of mass y {cy:.1f} z {cz:.1f}"
     )
     log(
-        "  centre of mass %.1f mm behind the rear bottom edge (> 0: leans on the stand), "
-        "%.1f mm in front of the back of the foot" % (s_com, foot_back - s_com)
+        f"  centre of mass {s_com:.1f} mm behind the rear bottom edge (> 0: leans on the stand), "
+        f"{foot_back - s_com:.1f} mm in front of the back of the foot"
     )
     if s_com < 3.0:
-        FAILS.append("frame barely leans on the stand (%.1f mm)" % s_com)
+        FAILS.append(f"frame barely leans on the stand ({s_com:.1f} mm)")
 
     # ---- exports
     out = lambda n: os.path.join(here(), n)
@@ -271,9 +265,9 @@ def main():
     p.exportStep(out("part_stand.step"))
     log("")
     log(
-        "Exported part_stand.stl/.step: lying on its side (one side face on the bed), %.0f x %.0f x %.0f mm, "
-        "%.1f cm3, solids %d, valid %s"
-        % (bb.XLength, bb.YLength, bb.ZLength, p.Volume / 1000.0, len(p.Solids), p.isValid())
+        "Exported part_stand.stl/.step: lying on its side (one side face on the bed), "
+        f"{bb.XLength:.0f} x {bb.YLength:.0f} x {bb.ZLength:.0f} mm, "
+        f"{p.Volume / 1000.0:.1f} cm3, solids {len(p.Solids)}, valid {p.isValid()}"
     )
 
     doc = App.newDocument("Memento_case_stand")

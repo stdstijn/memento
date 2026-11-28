@@ -68,11 +68,9 @@ LENS_FACE_END = 0.5  # ... and at the slot ends (linear ramp)
 BOSS_D = 4.6  # 4.6 = 1.2 mm wall around the 2.2 hole
 BOSS_HOLE_D = 2.2
 BOSS_H = 3.0  # boss length below the plate (= hole depth, plate stays 2 mm)
-BOSSES = [
-    (-17.9, -55.375),  # left: mirror of the right one about the LED, over the tab x -24.5..-4.4,
-    #       centred in the 4.65 mm band between the tab and the PCB
-    (18.25, -55.375),
-]  # right: in the tab-free gap x 15.4..21.1, same y as the left one
+# Left: mirror of the right one about the LED, over the tab x -24.5..-4.4, centred in the 4.65 mm
+# band between the tab and the PCB. Right: in the tab-free gap x 15.4..21.1, same y as the left one.
+BOSSES = [(-17.9, -55.375), (18.25, -55.375)]
 
 # --- Holder
 CH_MARGIN = 0.1  # chamber inside = slot + this margin all round
@@ -98,15 +96,13 @@ SKIRT_LIP = dict(y=-59.4, z=8.5)  # bezel skirt snap lip, from z 8.5 up
 SHELL_WALL_Y = -60.0  # inside of the back-shell outer wall
 FLOOR_Z, FLOOR_HIGH_Z = 1.0, 4.0
 FLOOR_HIGH_X = [(-200, -49.0), (-40.0, -36.0), (8.5, 200)]
-LEDGE = dict(
-    x=(-31.5, 4.0), y_max=-58.0, z_top=4.0
-)  # z=4 ledge inside the bottom wall (pocketed for the LED flange)
+# z=4 ledge inside the bottom wall (pocketed for the LED flange)
+LEDGE = dict(x=(-31.5, 4.0), y_max=-58.0, z_top=4.0)
 SHELL_OUTER_Y = -62.0  # outside face of the back-shell wall
 # --- Back-shell modification: straight pocket in the ledge around the LED
 LEDGE_NOTCH = True
-NOTCH_X_END = (
-    4.6  # past the 45 deg end of the ledge (x 3.6 at its face, 4.35 at y -58.75): no sliver left
-)
+# Past the 45 deg end of the ledge (x 3.6 at its face, 4.35 at y -58.75): no sliver left.
+NOTCH_X_END = 4.6
 # --- Back-shell modification: fill engraved text flush with the surface
 # (the I/O and WAKE labels next to the switch and the wake button are kept)
 DEBRAND = True
@@ -123,10 +119,8 @@ BACK_TEXT = [  # (text, height of the line in mm, centre y, letter spacing in fo
 ]
 BACK_TEXT_X = 0.0
 BACK_TEXT_DEPTH = 0.4  # two 0.2 mm layers
-FONT_FILES = [
-    "NotoSans-Bold.ttf",
-    "/usr/share/fonts/noto/NotoSans-Bold.ttf",
-]  # next to the script first
+# Next to the script first.
+FONT_FILES = ["NotoSans-Bold.ttf", "/usr/share/fonts/noto/NotoSans-Bold.ttf"]
 # --- QR sticker (captive portal): engraved rounded outline on the back, above the text
 QR_STICKER = 33.8  # square sticker, as wide as "memento" so its edges line up with the text
 QR_CORNER_R = 2.5  # sticker corner radius
@@ -134,11 +128,12 @@ QR_TEXT_GAP = 3.0  # outline to the top of the text
 QR_GAP = 0.25  # outline sits this far outside the sticker edge
 QR_LINE_W = 0.6  # groove width
 QR_DEPTH = 0.4  # groove depth (like the text)
+# (x0, x1, y0, y1)
 KEYHOLES = [
     (-37.75, -20.0, 20.0, 37.75),
     (20.0, 30.0, 20.0, 37.75),
     (-37.75, -20.0, -30.0, -20.0),
-]  # x0,x1,y0,y1
+]
 STAND_PLATE_Y0 = 27.0  # the desk stand's plate starts here (memento_case_stand.py, locked position)
 # clip tabs: (x0, x1, inner face y up to z=6, inner face y from z=10 up; sloped in between)
 TABS = [
@@ -182,7 +177,7 @@ BOSS_BOT = PLATE_BACK_Z - BOSS_H
 
 def log(msg):
     REPORT.append(str(msg))
-    App.Console.PrintMessage("[Memento] %s\n" % msg)
+    App.Console.PrintMessage(f"[Memento] {msg}\n")
 
 
 # --------------------------------------------------------------- loading
@@ -194,9 +189,7 @@ def find_paths():
         here = os.getcwd()
     for name, url in ((CASE_TOP, URL_SOURCE), (CASE_BOTTOM, URL_SOURCE), (BOARD, URL_BOARD)):
         if not os.path.exists(os.path.join(here, name)):
-            raise RuntimeError(
-                "'%s' not found next to the script. Download it from %s" % (name, url)
-            )
+            raise RuntimeError(f"'{name}' not found next to the script. Download it from {url}")
     return here, os.path.join(here, BOARD)
 
 
@@ -245,8 +238,7 @@ def place_board(board_shape):
         )
         if usb_ok and disp:
             log(
-                "Board placed, USB-C self-check OK. PCB z %.2f..%.2f, display front z %.2f"
-                % (p.BoundBox.ZMin, p.BoundBox.ZMax, max(d.BoundBox.ZMax for d in disp))
+                f"Board placed, USB-C self-check OK. PCB z {p.BoundBox.ZMin:.2f}..{p.BoundBox.ZMax:.2f}, display front z {max(d.BoundBox.ZMax for d in disp):.2f}"
             )
             return p, disp, comp
     raise RuntimeError("USB-C self-check failed: board orientation unknown")
@@ -335,7 +327,7 @@ def font_file():
         p = f if os.path.isabs(f) else os.path.join(find_paths()[0], f)
         if os.path.exists(p):
             return p
-    raise RuntimeError("font not found: %s" % FONT_FILES)
+    raise RuntimeError(f"font not found: {FONT_FILES}")
 
 
 def back_text():
@@ -353,8 +345,7 @@ def back_text():
         solids.append(f.extrude(V(0, 0, BACK_TEXT_DEPTH + 0.01)))
         b = solids[-1].BoundBox
         log(
-            "  back text '%s': %.1f x %.1f mm at x %.1f..%.1f, y %.1f..%.1f"
-            % (text, b.XLength, b.YLength, b.XMin, b.XMax, b.YMin, b.YMax)
+            f"  back text '{text}': {b.XLength:.1f} x {b.YLength:.1f} mm at x {b.XMin:.1f}..{b.XMax:.1f}, y {b.YMin:.1f}..{b.YMax:.1f}"
         )
     return Part.makeCompound(solids)
 
@@ -586,19 +577,18 @@ def check(label, shape, obstacles, min_gap=None):
     for oname, osh in obstacles:
         hit = shape.BoundBox.intersect(osh.BoundBox)
         v = shape.common(osh).Volume if hit else 0.0
-        line = "  %-8s vs %-12s overlap %.4f mm3" % (label, oname, v)
+        line = f"  {label:<8} vs {oname:<12} overlap {v:.4f} mm3"
         if min_gap is not None:
             d = shape.distToShape(osh)[0]
-            line += ", min gap %.2f mm" % d
+            line += f", min gap {d:.2f} mm"
             if d < min_gap - 0.005:
                 p = shape.distToShape(osh)[1][0][0]
                 FAILS.append(
-                    "%s too close to %s (%.2f mm) near x %.2f y %.2f z %.2f"
-                    % (label, oname, d, p.x, p.y, p.z)
+                    f"{label} too close to {oname} ({d:.2f} mm) near x {p.x:.2f} y {p.y:.2f} z {p.z:.2f}"
                 )
                 line += "  <-- TOO CLOSE"
         if v > FAIL_VOLUME:
-            FAILS.append("%s collides with %s (%.3f mm3)" % (label, oname, v))
+            FAILS.append(f"{label} collides with {oname} ({v:.3f} mm3)")
             line += "  <-- FAIL"
         log(line)
 
@@ -648,7 +638,7 @@ def main():
         ) != (bb0.XLength, bb0.YLength, bb0.ZLength):
             FAILS.append("branding fill changed the back-shell outline")
     bezel = moved(Part.read(out(CASE_TOP)), BEZEL_PLACEMENT)
-    log("Bezel z %.2f..%.2f" % (bezel.BoundBox.ZMin, bezel.BoundBox.ZMax))
+    log(f"Bezel z {bezel.BoundBox.ZMin:.2f}..{bezel.BoundBox.ZMax:.2f}")
     log("Reading board STEP...")
     pcb, disp, comp = place_board(Part.read(board_path))
 
@@ -663,7 +653,7 @@ def main():
     bezel_rest = bezel.common(big_box(z=(-50, PLATE_BACK_Z - 0.001)))  # original skirt + rib
     raw = (
         [("Case_Back", back), ("PCB", pcb), ("Display", Part.makeCompound(disp))]
-        + [("Comp_%d" % i, c) for i, c in enumerate(comp)]
+        + [(f"Comp_{i}", c) for i, c in enumerate(comp)]
         + [("Bezel_skirt", bezel_rest)]
     )
     near = []
@@ -673,21 +663,16 @@ def main():
             if c.Volume > 1e-6:
                 near.append((n, c))
     far = [n for n, s in raw if n not in dict(near)]
-    log("Obstacles near the new parts: %s" % ", ".join(n for n, s in near))
-    log(
-        "Not within 3 mm of the new parts: %s"
-        % ", ".join(
-            [n for n in far if not n.startswith("Comp_")]
-            + [
-                "%d of %d board components"
-                % (len([n for n in far if n.startswith("Comp_")]), len(comp))
-            ]
-        )
-    )
+    near_names = ", ".join(n for n, s in near)
+    log(f"Obstacles near the new parts: {near_names}")
+    far_comps = [n for n in far if n.startswith("Comp_")]
+    far_names = [n for n in far if not n.startswith("Comp_")]
+    far_names.append(f"{len(far_comps)} of {len(comp)} board components")
+    log("Not within 3 mm of the new parts: " + ", ".join(far_names))
     case_only = [(n, s) for n, s in near if n != "Bezel_skirt"]
 
     log("")
-    log("Interference / clearance (fail: overlap > %.2f mm3, or gap below the rule):" % FAIL_VOLUME)
+    log(f"Interference / clearance (fail: overlap > {FAIL_VOLUME:.2f} mm3, or gap below the rule):")
     check("Holder", holder, near, CLEAR)
     check("Bosses", bosses, case_only, CLEAR)
     check("LED", led, [n for n in near if n[0] == "Case_Back"], LED_MIN_GAP)
@@ -700,77 +685,44 @@ def main():
     bar_part = lens.common(big_box(z=(RECESS_Z + 0.05, 50)))
     flange_part = lens.common(big_box(z=(-50, RECESS_Z - 0.2)))
     log(
-        "  Lens bar to slot wall: %.2f mm, lens flange to recess wall: %.2f mm, holder top to plate: %.2f mm"
-        % (
-            bar_part.distToShape(nb_local)[0],
-            flange_part.distToShape(nb_local)[0],
-            PLATE_BACK_Z - HOLDER_TOP,
+        f"  Lens bar to slot wall: {bar_part.distToShape(nb_local)[0]:.2f} mm, lens flange to recess wall: {flange_part.distToShape(nb_local)[0]:.2f} mm, holder top to plate: {PLATE_BACK_Z - HOLDER_TOP:.2f} mm"
+    )
+    log(
+        f"  LED gap to holder: {led.distToShape(holder)[0]:.2f} mm (0 = dome resting on the stop lip)"
+    )
+    log(
+        "  LED to back shell (notched ledge): {:.2f} mm".format(
+            led.distToShape(dict(near)["Case_Back"])[0]
         )
-    )
-    log(
-        "  LED gap to holder: %.2f mm (0 = dome resting on the stop lip)"
-        % led.distToShape(holder)[0]
-    )
-    log(
-        "  LED to back shell (notched ledge): %.2f mm" % led.distToShape(dict(near)["Case_Back"])[0]
     )
 
     # ---- report
     wc = 0.5 * (WINDOW_X[0] + WINDOW_X[1])
     log("")
     log(
-        "LED: centre x %.2f y %.2f (window centre x %.3f -> offset %+.2f mm), tip z %.2f, flange z %.2f..%.2f, "
-        "legs free down to z %.2f"
-        % (
-            LED_X,
-            LED_Y,
-            wc,
-            LED_X - wc,
-            TIP_Z,
-            LED_BASE_Z,
-            LED_BASE_Z + LED_FLANGE_T,
-            LED_BASE_Z - LEG_ROOM,
+        f"LED: centre x {LED_X:.2f} y {LED_Y:.2f} (window centre x {wc:.3f} -> offset {LED_X - wc:+.2f} mm), tip z {TIP_Z:.2f}, flange z {LED_BASE_Z:.2f}..{LED_BASE_Z + LED_FLANGE_T:.2f}, "
+        f"legs free down to z {LED_BASE_Z - LEG_ROOM:.2f}"
+    )
+    log(
+        f"LED tip to back of the lens face: {PLATE_FRONT_Z - LENS_FACE_CENTER - TIP_Z:.2f} mm at the centre (face {LENS_FACE_CENTER:.1f} mm), face {LENS_FACE_END:.1f} mm at the slot ends"
+    )
+    log(
+        f"Slot: {SLOT_L:.1f} x {SLOT_W:.1f} mm through, {SLOT_CHAMFER:.1f} mm 45 deg chamfer at the front; recess {SLOT_L + 2 * (FLANGE_EXTRA + LENS_CLEAR):.1f} x {SLOT_W + 2 * (FLANGE_EXTRA + LENS_CLEAR):.1f} x {RECESS_D:.1f} deep "
+        f"(plate left {PLATE_FRONT_Z - RECESS_Z:.1f} mm)"
+    )
+    log(
+        f"Lens: bar {SLOT_L - 2 * LENS_CLEAR:.1f} x {SLOT_W - 2 * LENS_CLEAR:.1f} x {PLATE_FRONT_Z - RECESS_Z:.1f}, flange {SLOT_L + 2 * FLANGE_EXTRA:.1f} x {SLOT_W + 2 * FLANGE_EXTRA:.1f} x {FLANGE_T:.1f}, hollow {SLOT_W - 2 * LENS_CLEAR - 2 * LENS_WALL:.2f} wide, face {LENS_FACE_CENTER:.1f} -> {LENS_FACE_END:.1f} mm"
+    )
+    log(
+        "Chamber: inside {:.1f} x {:.1f}, outside {:.1f} x {:.1f}, depth {:.1f} at the LED -> {:.1f} at the ends, closed white floor".format(
+            hinfo["in_l"], hinfo["in_w"], hinfo["out_l"], hinfo["out_w"], CH_DEPTH, CH_DEPTH_END
         )
     )
     log(
-        "LED tip to back of the lens face: %.2f mm at the centre (face %.1f mm), face %.1f mm at the slot ends"
-        % (PLATE_FRONT_Z - LENS_FACE_CENTER - TIP_Z, LENS_FACE_CENTER, LENS_FACE_END)
-    )
-    log(
-        "Slot: %.1f x %.1f mm through, %.1f mm 45 deg chamfer at the front; recess %.1f x %.1f x %.1f deep "
-        "(plate left %.1f mm)"
-        % (
-            SLOT_L,
-            SLOT_W,
-            SLOT_CHAMFER,
-            SLOT_L + 2 * (FLANGE_EXTRA + LENS_CLEAR),
-            SLOT_W + 2 * (FLANGE_EXTRA + LENS_CLEAR),
-            RECESS_D,
-            PLATE_FRONT_Z - RECESS_Z,
+        "Socket: ID {:.1f}, grips z {:.2f}..{:.2f} ({:.1f} mm), stop lip D{:.1f} touches the dome at z {:.2f}, "
+        "PCB-side opening {:.2f} mm wide".format(
+            SOCKET_ID, HOLDER_BOT, BODY_TOP_Z, SOCKET_LEN, STOP_D, hinfo["z_stop"], hinfo["open_w"]
         )
-    )
-    log(
-        "Lens: bar %.1f x %.1f x %.1f, flange %.1f x %.1f x %.1f, hollow %.2f wide, face %.1f -> %.1f mm"
-        % (
-            SLOT_L - 2 * LENS_CLEAR,
-            SLOT_W - 2 * LENS_CLEAR,
-            PLATE_FRONT_Z - RECESS_Z,
-            SLOT_L + 2 * FLANGE_EXTRA,
-            SLOT_W + 2 * FLANGE_EXTRA,
-            FLANGE_T,
-            SLOT_W - 2 * LENS_CLEAR - 2 * LENS_WALL,
-            LENS_FACE_CENTER,
-            LENS_FACE_END,
-        )
-    )
-    log(
-        "Chamber: inside %.1f x %.1f, outside %.1f x %.1f, depth %.1f at the LED -> %.1f at the ends, closed white floor"
-        % (hinfo["in_l"], hinfo["in_w"], hinfo["out_l"], hinfo["out_w"], CH_DEPTH, CH_DEPTH_END)
-    )
-    log(
-        "Socket: ID %.1f, grips z %.2f..%.2f (%.1f mm), stop lip D%.1f touches the dome at z %.2f, "
-        "PCB-side opening %.2f mm wide"
-        % (SOCKET_ID, HOLDER_BOT, BODY_TOP_Z, SOCKET_LEN, STOP_D, hinfo["z_stop"], hinfo["open_w"])
     )
     ri = SOCKET_ID / 2.0
     for z in (HOLDER_BOT + 0.5, 0.5 * (HOLDER_BOT + BODY_TOP_Z), BODY_TOP_Z - 0.3):
@@ -784,16 +736,18 @@ def main():
                 ("+y at 45deg", 45),
             )
         }
-        log("  socket wall at z %.2f: %s" % (z, ", ".join("%s %.2f" % kv for kv in w.items())))
+        log(
+            "  socket wall at z {:.2f}: {}".format(
+                z, ", ".join("{} {:.2f}".format(*kv) for kv in w.items())
+            )
+        )
     for bx, by in BOSSES:
         log(
-            "Boss D%.1f (hole D%.1f, %.1f deep) at x %.2f y %.2f, z %.2f..%.2f; holder pin D%.1f x %.1f"
-            % (BOSS_D, BOSS_HOLE_D, BOSS_H, bx, by, BOSS_BOT, PLATE_BACK_Z, PIN_D, PIN_L)
+            f"Boss D{BOSS_D:.1f} (hole D{BOSS_HOLE_D:.1f}, {BOSS_H:.1f} deep) at x {bx:.2f} y {by:.2f}, z {BOSS_BOT:.2f}..{PLATE_BACK_Z:.2f}; holder pin D{PIN_D:.1f} x {PIN_L:.1f}"
         )
     hb = holder.BoundBox
     log(
-        "Holder bbox: x %.2f..%.2f, y %.2f..%.2f, z %.2f..%.2f"
-        % (hb.XMin, hb.XMax, hb.YMin, hb.YMax, hb.ZMin, hb.ZMax)
+        f"Holder bbox: x {hb.XMin:.2f}..{hb.XMax:.2f}, y {hb.YMin:.2f}..{hb.YMax:.2f}, z {hb.ZMin:.2f}..{hb.ZMax:.2f}"
     )
 
     # ---- back-shell notch
@@ -810,9 +764,8 @@ def main():
         ).Volume
         log("")
         log(
-            "Back shell: straight pocket in the z=%.0f ledge, x %.3f..%.2f (up to and past the 45 deg ledge end), "
-            "%.2f mm deep (y %.2f..%.1f), z %.1f..%.1f"
-            % (
+            "Back shell: straight pocket in the z={:.0f} ledge, x {:.3f}..{:.2f} (up to and past the 45 deg ledge end), "
+            "{:.2f} mm deep (y {:.2f}..{:.1f}), z {:.1f}..{:.1f}".format(
                 LEDGE["z_top"],
                 n["x"][0],
                 n["x"][1],
@@ -824,9 +777,10 @@ def main():
             )
         )
         log(
-            "  ledge material removed: %.2f mm3; ledge left inside the pocket: %.3f mm3; wall behind the pocket: "
-            "%.2f mm (to the outer face y %.1f); clip tab x -24.5..-4.4 changed by %.3f mm3"
-            % (notch_vol, sliver, n["y"][0] - SHELL_OUTER_Y, SHELL_OUTER_Y, tab_change)
+            "  ledge material removed: {:.2f} mm3; ledge left inside the pocket: {:.3f} mm3; wall behind the pocket: "
+            "{:.2f} mm (to the outer face y {:.1f}); clip tab x -24.5..-4.4 changed by {:.3f} mm3".format(
+                notch_vol, sliver, n["y"][0] - SHELL_OUTER_Y, SHELL_OUTER_Y, tab_change
+            )
         )
         if n["y"][0] - SHELL_OUTER_Y < 1.2 or tab_change > FAIL_VOLUME or sliver > FAIL_VOLUME:
             FAILS.append(
@@ -834,7 +788,10 @@ def main():
             )
 
     if DEBRAND:
-        log("  text filled flush: " + ", ".join("%s %.2f mm3" % kv for kv in branding.items()))
+        log(
+            "  text filled flush: "
+            + ", ".join("{} {:.2f} mm3".format(*kv) for kv in branding.items())
+        )
 
     if BACK_TEXT:
         tb = text_solid.BoundBox
@@ -843,9 +800,8 @@ def main():
         )
         full = tb.XLength * tb.YLength * (1.0 - BACK_TEXT_DEPTH - 0.05)
         log(
-            "  back text %s: x %.1f..%.1f, y %.1f..%.1f, %.1f mm deep (%s); floor behind it solid: %s"
-            % (
-                " / ".join("'%s'" % t[0] for t in BACK_TEXT),
+            "  back text {}: x {:.1f}..{:.1f}, y {:.1f}..{:.1f}, {:.1f} mm deep ({}); floor behind it solid: {}".format(
+                " / ".join(f"'{t[0]}'" for t in BACK_TEXT),
                 tb.XMin,
                 tb.XMax,
                 tb.YMin,
@@ -863,32 +819,12 @@ def main():
         kh_gap = min(qr_solid.distToShape(k)[0] for k in keyhole_voids)
         txt_gap = min(text_solid.distToShape(k)[0] for k in keyhole_voids)
         log(
-            "  QR sticker %.1f mm square (R%.1f) centred at (%.2f, %.2f), sides in line with the text; outline groove "
-            "%.1f mm wide, %.1f mm deep, %.2f mm outside the sticker: x %.2f..%.2f, y %.2f..%.2f"
-            % (
-                QR_STICKER,
-                QR_CORNER_R,
-                BACK_TEXT_X,
-                qr_cy,
-                QR_LINE_W,
-                QR_DEPTH,
-                QR_GAP,
-                qb.XMin,
-                qb.XMax,
-                qb.YMin,
-                qb.YMax,
-            )
+            f"  QR sticker {QR_STICKER:.1f} mm square (R{QR_CORNER_R:.1f}) centred at ({BACK_TEXT_X:.2f}, {qr_cy:.2f}), sides in line with the text; outline groove "
+            f"{QR_LINE_W:.1f} mm wide, {QR_DEPTH:.1f} mm deep, {QR_GAP:.2f} mm outside the sticker: x {qb.XMin:.2f}..{qb.XMax:.2f}, y {qb.YMin:.2f}..{qb.YMax:.2f}"
         )
         log(
-            "  outline %.1f mm above the text; %.2f mm from the nearest keyhole (text: %.2f mm); stand plate "
-            "starts %.1f mm above it; floor behind it solid: %s"
-            % (
-                qb.YMin - tb.YMax,
-                kh_gap,
-                txt_gap,
-                STAND_PLATE_Y0 - qb.YMax,
-                abs(q_behind.Volume - q_full) < 0.01,
-            )
+            f"  outline {qb.YMin - tb.YMax:.1f} mm above the text; {kh_gap:.2f} mm from the nearest keyhole (text: {txt_gap:.2f} mm); stand plate "
+            f"starts {STAND_PLATE_Y0 - qb.YMax:.1f} mm above it; floor behind it solid: {abs(q_behind.Volume - q_full) < 0.01}"
         )
         if (
             abs(behind.Volume - full) >= 0.01
@@ -929,25 +865,27 @@ def main():
         "  part_back_shell.stl/.step  - back shell with the ledge notch, original orientation (floor on the bed)"
     )
     log(
-        "  test_back_shell_coupon.stl - notch area, case x %.0f..%.0f, y %.0f..%.0f, z %.0f..%.0f"
-        % BACK_COUPON_BOX
+        "  test_back_shell_coupon.stl - notch area, case x {:.0f}..{:.0f}, y {:.0f}..{:.0f}, z {:.0f}..{:.0f}".format(
+            *BACK_COUPON_BOX
+        )
     )
     log("  part_bezel.stl/.step       - front face on the bed (bezel frame, as the official STL)")
     log(
-        "  test_bezel_coupon.stl      - same orientation, case x %.0f..%.0f, y %.0f..%.0f"
-        % COUPON_BOX
+        "  test_bezel_coupon.stl      - same orientation, case x {:.0f}..{:.0f}, y {:.0f}..{:.0f}".format(
+            *COUPON_BOX
+        )
     )
     log(
-        "  part_lens.stl/.step        - front face on the bed, %.1f mm tall"
-        % p_lens.BoundBox.ZLength
+        f"  part_lens.stl/.step        - front face on the bed, {p_lens.BoundBox.ZLength:.1f} mm tall"
     )
     log(
         "  part_led_holder.stl/.step  - back face (socket entry) on the bed, pins and chamber pointing up, "
-        "%.1f mm tall" % p_holder.BoundBox.ZLength
+        f"{p_holder.BoundBox.ZLength:.1f} mm tall"
     )
     log(
-        "  test_lens_strip.stl        - front faces on the bed; faces %s mm (1/2/3 dots)"
-        % " / ".join("%.1f" % f for f in TEST_FACES)
+        "  test_lens_strip.stl        - front faces on the bed; faces {} mm (1/2/3 dots)".format(
+            " / ".join(f"{f:.1f}" for f in TEST_FACES)
+        )
     )
     for name, s in (
         ("bezel", p_bezel),
@@ -955,10 +893,7 @@ def main():
         ("holder", p_holder),
         ("test strip", strip),
     ):
-        log(
-            "  %-10s solids %d, valid %s, volume %.0f mm3"
-            % (name, len(s.Solids), s.isValid(), s.Volume)
-        )
+        log(f"  {name:<10} solids {len(s.Solids)}, valid {s.isValid()}, volume {s.Volume:.0f} mm3")
 
     # ---- document
     doc = App.newDocument("Memento_case")
