@@ -5,6 +5,9 @@ const list = document.getElementById('images');
 const picker = document.getElementById('picker');
 const uploads = document.getElementById('uploads');
 
+// Raised by every load(), so a thumbnail queue from an older list stops.
+let thumbnailGeneration = 0;
+
 function getJson(url) {
     return fetch(url).then((response) => {
         if (!response.ok) {
@@ -64,15 +67,54 @@ function showList(ids) {
         remove.textContent = 'delete';
         remove.addEventListener('click', () => deletePhoto(id));
 
+        const placeholder = document.createElement('span');
+        placeholder.className = 'thumbnail-placeholder';
+        placeholder.textContent = '(no picture)';
+
         const item = document.createElement('li');
         item.dataset.id = id;
-        item.append(id + ' ', view, ' ', remove);
+        item.append(placeholder, ' ', id + ' ', view, ' ', remove);
         list.appendChild(item);
     }
 }
 
-// The device serves one request at a time, so the status is asked for after the list.
+// Resolves with the loaded image, or null when the photo has no thumbnail.
+function fetchThumbnail(id) {
+    return new Promise((resolve) => {
+        const image = new Image();
+        image.addEventListener('load', () => resolve(image));
+        image.addEventListener('error', () => resolve(null));
+        image.src = '/thumbs/' + id + '.jpg';
+    });
+}
+
+// The device serves one request at a time, so thumbnails are fetched one after another instead
+// of by the browser's parallel image loading.
+async function loadThumbnails(generation) {
+    for (const item of Array.from(list.children)) {
+        const placeholder = item.querySelector('.thumbnail-placeholder');
+        if (!placeholder) {
+            continue;
+        }
+
+        const image = await fetchThumbnail(item.dataset.id);
+        if (generation !== thumbnailGeneration) {
+            return;
+        }
+        if (image) {
+            image.className = 'thumbnail';
+            image.alt = '';
+            placeholder.replaceWith(image);
+        }
+    }
+}
+
+// The device serves one request at a time, so the status is asked for after the list and the
+// thumbnails after the status.
 function load() {
+    thumbnailGeneration += 1;
+    const generation = thumbnailGeneration;
+
     return getJson('/api/images')
         .then(showList)
         .catch((error) => {
@@ -91,7 +133,8 @@ function load() {
         })
         .catch((error) => {
             status.textContent = 'Status could not be loaded (' + error.message + ').';
-        });
+        })
+        .then(() => loadThumbnails(generation));
 }
 
 // XMLHttpRequest instead of fetch because only it reports upload progress.
