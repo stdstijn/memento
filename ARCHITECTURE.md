@@ -246,14 +246,19 @@ The page and its scripts are embedded in the firmware; photo conversion happens 
 | `GET /api/images` | JSON array of the sorted ids |
 | `GET /api/status` | JSON: `count`, `max`, `shown`, `interval_seconds`, `battery_mv`, `sd_free_bytes`, `last_problem`, `current` (the photo on the panel) |
 | `GET /images/<id>.bmp` | the display BMP |
-| `GET /thumbs/<id>.jpg` | the photo's thumbnail; 404 when the photo or its thumbnail is missing |
-| `GET /previews/<id>.png` | the photo's preview; 404 when the photo or its preview is missing |
+| `GET /thumbs/<id>.jpg` | the photo's thumbnail; 404 when the photo or its thumbnail is missing; cached for 30 days (below) |
+| `GET /previews/<id>.png` | the photo's preview; 404 when the photo or its preview is missing; cached for 30 days (below) |
 | `DELETE /api/images/<id>` | removes a photo and updates the state |
 | `POST /api/images` | uploads one display BMP (multipart) |
 | `POST /api/thumbs/<id>` | uploads the thumbnail of an existing photo (multipart, replaces an older one) |
 | `POST /api/previews/<id>` | uploads the preview of an existing photo (multipart, replaces an older one) |
 | `POST /api/finish` | answers, then ends the session like a button press (the page's Done button) |
 | anything else | 302 redirect to the page |
+
+Thumbnails and previews carry `Cache-Control: private, max-age=2592000` and an `ETag` of the file
+size (the card has no reliable file dates); a request whose `If-None-Match` matches is answered 304
+without data. The page, its scripts, the list and the status are sent with `no-store` (they change
+with a firmware update or a delete); the display BMP carries no cache header.
 
 Errors are plain text with a status code (400, 404, 409, 507, 500). Every route registers through
 `CaptivePortal::on`, which records the request time for the idle exit. Deleting the last photo is
@@ -380,8 +385,9 @@ without a card). These checks are kept outside the repository.
 - Thumbnails load one at a time, so a long list takes a while to fill in. Photos uploaded before
   thumbnails or previews existed, or copied without them, show a placeholder or the thumbnail;
   there is no back-fill.
-- The device sends no cache headers for thumbnails, so a browser may show a cached old picture for
-  an id that was deleted and reused while the tab stayed open. Ids are upload times, so this is rare.
+- Browsers keep thumbnails and previews for 30 days. A picture replaced under the same name (a tool
+  re-run copied to the card, or an id deleted and reused) can show its old version in that browser
+  for up to 30 days, unless the replacement has the same size as the old file, which is unlikely.
 - The battery voltage is read but not calibrated, the low-battery hold is not implemented (the state
   record only reserves its flag), and the sleep current has not been measured.
 - A failed state save is only logged, so the user sees nothing: the photo is shown, but the progress

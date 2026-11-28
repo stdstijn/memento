@@ -24,6 +24,7 @@ namespace
 constexpr char tag[] = "App";
 
 constexpr int http_ok = 200;
+constexpr int http_not_modified = 304;
 constexpr int http_bad_request = 400;
 constexpr int http_not_found = 404;
 constexpr int http_internal_error = 500;
@@ -37,6 +38,16 @@ constexpr char content_type_header[] = "Content-Type";
 // The list and status change with every delete; a cached copy would show a deleted photo.
 constexpr char cache_control_header[] = "Cache-Control";
 constexpr char no_store[] = "no-store";
+
+// Thumbnails and previews are kept by the browser for 30 days, so a returning visit loads none it
+// has seen. The card has no reliable file dates, so the file size is the validator: after that
+// the browser asks with If-None-Match and an unchanged file is answered 304 without data. A file
+// replaced under the same name (a tool re-run) can show stale until then.
+constexpr char picture_cache_control[] = "private, max-age=2592000";
+constexpr char etag_header[] = "ETag";
+constexpr char if_none_match_header[] = "If-None-Match";
+// The 20 digits of the largest 64-bit number, two quotes and the terminator.
+constexpr std::size_t etag_capacity = 23;
 
 // One TCP segment (CONFIG_LWIP_TCP_MSS), so each write fills a segment.
 constexpr std::size_t image_send_chunk_size = 1436;
@@ -111,10 +122,11 @@ void PortalRoutes::register_routes()
         [this]() { serve_thumbnail_file(ThumbnailStore::Kind::Preview); });
     captive_portal.on("/api/finish", HTTP_POST, [this]() { finish_session(); });
 
-    // The library calls the upload callbacks for raw bodies too; both upload routes tell them apart
-    // by Content-Type. collectHeaders() replaces the list, so it is called once, here.
-    const char* collected_headers[] = {content_type_header};
-    captive_portal.web_server().collectHeaders(collected_headers, 1);
+    // The library calls the upload callbacks for raw bodies too; the upload routes tell them apart
+    // by Content-Type. If-None-Match lets a cached picture be answered 304. collectHeaders()
+    // replaces the list, so it is called once, here.
+    etl::array<const char*, 2> collected_headers{content_type_header, if_none_match_header};
+    captive_portal.web_server().collectHeaders(collected_headers.data(), collected_headers.size());
 
     upload_route.register_route();
     thumbnail_route.register_route();
@@ -307,6 +319,23 @@ void PortalRoutes::serve_thumbnail_file(ThumbnailStore::Kind kind)
     {
         ESP_LOGD(tag, "no %s", path.c_str());
         server.send(http_not_found, text_content_type, "thumbnail not found");
+        return;
+    }
+
+    etl::array<char, etag_capacity> etag{};
+    std::snprintf(
+        etag.data(),
+        etag.size(),
+        "\"%llu\"",
+        static_cast<unsigned long long>(file.size()));
+    server.sendHeader(cache_control_header, picture_cache_control);
+    server.sendHeader(etag_header, etag.data());
+
+    if (server.header(if_none_match_header) == etag.data())
+    {
+        file.close();
+        server.send(http_not_modified);
+        ESP_LOGI(tag, "%s not modified", path.c_str());
         return;
     }
 
