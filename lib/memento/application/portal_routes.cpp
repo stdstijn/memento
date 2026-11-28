@@ -3,6 +3,8 @@
 #include "collection_state.hpp"
 #include "image_entry.hpp"
 #include "image_store.hpp"
+#include "json_text.hpp"
+#include "wifi_credentials.hpp"
 
 #include <Arduino.h>
 #include <etl/array.h>
@@ -39,7 +41,10 @@ constexpr char no_store[] = "no-store";
 constexpr std::size_t image_send_chunk_size = 1436;
 
 // Six numbers of at most 20 digits each, the problem line, a photo id and their names.
-constexpr std::size_t status_capacity = 256;
+// Room for the network name below plus the other fields.
+constexpr std::size_t status_capacity = 512;
+constexpr std::size_t network_text_capacity =
+    wifi_ssid_max_length * json_longest_escape_length + json_quotes_length;
 // The 20 digits of the largest 64-bit number and the terminator.
 constexpr std::size_t free_bytes_text_capacity = 21;
 // A panel message line of at most 32 characters, two quotes and the terminator.
@@ -183,21 +188,30 @@ void PortalRoutes::serve_status()
         std::snprintf(current_text, sizeof(current_text), "\"%s\"", state.current_image_id.c_str());
     }
 
+    // The access point's name; it may hold any bytes, so it is escaped. null if it does not fit.
+    etl::string<network_text_capacity> network_text;
+    if (!append_json_string(network_text, captive_portal.network_name()))
+    {
+        network_text.assign("null");
+    }
+
     char status[status_capacity];
     const int length = std::snprintf(
         status,
         sizeof(status),
-        "{\"count\":%u,\"max\":%u,\"shown\":%u,\"interval_seconds\":%u,"
-        "\"battery_mv\":%u,\"sd_free_bytes\":%s,\"last_problem\":%s,"
-        "\"current\":%s}",
+        "{\"count\":%u,\"max\":%u,\"current\":%s,"
+        "\"shown\":%u,\"interval_seconds\":%u,"
+        "\"battery_mv\":%u,\"sd_free_bytes\":%s,\"network\":%s,"
+        "\"last_problem\":%s}",
         static_cast<unsigned>(image_collection.count()),
         static_cast<unsigned>(max_images),
+        current_text,
         static_cast<unsigned>(state.shown_images.count()),
         static_cast<unsigned>(state.interval_seconds),
         static_cast<unsigned>(battery_monitor.read_voltage_mv()),
         free_bytes_text,
-        last_problem_text,
-        current_text);
+        network_text.c_str(),
+        last_problem_text);
 
     if (length < 0 || static_cast<std::size_t>(length) >= sizeof(status))
     {

@@ -57,12 +57,15 @@ void send_embedded(WebServer& server, const char* content_type, const char* star
 } // namespace
 
 CaptivePortal::CaptivePortal()
-    : server(http_port)
+    : server(http_port),
+      network()
 {
 }
 
 bool CaptivePortal::start(const char* ssid, const char* password)
 {
+    network.assign(ssid);
+
     if (!WiFi.softAPConfig(access_point_address, access_point_address, access_point_subnet))
     {
         ESP_LOGE(tag, "AP address %s could not be set", access_point_address.toString().c_str());
@@ -144,6 +147,11 @@ void CaptivePortal::on(
 WebServer& CaptivePortal::web_server()
 {
     return server;
+}
+
+etl::string_view CaptivePortal::network_name() const
+{
+    return etl::string_view(network.data(), network.size());
 }
 
 std::uint32_t CaptivePortal::last_request_milliseconds() const

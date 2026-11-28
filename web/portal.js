@@ -36,6 +36,7 @@ const REFRESH_MILLISECONDS = 1000;
 // Rough levels for a single lithium cell, not measured on this frame's battery.
 const BATTERY_FULL_MV = 3900;
 const BATTERY_HALF_MV = 3600;
+const MILLIVOLTS_PER_VOLT = 1000;
 // The upload bar fills a whole block at a time; portal.css draws it as this many blocks.
 const BAR_BLOCKS = 20;
 const HOUR_SECONDS = 60 * 60;
@@ -135,6 +136,21 @@ function describeCount(count) {
     return count + ' photos';
 }
 
+// One line like "Battery 4.05 V · card 28.6 GB free · network Memento · memento.home.arpa"; the
+// network is left out when the frame does not send it.
+function describeDetails(info) {
+    const parts = [
+        'Battery ' + (info.battery_mv / MILLIVOLTS_PER_VOLT).toFixed(2) + ' V',
+        'card ' + describeFreeSpace(info.sd_free_bytes) + ' free',
+    ];
+    if (info.network) {
+        parts.push('network ' + info.network);
+    }
+    parts.push(location.host);
+
+    return parts.join(' · ');
+}
+
 function showStatus(info) {
     const battery = batteryLevel(info.battery_mv);
     headerCount.textContent =
@@ -152,8 +168,7 @@ function showStatus(info) {
         batteryTile,
         statTile('Card', describeFreeSpace(info.sd_free_bytes), 'free')
     );
-    statusDetails.textContent =
-        'Battery ' + info.battery_mv + ' mV (the levels are rough, not measured on this frame).';
+    statusDetails.textContent = describeDetails(info);
 
     const hasProblem = info.last_problem !== null;
     problem.hidden = !hasProblem;
