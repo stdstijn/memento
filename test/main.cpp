@@ -15,6 +15,7 @@ void run_image_collection_tests();
 void run_image_store_tests();
 void run_collection_state_tests();
 void run_display_bmp_tests();
+void run_thumbnail_tests();
 void run_wake_policy_tests();
 void run_state_sequence_tests();
 void run_portal_session_tests();
@@ -31,6 +32,7 @@ int main()
     run_image_store_tests();
     run_collection_state_tests();
     run_display_bmp_tests();
+    run_thumbnail_tests();
     run_wake_policy_tests();
     run_state_sequence_tests();
     run_portal_session_tests();

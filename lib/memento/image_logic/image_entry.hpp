@@ -39,4 +39,13 @@ struct ImageEntry
 [[nodiscard]] etl::optional<ImageId> image_id_from_upload_temp_file_name(
     etl::string_view file_name);
 
+// Thumbnails are not part of the collection; their paths are derived from the photo's id.
+[[nodiscard]] ImagePath thumbnail_path(etl::string_view id);
+
+// A thumbnail upload is written here first and renamed to the thumbnail path once it is valid.
+[[nodiscard]] ImagePath thumbnail_temp_path(etl::string_view id);
+
+// Returns the id of a thumbnail file name ("<id>.jpg"), or nullopt for any other name.
+[[nodiscard]] etl::optional<ImageId> image_id_from_thumbnail_file_name(etl::string_view file_name);
+
 } // namespace memento
