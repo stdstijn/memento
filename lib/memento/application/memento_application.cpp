@@ -9,6 +9,7 @@
 #include <etl/array.h>
 
 #include <cstddef>
+#include <ctime>
 #include <limits>
 
 namespace memento
@@ -38,6 +39,9 @@ constexpr std::size_t wifi_file_max_bytes = 128;
 
 constexpr std::uint32_t portal_loop_delay_miliseconds = 10;
 
+// "2026-11-28 21:40:12 UTC" and the terminator.
+constexpr std::size_t clock_text_capacity = 24;
+
 struct RecordedProblem
 {
     FrameProblem problem;
@@ -63,6 +67,25 @@ void log_heap(const char* moment)
         static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
         static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)),
         static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)));
+}
+
+// The RTC's time at every wake, so a serial session shows whether it kept time through sleep. The
+// portal sets it from the phone (PortalRoutes::set_clock); nothing else uses it yet.
+void log_clock(RTCManager& rtc_manager)
+{
+    if (!rtc_manager.is_set())
+    {
+        ESP_LOGI(tag, "RTC not set");
+        return;
+    }
+
+    const std::time_t epoch = rtc_manager.get_epoch();
+    std::tm utc{};
+    gmtime_r(&epoch, &utc);
+
+    etl::array<char, clock_text_capacity> text{};
+    std::strftime(text.data(), text.size(), "%Y-%m-%d %H:%M:%S UTC", &utc);
+    ESP_LOGI(tag, "RTC time %s", text.data());
 }
 
 } // namespace
@@ -145,6 +168,9 @@ void MementoApplication::setup()
         application_mode = ApplicationMode::SleepOnly;
         return;
     }
+
+    // After the display, whose initialization starts the I2C bus the RTC is on.
+    log_clock(rtc_manager);
 
     // A chip reset leaves the IO expander as it was, so the SD card may still be powered from an
     // interrupted wake. Display initialization switches it off, which is all a wake with nothing
