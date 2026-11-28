@@ -29,7 +29,7 @@ memento-card/memento/thumbs/<id>.jpg
 ```
 
 Copy `images/` and `thumbs/` to `/memento/` on the card while the frame is off, or upload single
-BMPs through the portal (the page makes their thumbnails itself). The thumbnails (150x112 JPEGs
+BMPs through the portal (the page makes their thumbnails itself). The thumbnails (300x224 JPEGs
 of the dithered image) are only shown in the portal's photo list; the frame works without them.
 
 The id is the file name, lowercased, keeping only `a-z` and `0-9` (`IMG_1234.jpg` becomes

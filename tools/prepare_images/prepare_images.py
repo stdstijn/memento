@@ -47,9 +47,9 @@ MAX_ID_LENGTH = 16
 ID_PATTERN = re.compile(rf"[a-z0-9]{{1,{MAX_ID_LENGTH}}}", re.ASCII)
 FIXTURE_ID = "fixture"
 
-# Portal thumbnails, matching the page (web/convert.js): a quarter of the panel on each axis.
-THUMBNAIL_SIZE = (SIZE[0] // 4, SIZE[1] // 4)
-THUMBNAIL_QUALITY = 70
+# Portal thumbnails, matching the page (web/convert.js): half the panel on each axis.
+THUMBNAIL_SIZE = (SIZE[0] // 2, SIZE[1] // 2)
+THUMBNAIL_QUALITY = 75
 # The device rejects larger uploads (max_thumbnail_size in thumbnail.hpp).
 THUMBNAIL_MAX_BYTES = 32 * 1024
 
@@ -103,8 +103,12 @@ def convert_image(source: Path) -> Image.Image:
 
 
 def make_thumbnail(image: Image.Image) -> Image.Image:
-    """Return the dithered display image scaled down for the portal's photo list."""
-    return image.resize(THUMBNAIL_SIZE, Image.Resampling.LANCZOS)
+    """Return the dithered display image halved for the portal's photo list.
+
+    A box filter averages each 2 x 2 block like the page's averageHalf, so the dither becomes the
+    colour it shows from a distance.
+    """
+    return image.resize(THUMBNAIL_SIZE, Image.Resampling.BOX)
 
 
 def image_id_from_path(source: Path) -> str:
