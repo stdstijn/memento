@@ -7,8 +7,10 @@ photos itself, so every file on the card must be prepared here.
 The output goes to a new directory laid out like the SD card:
 
     OUTPUT/memento/images/<id>.bmp
+    OUTPUT/memento/thumbs/<id>.jpg
 
-Copy the images/ folder to /memento/ on the card while the frame is off. The id of each photo is
+Copy the images/ and thumbs/ folders to /memento/ on the card while the frame is off. The
+thumbnails are only for the portal's photo list; the frame works without them. The id of each photo is
 its file name, lowercased, with everything except a-z and 0-9 removed (IMG_1234.jpg -> img1234).
 
 Examples:
@@ -44,6 +46,12 @@ MAX_IMAGES = 1000
 MAX_ID_LENGTH = 16
 ID_PATTERN = re.compile(rf"[a-z0-9]{{1,{MAX_ID_LENGTH}}}", re.ASCII)
 FIXTURE_ID = "fixture"
+
+# Portal thumbnails, matching the page (web/convert.js): a quarter of the panel on each axis.
+THUMBNAIL_SIZE = (SIZE[0] // 4, SIZE[1] // 4)
+THUMBNAIL_QUALITY = 70
+# The device rejects larger uploads (max_thumbnail_size in thumbnail.hpp).
+THUMBNAIL_MAX_BYTES = 16 * 1024
 
 # Test fixture layout.
 # Text color that stays readable on each bar, in PALETTE order.
@@ -92,6 +100,11 @@ def convert_image(source: Path) -> Image.Image:
         fitted = ImageOps.fit(upright, SIZE, method=Image.Resampling.LANCZOS)
     dithered = fitted.quantize(palette=palette_image(), dither=Image.Dither.FLOYDSTEINBERG)
     return dithered.convert("RGB")
+
+
+def make_thumbnail(image: Image.Image) -> Image.Image:
+    """Return the dithered display image scaled down for the portal's photo list."""
+    return image.resize(THUMBNAIL_SIZE, Image.Resampling.LANCZOS)
 
 
 def image_id_from_path(source: Path) -> str:
@@ -220,7 +233,8 @@ def numbered_ids(count: int) -> dict[str, str]:
 def prepare_collection(
     sources: list[Path], output: Path, *, fixture: bool = False, numbered: int = 0
 ) -> list[str]:
-    """Write every source, plus optional fixtures, as display BMPs to a new `output` directory.
+    """Write every source, plus optional fixtures, as display BMPs with a thumbnail each to a new
+    `output` directory.
 
     All ids are checked before anything is written. `output` must not exist yet, so originals
     or a copied SD card are never overwritten; on any failure it is removed again. Returns the
@@ -249,6 +263,8 @@ def prepare_collection(
     output.mkdir(parents=True, exist_ok=False)
     images = output / "memento" / "images"
     images.mkdir(parents=True)
+    thumbs = output / "memento" / "thumbs"
+    thumbs.mkdir()
     try:
         for image_id in ids:
             if image_id in numbers:
@@ -258,6 +274,9 @@ def prepare_collection(
             else:
                 image = convert_image(entries[image_id])
             image.save(images / f"{image_id}.bmp", format="BMP")
+            make_thumbnail(image).save(
+                thumbs / f"{image_id}.jpg", format="JPEG", quality=THUMBNAIL_QUALITY
+            )
     except BaseException:
         # The output directory was created above, so removing it only discards partial output.
         shutil.rmtree(output)
@@ -300,9 +319,9 @@ def main() -> int:
         )
     except (OSError, ValueError, UnidentifiedImageError) as error:
         parser.exit(1, f"Preparation failed: {error}\n")
-    print(f"Prepared {len(ids)} images in {args.output / 'memento' / 'images'}")
+    print(f"Prepared {len(ids)} images in {args.output / 'memento'}")
     print("Photos were center-cropped to 600x448; look at the BMPs before copying them.")
-    print("Copy images/ to /memento/ on the SD card while the frame is off.")
+    print("Copy images/ and thumbs/ to /memento/ on the SD card while the frame is off.")
     return 0
 
 

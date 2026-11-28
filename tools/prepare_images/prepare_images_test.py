@@ -21,6 +21,8 @@ from prepare_images import (
     NUMBER_CENTER,
     PALETTE,
     SIZE,
+    THUMBNAIL_MAX_BYTES,
+    THUMBNAIL_SIZE,
     detail_pixel_is_black,
     fixture_bar_bounds,
     image_id_from_path,
@@ -52,6 +54,19 @@ class PreparationTests(unittest.TestCase):
 
     def image_path(self, image_id, output=None):
         return (output or self.output) / "memento" / "images" / f"{image_id}.bmp"
+
+    def thumbnail_path(self, image_id):
+        return self.output / "memento" / "thumbs" / f"{image_id}.jpg"
+
+    def assert_thumbnail(self, path):
+        """Assert the file passes the device's thumbnail check and has the page's size."""
+        data = path.read_bytes()
+        self.assertLessEqual(len(data), THUMBNAIL_MAX_BYTES)
+        self.assertEqual(data[:3], b"\xff\xd8\xff")
+        self.assertEqual(data[-2:], b"\xff\xd9")
+        with Image.open(path) as image:
+            self.assertEqual(image.format, "JPEG")
+            self.assertEqual(image.size, THUMBNAIL_SIZE)
 
     def assert_display_bmp(self, path):
         """Assert the file is exactly what the frame accepts: size, header and palette."""
@@ -106,6 +121,14 @@ class PreparationTests(unittest.TestCase):
             Image.open(self.image_path("fixture")) as plain,
         ):
             self.assertNotEqual(numbered.getpixel(NUMBER_CENTER), plain.getpixel(NUMBER_CENTER))
+
+    def test_every_image_gets_a_thumbnail_within_the_device_limit(self):
+        # The fixture's fine stripes are the hardest case for the JPEG size.
+        ids = prepare_collection(
+            [self.make_source("photo.png")], self.output, fixture=True, numbered=2
+        )
+        for image_id in ids:
+            self.assert_thumbnail(self.thumbnail_path(image_id))
 
     # --- Photos and ids --------------------------------------------------------------------
 
