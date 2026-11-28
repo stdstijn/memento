@@ -3,6 +3,7 @@
 #include "battery_monitor.hpp"
 #include "button_manager.hpp"
 #include "captive_portal.hpp"
+#include "error_policy.hpp"
 #include "image_collection.hpp"
 #include "image_directory.hpp"
 #include "image_manager.hpp"
@@ -42,6 +43,11 @@ private:
 
     void run_cycle();
     void run_portal();
+
+    // Remembers a failure the user can act on, with the wake it happened in, until a later photo
+    // cycle succeeds. It is kept in RTC memory, so it survives deep sleep but not a power loss.
+    void record_problem(FrameProblem problem);
+    void clear_recorded_problem();
 
     // Reads /memento/wifi.txt; falls back to the firmware defaults when it is missing,
     // unreadable, too large or invalid, so the portal always starts.

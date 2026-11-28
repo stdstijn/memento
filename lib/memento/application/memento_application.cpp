@@ -38,6 +38,15 @@ constexpr std::size_t wifi_file_max_bytes = 128;
 
 constexpr std::uint32_t portal_loop_delay_miliseconds = 10;
 
+struct RecordedProblem
+{
+    FrameProblem problem;
+    WakeReason wake_reason;
+};
+
+// constinit keeps the value from being set again on every boot: it is initialized at power-on only.
+RTC_DATA_ATTR constinit RecordedProblem recorded_problem{FrameProblem::None, WakeReason::PowerOn};
+
 void log_heap(const char* moment)
 {
     ESP_LOGI(
@@ -86,6 +95,15 @@ void MementoApplication::setup()
     }
 
     ESP_LOGI(tag, "wake reason %s", wake_reason.c_str());
+
+    if (recorded_problem.problem != FrameProblem::None)
+    {
+        ESP_LOGI(
+            tag,
+            "problem from an earlier wake: %s (%s wake)",
+            recorded_problem.problem.c_str(),
+            recorded_problem.wake_reason.c_str());
+    }
 
     application_mode = decide_mode();
 
@@ -192,6 +210,7 @@ void MementoApplication::run_cycle()
     if (!sd_card_manager.is_initialized())
     {
         ESP_LOGE(tag, "cycle skipped: SD unavailable");
+        record_problem(FrameProblem::CardUnreadable);
         return;
     }
 
@@ -212,6 +231,7 @@ void MementoApplication::run_cycle()
     if (!image_directory.load())
     {
         ESP_LOGE(tag, "cycle skipped: images could not be listed");
+        record_problem(FrameProblem::CardUnreadable);
         return;
     }
     if (image_collection.count() == 0)
@@ -259,6 +279,7 @@ void MementoApplication::run_cycle()
             tag,
             "photo %s failed; visible image and saved progress unchanged",
             entry->id.c_str());
+        record_problem(FrameProblem::PhotoUnreadable);
         return;
     }
     if (!state_store.save(candidate))
@@ -266,6 +287,8 @@ void MementoApplication::run_cycle()
         ESP_LOGE(tag, "photo refreshed but state save failed; a later cycle may repeat");
         return;
     }
+
+    clear_recorded_problem();
 
     ESP_LOGI(
         tag,
@@ -284,6 +307,7 @@ void MementoApplication::run_portal()
     if (!sd_card_manager.is_initialized())
     {
         ESP_LOGE(tag, "portal skipped: SD unavailable");
+        record_problem(FrameProblem::PortalNoCard);
         return;
     }
 
@@ -292,12 +316,14 @@ void MementoApplication::run_portal()
     if (!image_directory.remove_temp_files())
     {
         ESP_LOGE(tag, "portal skipped: stale upload files could not be checked");
+        record_problem(FrameProblem::PortalNoCard);
         return;
     }
 
     if (!image_directory.load())
     {
         ESP_LOGE(tag, "portal skipped: images could not be listed");
+        record_problem(FrameProblem::PortalNoCard);
         return;
     }
 
@@ -307,6 +333,7 @@ void MementoApplication::run_portal()
     if (!power_manager.arm_restart_backstop(portal_backstop_milliseconds))
     {
         ESP_LOGE(tag, "portal skipped: restart backstop unavailable");
+        record_problem(FrameProblem::PortalNoWifi);
         return;
     }
 
@@ -316,6 +343,7 @@ void MementoApplication::run_portal()
     {
         ESP_LOGE(tag, "portal skipped: access point unavailable");
         captive_portal.stop();
+        record_problem(FrameProblem::PortalNoWifi);
         return;
     }
 
@@ -399,6 +427,26 @@ void MementoApplication::run_portal()
     ESP_LOGI(tag, "entering deep sleep; requested timer interval=%u s", interval_seconds);
 
     power_manager.enter_deep_sleep();
+}
+
+void MementoApplication::record_problem(FrameProblem problem)
+{
+    recorded_problem.problem = problem;
+    recorded_problem.wake_reason = wake_reason;
+
+    ESP_LOGW(tag, "problem recorded: %s", problem.c_str());
+}
+
+void MementoApplication::clear_recorded_problem()
+{
+    if (recorded_problem.problem == FrameProblem::None)
+    {
+        return;
+    }
+
+    recorded_problem.problem = FrameProblem::None;
+
+    ESP_LOGI(tag, "recorded problem cleared");
 }
 
 WifiCredentials MementoApplication::load_wifi_credentials()
