@@ -19,6 +19,7 @@ const onFrameAdded = document.getElementById('on-frame-added');
 const sheetView = document.getElementById('sheet-view');
 const sheetActions = document.getElementById('sheet-actions');
 const sheetConfirm = document.getElementById('sheet-confirm');
+const sheetNext = document.getElementById('sheet-next');
 const toast = document.getElementById('toast');
 const headerCount = document.getElementById('header-count');
 const collectionCount = document.getElementById('collection-count');
@@ -80,6 +81,8 @@ let sheetId = null;
 let toastTimer = null;
 // The last status from the frame, so a new interval can be shown without asking for it again.
 let frameStatus = null;
+// The photo picked to come next (from the status), or null.
+let nextId = null;
 
 function getJson(url) {
     return fetch(url).then((response) => {
@@ -237,6 +240,7 @@ async function setFrameClock() {
 
 function showStatus(info) {
     frameStatus = info;
+    nextId = info.next;
     const battery = batteryLevel(info.battery_mv);
     headerCount.textContent =
         describeCount(info.count) + ' · battery ' + battery.name.toLowerCase();
@@ -382,11 +386,24 @@ function openSheet(item) {
     sheetId = item.dataset.id;
     sheetName.textContent = sheetId;
     sheetAdded.textContent = describeAdded(sheetId);
-    if (item.classList.contains('current')) {
+    const isCurrent = item.classList.contains('current');
+    const isNext = sheetId === nextId;
+    if (isCurrent) {
         sheetCurrent.textContent = 'On the frame now';
+    } else if (isNext) {
+        sheetCurrent.textContent = 'Shows next';
     } else {
         const position = Array.from(list.children).indexOf(item) + 1;
         sheetCurrent.textContent = 'Photo ' + position + ' of ' + list.children.length;
+    }
+    // The photo on the frame needs no pick; a picked one offers to undo it.
+    sheetNext.hidden = isCurrent;
+    sheetNext.disabled = false;
+    sheetNext.classList.toggle('secondary', isNext);
+    if (isNext) {
+        sheetNext.textContent = "Don't show next";
+    } else {
+        sheetNext.textContent = 'Show next';
     }
     sheetView.href = '/images/' + sheetId + '.bmp';
     sheetActions.hidden = false;
@@ -395,6 +412,39 @@ function openSheet(item) {
 
     sheet.showModal();
     showPreview(sheetId);
+}
+
+// Picks the sheet's photo to come next, or undoes that pick. The sheet closes first, because the
+// toast is drawn under the open dialog.
+async function toggleNext() {
+    const id = sheetId;
+    const picking = id !== nextId;
+    sheetNext.disabled = true;
+    sheet.close();
+    try {
+        let response;
+        if (picking) {
+            response = await fetch('/api/next', { method: 'POST', body: id });
+        } else {
+            response = await fetch('/api/next', { method: 'DELETE' });
+        }
+        if (!response.ok) {
+            showToast('The next photo could not be changed (' + response.status + ')');
+            return;
+        }
+    } catch (error) {
+        showToast('The next photo could not be changed');
+        return;
+    }
+
+    if (picking) {
+        nextId = id;
+        showToast("Shows next: press the frame's button or wait for the timer");
+    } else {
+        nextId = null;
+        showToast('Back to the shuffle');
+    }
+    frameStatus.next = nextId;
 }
 
 async function confirmDelete() {
@@ -825,7 +875,9 @@ for (const button of intervalButtons) {
     button.addEventListener('click', () => setFrameInterval(Number(button.dataset.seconds)));
 }
 
+sheetNext.addEventListener('click', toggleNext);
 document.getElementById('sheet-delete').addEventListener('click', () => {
+    sheetNext.hidden = true;
     sheetActions.hidden = true;
     sheetConfirm.hidden = false;
 });
