@@ -46,8 +46,11 @@ private:
 
     // Remembers a failure the user can act on, with the wake it happened in, until a later photo
     // cycle succeeds. It is kept in RTC memory, so it survives deep sleep but not a power loss.
-    void record_problem(FrameProblem problem);
+    void record_problem(FrameProblem occurred);
     void clear_recorded_problem();
+
+    // Shows the problem of this wake on the panel when error_policy says so.
+    void show_problem();
 
     // Reads /memento/wifi.txt; falls back to the firmware defaults when it is missing,
     // unreadable, too large or invalid, so the portal always starts.
@@ -73,6 +76,9 @@ private:
     WakeReason wake_reason;
     ButtonAction button_action;
     ApplicationMode application_mode;
+
+    // The problem this wake ran into; None when it went well.
+    FrameProblem problem;
 
     std::uint32_t sleep_interval_seconds;
     bool cycle_watchdog_armed;

@@ -42,10 +42,17 @@ struct RecordedProblem
 {
     FrameProblem problem;
     WakeReason wake_reason;
+
+    // The problem the panel shows right now, so pressing again does not redraw it.
+    FrameProblem on_panel;
 };
 
 // constinit keeps the value from being set again on every boot: it is initialized at power-on only.
-RTC_DATA_ATTR constinit RecordedProblem recorded_problem{FrameProblem::None, WakeReason::PowerOn};
+RTC_DATA_ATTR constinit RecordedProblem recorded_problem{
+    .problem = FrameProblem::None,
+    .wake_reason = WakeReason::PowerOn,
+    .on_panel = FrameProblem::None,
+};
 
 void log_heap(const char* moment)
 {
@@ -78,6 +85,7 @@ MementoApplication::MementoApplication()
       wake_reason(WakeReason::Unknown),
       button_action(ButtonAction::None),
       application_mode(ApplicationMode::SleepOnly),
+      problem(FrameProblem::None),
       sleep_interval_seconds(default_interval_seconds),
       cycle_watchdog_armed(false)
 {
@@ -170,6 +178,8 @@ void MementoApplication::run()
         }
     }
 
+    show_problem();
+
     go_to_sleep(sleep_interval_seconds);
 }
 
@@ -253,6 +263,7 @@ void MementoApplication::run_cycle()
             };
 
             display.show_message(empty_collection_message);
+            recorded_problem.on_panel = FrameProblem::None;
         }
 
         return;
@@ -282,6 +293,9 @@ void MementoApplication::run_cycle()
         record_problem(FrameProblem::PhotoUnreadable);
         return;
     }
+
+    recorded_problem.on_panel = FrameProblem::None;
+
     if (!state_store.save(candidate))
     {
         ESP_LOGE(tag, "photo refreshed but state save failed; a later cycle may repeat");
@@ -429,12 +443,33 @@ void MementoApplication::run_portal()
     power_manager.enter_deep_sleep();
 }
 
-void MementoApplication::record_problem(FrameProblem problem)
+void MementoApplication::record_problem(FrameProblem occurred)
 {
-    recorded_problem.problem = problem;
+    problem = occurred;
+
+    recorded_problem.problem = occurred;
     recorded_problem.wake_reason = wake_reason;
 
-    ESP_LOGW(tag, "problem recorded: %s", problem.c_str());
+    ESP_LOGW(tag, "problem recorded: %s", occurred.c_str());
+}
+
+void MementoApplication::show_problem()
+{
+    if (problem == FrameProblem::None)
+    {
+        return;
+    }
+
+    if (!should_show_problem(problem, wake_reason, recorded_problem.on_panel))
+    {
+        ESP_LOGI(tag, "problem %s not shown on the panel", problem.c_str());
+        return;
+    }
+
+    ESP_LOGI(tag, "showing problem %s on the panel", problem.c_str());
+
+    display.show_message(problem_lines(problem));
+    recorded_problem.on_panel = problem;
 }
 
 void MementoApplication::clear_recorded_problem()
