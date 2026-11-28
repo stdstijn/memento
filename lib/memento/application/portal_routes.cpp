@@ -53,8 +53,8 @@ constexpr std::size_t etag_capacity = 23;
 // One TCP segment (CONFIG_LWIP_TCP_MSS), so each write fills a segment.
 constexpr std::size_t image_send_chunk_size = 1436;
 
-// Six numbers of at most 20 digits each, the problem line, a photo id and their names.
-// Room for the network name below plus the other fields.
+// Six numbers of at most 20 digits each, the problem line, a photo id, the RTC time and their
+// names. Room for the network name below plus the other fields.
 constexpr std::size_t status_capacity = 512;
 constexpr std::size_t network_text_capacity =
     wifi_ssid_max_length * json_longest_escape_length + json_quotes_length;
@@ -64,6 +64,8 @@ constexpr std::size_t free_bytes_text_capacity = 21;
 constexpr std::size_t last_problem_text_capacity = 35;
 // The longest photo id, two quotes and the terminator.
 constexpr std::size_t current_text_capacity = max_image_id_length + 3;
+// The 10 digits of the largest 32-bit number and the terminator.
+constexpr std::size_t rtc_epoch_text_capacity = 11;
 
 // The library puts a plain-text body into this argument.
 constexpr char plain_body_argument[] = "plain";
@@ -298,6 +300,17 @@ void PortalRoutes::serve_status()
         network_text.assign("null");
     }
 
+    // The RTC's time in UTC seconds, or null when it was never set or lost power.
+    char rtc_epoch_text[rtc_epoch_text_capacity] = "null";
+    if (rtc_manager.is_set())
+    {
+        std::snprintf(
+            rtc_epoch_text,
+            sizeof(rtc_epoch_text),
+            "%u",
+            static_cast<unsigned>(rtc_manager.get_epoch()));
+    }
+
     char status[status_capacity];
     const int length = std::snprintf(
         status,
@@ -305,7 +318,7 @@ void PortalRoutes::serve_status()
         "{\"count\":%u,\"max\":%u,\"current\":%s,"
         "\"shown\":%u,\"interval_seconds\":%u,"
         "\"battery_mv\":%u,\"sd_free_bytes\":%s,\"network\":%s,"
-        "\"last_problem\":%s}",
+        "\"last_problem\":%s,\"rtc_epoch\":%s}",
         static_cast<unsigned>(image_collection.count()),
         static_cast<unsigned>(max_images),
         current_text,
@@ -314,7 +327,8 @@ void PortalRoutes::serve_status()
         static_cast<unsigned>(battery_monitor.read_voltage_mv()),
         free_bytes_text,
         network_text.c_str(),
-        last_problem_text);
+        last_problem_text,
+        rtc_epoch_text);
 
     if (length < 0 || static_cast<std::size_t>(length) >= sizeof(status))
     {

@@ -244,7 +244,7 @@ The page and its scripts are embedded in the firmware; photo conversion happens 
 |---|---|
 | `GET /` and `/portal.css`, `/portal.js`, `/convert.js`, `/editor.js` | the page, its stylesheet and its scripts |
 | `GET /api/images` | JSON array of the sorted ids |
-| `GET /api/status` | JSON: `count`, `max`, `shown`, `interval_seconds`, `battery_mv`, `sd_free_bytes`, `last_problem`, `current` (the photo on the panel) |
+| `GET /api/status` | JSON: `count`, `max`, `shown`, `interval_seconds`, `battery_mv`, `sd_free_bytes`, `network`, `last_problem`, `current` (the photo on the panel), `rtc_epoch` (the RTC in UTC seconds, null when not set) |
 | `GET /images/<id>.bmp` | the display BMP |
 | `GET /thumbs/<id>.jpg` | the photo's thumbnail; 404 when the photo or its thumbnail is missing; cached for 30 days (below) |
 | `GET /previews/<id>.png` | the photo's preview; 404 when the photo or its preview is missing; cached for 30 days (below) |

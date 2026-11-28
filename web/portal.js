@@ -175,6 +175,12 @@ function describeDetails(info) {
     if (info.network) {
         parts.push('network ' + info.network);
     }
+    // The frame's clock in UTC, as it keeps it and as the serial log shows it; 'en-GB' gives the
+    // 24-hour form whatever the phone's language. The page set it just before (setFrameClock).
+    if (info.rtc_epoch !== null && info.rtc_epoch !== undefined) {
+        const time = new Date(info.rtc_epoch * MILLISECONDS_PER_SECOND);
+        parts.push('frame time ' + time.toLocaleTimeString('en-GB', { timeZone: 'UTC' }) + ' UTC');
+    }
     parts.push(location.host);
 
     return parts.join(' · ');
