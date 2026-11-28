@@ -1,5 +1,6 @@
 const status = document.getElementById('status');
 const statusDetails = document.getElementById('status-details');
+const intervalButtons = document.querySelectorAll('#interval button');
 const clockDetails = document.getElementById('clock-details');
 const problem = document.getElementById('problem');
 const message = document.getElementById('message');
@@ -77,6 +78,8 @@ const PREVIEW_UPLOAD = {
 // The photo the sheet shows, and the timer that hides the toast.
 let sheetId = null;
 let toastTimer = null;
+// The last status from the frame, so a new interval can be shown without asking for it again.
+let frameStatus = null;
 
 function getJson(url) {
     return fetch(url).then((response) => {
@@ -233,6 +236,7 @@ async function setFrameClock() {
 }
 
 function showStatus(info) {
+    frameStatus = info;
     const battery = batteryLevel(info.battery_mv);
     headerCount.textContent =
         describeCount(info.count) + ' · battery ' + battery.name.toLowerCase();
@@ -250,11 +254,41 @@ function showStatus(info) {
         statTile('Card', describeFreeSpace(info.sd_free_bytes), 'free')
     );
     statusDetails.textContent = describeDetails(info);
+    markInterval(info.interval_seconds);
 
     const hasProblem = info.last_problem !== null;
     problem.hidden = !hasProblem;
     problem.textContent = 'Last problem: ' + info.last_problem;
     infoTab.classList.toggle('alert', hasProblem);
+}
+
+// Selects the button of the frame's interval; none when the card holds another value.
+function markInterval(seconds) {
+    for (const button of intervalButtons) {
+        button.classList.toggle('selected', Number(button.dataset.seconds) === seconds);
+        button.disabled = false;
+    }
+}
+
+// Saves the picked interval on the frame; the sleep after this portal already uses it. The
+// status is not asked for again (counting the free space is slow), only redrawn.
+async function setFrameInterval(seconds) {
+    for (const button of intervalButtons) {
+        button.disabled = true;
+    }
+    try {
+        const response = await fetch('/api/interval', { method: 'POST', body: String(seconds) });
+        if (response.ok) {
+            frameStatus.interval_seconds = seconds;
+            showToast('A new photo ' + describeInterval(seconds));
+        } else {
+            showToast('The interval could not be changed (' + response.status + ')');
+        }
+    } catch (error) {
+        showToast('The interval could not be changed');
+    }
+
+    showStatus(frameStatus);
 }
 
 // A short message above the tab bar that hides itself.
@@ -786,6 +820,10 @@ async function finishSession() {
 }
 
 finishButton.addEventListener('click', finishSession);
+
+for (const button of intervalButtons) {
+    button.addEventListener('click', () => setFrameInterval(Number(button.dataset.seconds)));
+}
 
 document.getElementById('sheet-delete').addEventListener('click', () => {
     sheetActions.hidden = true;

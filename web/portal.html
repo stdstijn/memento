@@ -64,6 +64,19 @@
         <div id="status" class="stats">Loading status…</div>
         <button id="finish">Done, let the frame sleep</button>
 
+        <h2>Settings</h2>
+        <div class="settings">
+          <div class="setting">
+            <span class="stat-label">New photo every</span>
+            <div id="interval" class="segmented wide">
+              <button data-seconds="10800" disabled>3 h</button>
+              <button data-seconds="21600" disabled>6 h</button>
+              <button data-seconds="43200" disabled>12 h</button>
+              <button data-seconds="86400" disabled>24 h</button>
+            </div>
+          </div>
+        </div>
+
         <details class="card">
           <summary>How the frame works</summary>
           <p>A short press on the frame's button shows the next photo. Hold it for 3 seconds to open

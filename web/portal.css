@@ -598,6 +598,27 @@ label.button {
     cursor: default;
 }
 
+/* A selector that fills the width, each choice an equal share (the settings). */
+.segmented.wide {
+    display: flex;
+}
+
+.segmented.wide button {
+    flex: 1;
+    padding-inline: 0;
+}
+
+/* Settings on the Frame tab: each one its name above its control, all on one left edge. */
+.settings {
+    display: grid;
+    gap: 18px;
+}
+
+.setting {
+    display: grid;
+    gap: 6px;
+}
+
 /* min-width: 0 lets the slider shrink below its built-in width instead of widening the page. */
 input[type="range"] {
     flex: 1;
