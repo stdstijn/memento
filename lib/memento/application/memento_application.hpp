@@ -53,6 +53,10 @@ private:
     void record_problem(FrameProblem occurred);
     void clear_recorded_problem();
 
+    // A photo picked in the portal that cannot be shown is dropped and saved, so one broken file
+    // does not fail every later wake. The rest of the state stays as it was.
+    void drop_failed_pick(FrameState& state);
+
     // Shows the problem of this wake on the panel when error_policy says so.
     void show_problem();
 

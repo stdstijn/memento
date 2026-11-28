@@ -113,6 +113,12 @@ void ImageStore::reconcile_state(
         ESP_LOGD(tag, "current image %.*s was deleted", log_length(deleted_id), deleted_id.data());
         state.current_image_id.clear();
     }
+
+    if (etl::string_view(state.next_image_id) == deleted_id)
+    {
+        ESP_LOGD(tag, "picked image %.*s was deleted", log_length(deleted_id), deleted_id.data());
+        state.next_image_id.clear();
+    }
 }
 
 } // namespace memento

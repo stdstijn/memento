@@ -1,4 +1,5 @@
 #include "image_manager.hpp"
+#include "collection_state.hpp"
 #include "display_bmp_loader.hpp"
 #include "shuffle_bag.hpp"
 
@@ -34,13 +35,22 @@ const ImageEntry* ImageManager::get_next_image(FrameState& state)
         return nullptr;
     }
 
-    etl::random_xorshift random(esp_random());
+    etl::optional<std::size_t> next_index = take_next_image(state, collection);
 
-    const etl::optional<std::size_t> next_index = draw_from_shuffle_bag(
-        state.shown_images,
-        collection.count(),
-        collection.index_of(state.current_image_id),
-        random);
+    if (next_index)
+    {
+        ESP_LOGI(tag, "showing the photo picked in the portal");
+    }
+    else
+    {
+        etl::random_xorshift random(esp_random());
+
+        next_index = draw_from_shuffle_bag(
+            state.shown_images,
+            collection.count(),
+            collection.index_of(state.current_image_id),
+            random);
+    }
 
     if (!next_index)
     {

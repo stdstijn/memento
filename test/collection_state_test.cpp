@@ -65,8 +65,42 @@ void test_collection_change_resets_only_collection_progress()
     TEST_ASSERT_TRUE(state.shown_images.none());
 }
 
+void test_collection_takes_the_picked_photo_once()
+{
+    memento::ImageCollection collection;
+    fill(collection, {"first", "second", "third"});
+
+    memento::FrameState state;
+    state.next_image_id = "second";
+
+    const auto picked = memento::take_next_image(state, collection);
+    TEST_ASSERT_TRUE(picked.has_value());
+    TEST_ASSERT_EQUAL_UINT32(1, picked.value_or(0));
+    TEST_ASSERT_TRUE(state.shown_images.test(1));
+    TEST_ASSERT_EQUAL_UINT32(1, state.shown_images.count());
+    TEST_ASSERT_TRUE(state.next_image_id.empty());
+
+    TEST_ASSERT_FALSE(memento::take_next_image(state, collection).has_value());
+    TEST_ASSERT_EQUAL_UINT32(1, state.shown_images.count());
+}
+
+void test_collection_drops_a_picked_photo_that_is_gone()
+{
+    memento::ImageCollection collection;
+    fill(collection, {"first", "second"});
+
+    memento::FrameState state;
+    state.next_image_id = "removed";
+
+    TEST_ASSERT_FALSE(memento::take_next_image(state, collection).has_value());
+    TEST_ASSERT_TRUE(state.next_image_id.empty());
+    TEST_ASSERT_TRUE(state.shown_images.none());
+}
+
 void run_collection_state_tests()
 {
     RUN_TEST(test_collection_fingerprint_follows_ordered_ids);
     RUN_TEST(test_collection_change_resets_only_collection_progress);
+    RUN_TEST(test_collection_takes_the_picked_photo_once);
+    RUN_TEST(test_collection_drops_a_picked_photo_that_is_gone);
 }

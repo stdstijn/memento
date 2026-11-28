@@ -331,6 +331,7 @@ void MementoApplication::run_cycle()
             "photo %s failed; visible image and saved progress unchanged",
             entry->id.c_str());
         record_problem(FrameProblem::PhotoUnreadable);
+        drop_failed_pick(state);
         return;
     }
 
@@ -448,6 +449,106 @@ void MementoApplication::run_portal()
     load_frame_state();
 }
 
+void MementoApplication::record_problem(FrameProblem occurred)
+{
+    problem = occurred;
+
+    recorded_problem.problem = occurred;
+    recorded_problem.wake_reason = wake_reason;
+
+    ESP_LOGW(tag, "problem recorded: %s", occurred.c_str());
+}
+
+void MementoApplication::clear_recorded_problem()
+{
+    if (recorded_problem.problem == FrameProblem::None)
+    {
+        return;
+    }
+
+    recorded_problem.problem = FrameProblem::None;
+
+    ESP_LOGI(tag, "recorded problem cleared");
+}
+
+void MementoApplication::drop_failed_pick(FrameState& state)
+{
+    if (state.next_image_id.empty())
+    {
+        return;
+    }
+
+    state.next_image_id.clear();
+
+    if (!state_store.save(state))
+    {
+        ESP_LOGE(tag, "picked photo failed and the pick could not be cleared");
+        return;
+    }
+
+    ESP_LOGI(tag, "picked photo failed; pick cleared, the shuffle continues next time");
+}
+
+void MementoApplication::show_problem()
+{
+    if (problem == FrameProblem::None)
+    {
+        return;
+    }
+
+    if (!should_show_problem(problem, wake_reason, recorded_problem.on_panel))
+    {
+        ESP_LOGI(tag, "problem %s not shown on the panel", problem.c_str());
+        return;
+    }
+
+    ESP_LOGI(tag, "showing problem %s on the panel", problem.c_str());
+
+    display.show_message(problem_lines(problem));
+    recorded_problem.on_panel = problem;
+}
+
+WifiCredentials MementoApplication::load_wifi_credentials()
+{
+    WifiCredentials defaults;
+    defaults.ssid.assign(portal_ssid);
+    defaults.password.assign(portal_password);
+
+    if (!sd_card_manager.get_filesystem().exists(wifi_file_path))
+    {
+        ESP_LOGI(tag, "wifi.txt missing; using default");
+        return defaults;
+    }
+
+    FsFile file = sd_card_manager.get_filesystem().open(wifi_file_path, O_RDONLY);
+    etl::array<char, wifi_file_max_bytes> buffer{};
+    int bytes_read = -1;
+
+    if (file && file.size() <= buffer.size())
+    {
+        bytes_read = file.read(buffer.data(), buffer.size());
+    }
+    file.close();
+
+    if (bytes_read < 0)
+    {
+        ESP_LOGW(tag, "wifi.txt invalid; using default");
+        return defaults;
+    }
+
+    const etl::optional<WifiCredentials> parsed = parse_wifi_credentials(
+        etl::string_view{buffer.data(), static_cast<std::size_t>(bytes_read)});
+
+    if (!parsed)
+    {
+        ESP_LOGW(tag, "wifi.txt invalid; using default");
+        return defaults;
+    }
+
+    ESP_LOGI(tag, "using credentials from %s (SSID %s)", wifi_file_path, parsed->ssid.c_str());
+    return *parsed;
+}
+
 [[noreturn]] void MementoApplication::go_to_sleep(std::uint32_t interval_seconds)
 {
 #ifdef MEMENTO_CYCLE_TEST_INTERVAL_SECONDS
@@ -491,88 +592,6 @@ void MementoApplication::run_portal()
     ESP_LOGI(tag, "entering deep sleep; requested timer interval=%u s", interval_seconds);
 
     power_manager.enter_deep_sleep();
-}
-
-void MementoApplication::record_problem(FrameProblem occurred)
-{
-    problem = occurred;
-
-    recorded_problem.problem = occurred;
-    recorded_problem.wake_reason = wake_reason;
-
-    ESP_LOGW(tag, "problem recorded: %s", occurred.c_str());
-}
-
-void MementoApplication::show_problem()
-{
-    if (problem == FrameProblem::None)
-    {
-        return;
-    }
-
-    if (!should_show_problem(problem, wake_reason, recorded_problem.on_panel))
-    {
-        ESP_LOGI(tag, "problem %s not shown on the panel", problem.c_str());
-        return;
-    }
-
-    ESP_LOGI(tag, "showing problem %s on the panel", problem.c_str());
-
-    display.show_message(problem_lines(problem));
-    recorded_problem.on_panel = problem;
-}
-
-void MementoApplication::clear_recorded_problem()
-{
-    if (recorded_problem.problem == FrameProblem::None)
-    {
-        return;
-    }
-
-    recorded_problem.problem = FrameProblem::None;
-
-    ESP_LOGI(tag, "recorded problem cleared");
-}
-
-WifiCredentials MementoApplication::load_wifi_credentials()
-{
-    WifiCredentials defaults;
-    defaults.ssid.assign(portal_ssid);
-    defaults.password.assign(portal_password);
-
-    if (!sd_card_manager.get_filesystem().exists(wifi_file_path))
-    {
-        ESP_LOGI(tag, "wifi.txt missing; using default");
-        return defaults;
-    }
-
-    FsFile file = sd_card_manager.get_filesystem().open(wifi_file_path, O_RDONLY);
-    etl::array<char, wifi_file_max_bytes> buffer{};
-    int bytes_read = -1;
-
-    if (file && file.size() <= buffer.size())
-    {
-        bytes_read = file.read(buffer.data(), buffer.size());
-    }
-    file.close();
-
-    if (bytes_read < 0)
-    {
-        ESP_LOGW(tag, "wifi.txt invalid; using default");
-        return defaults;
-    }
-
-    const etl::optional<WifiCredentials> parsed = parse_wifi_credentials(
-        etl::string_view{buffer.data(), static_cast<std::size_t>(bytes_read)});
-
-    if (!parsed)
-    {
-        ESP_LOGW(tag, "wifi.txt invalid; using default");
-        return defaults;
-    }
-
-    ESP_LOGI(tag, "using credentials from %s (SSID %s)", wifi_file_path, parsed->ssid.c_str());
-    return *parsed;
 }
 
 } // namespace memento

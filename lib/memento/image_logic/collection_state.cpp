@@ -24,4 +24,22 @@ bool reconcile_collection(FrameState& state, const ImageCollection& collection)
     return true;
 }
 
+etl::optional<std::size_t> take_next_image(FrameState& state, const ImageCollection& collection)
+{
+    if (state.next_image_id.empty())
+    {
+        return etl::nullopt;
+    }
+
+    const etl::optional<std::size_t> index = collection.index_of(state.next_image_id);
+    state.next_image_id.clear();
+
+    if (index)
+    {
+        state.shown_images.set(*index);
+    }
+
+    return index;
+}
+
 } // namespace memento

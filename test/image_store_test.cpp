@@ -12,6 +12,7 @@ void test_image_store_validates_and_registers_images();
 void test_image_store_add_keeps_sorted_order_and_shuffle_round();
 void test_image_store_deletion_preserves_collection_and_frame_state();
 void test_image_store_reports_missing_images_and_deletes_the_last_one();
+void test_image_store_deleting_the_picked_photo_clears_the_pick();
 
 void test_image_store_validates_and_registers_images()
 {
@@ -89,6 +90,7 @@ void test_image_store_deletion_preserves_collection_and_frame_state()
     TEST_ASSERT_TRUE(image_store.add_image("last", state).has_value());
 
     state.current_image_id = "current";
+    state.next_image_id = "first";
     state.shown_images.set(0);
     state.shown_images.set(1);
     state.shown_images.set(2);
@@ -99,6 +101,7 @@ void test_image_store_deletion_preserves_collection_and_frame_state()
     TEST_ASSERT_EQUAL_UINT32(2, collection.count());
 
     TEST_ASSERT_TRUE(state.current_image_id.empty());
+    TEST_ASSERT_EQUAL_STRING("first", state.next_image_id.c_str());
     TEST_ASSERT_TRUE(state.shown_images.test(0));
     TEST_ASSERT_TRUE(state.shown_images.test(1));
     TEST_ASSERT_FALSE(state.shown_images.test(2));
@@ -123,10 +126,28 @@ void test_image_store_reports_missing_images_and_deletes_the_last_one()
     TEST_ASSERT_EQUAL_UINT32(collection.fingerprint(), state.collection_fingerprint);
 }
 
+void test_image_store_deleting_the_picked_photo_clears_the_pick()
+{
+    memento::ImageCollection collection;
+    memento::ImageStore image_store(collection);
+    memento::FrameState state;
+
+    TEST_ASSERT_TRUE(image_store.add_image("current", state).has_value());
+    TEST_ASSERT_TRUE(image_store.add_image("picked", state).has_value());
+
+    state.current_image_id = "current";
+    state.next_image_id = "picked";
+
+    TEST_ASSERT_TRUE(image_store.delete_image("picked", state).has_value());
+    TEST_ASSERT_TRUE(state.next_image_id.empty());
+    TEST_ASSERT_EQUAL_STRING("current", state.current_image_id.c_str());
+}
+
 void run_image_store_tests()
 {
     RUN_TEST(test_image_store_validates_and_registers_images);
     RUN_TEST(test_image_store_add_keeps_sorted_order_and_shuffle_round);
     RUN_TEST(test_image_store_deletion_preserves_collection_and_frame_state);
     RUN_TEST(test_image_store_reports_missing_images_and_deletes_the_last_one);
+    RUN_TEST(test_image_store_deleting_the_picked_photo_clears_the_pick);
 }

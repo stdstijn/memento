@@ -89,9 +89,12 @@ and every error path returns to the code that calls it.
    the state again when it ends, so a new interval from the page applies to that sleep.
 
 **Cycle:** load the state, list `/memento/images`, show the "no photos" message on a button wake if
-there are none, reconcile the state with the listing, draw the next photo from the shuffle bag,
-load the BMP and refresh the panel, then save the state. The state is saved only after the refresh
-succeeded; if the save fails it is only logged, and a later cycle may repeat the photo.
+there are none, reconcile the state with the listing, take the photo picked in the portal (next
+image id) or else draw the next photo from the shuffle bag, load the BMP and refresh the panel, then
+save the state. The state is saved only after the refresh succeeded; if the save fails it is only
+logged, and a later cycle may repeat the photo. A picked photo counts as shown for the round and is
+used once: one that is gone is skipped, and one that fails to load is cleared and saved, so a broken
+file cannot fail every later wake.
 
 **Portal:** check the card, remove stale upload files, list the images, arm the restart backstop,
 start the access point, DNS and web server, then loop: feed the watchdog, serve one DNS and one
