@@ -361,6 +361,13 @@ void MementoApplication::run_portal()
         return;
     }
 
+    // A portal that did start answers the earlier "could not start", so it must not show up in it.
+    if (recorded_problem.problem == FrameProblem::PortalNoCard ||
+        recorded_problem.problem == FrameProblem::PortalNoWifi)
+    {
+        clear_recorded_problem();
+    }
+
     portal_routes.register_routes();
     log_heap("portal started");
 
