@@ -144,11 +144,13 @@ Everything lives under `/memento/` on the card. There is no manifest or database
 |---|---|
 | `images/<id>.bmp` | one photo; the files in this folder are the collection |
 | `images/<id>.tmp` | an upload in progress; never listed, removed at the next portal start |
+| `thumbs/<id>.jpg` | optional thumbnail of a photo for the portal's list; not part of the collection |
+| `thumbs/<id>.tmp` | a thumbnail upload in progress; never served, overwritten by the next upload of that id |
 | `state_a.bin`, `state_b.bin` | the two slots of the state record |
 | `wifi.txt` | optional portal network name and password |
 
-Other files are ignored. A blank card works; the image folder is created. Deleting both state files
-only resets the shuffle progress.
+Other files are ignored. A blank card works; the image folder is created, and the thumbnail folder at
+the first thumbnail upload. Deleting both state files only resets the shuffle progress.
 
 ### 3.1 Photos
 
@@ -204,6 +206,20 @@ Line 1 is the name (1 to 32 bytes), line 2 the password (8 to 63 printable ASCII
 CRLF endings and a byte-order mark are accepted. A missing, oversized (over 128 bytes) or invalid
 file makes the portal use the firmware defaults and logs why. The password is never logged or shown.
 
+### 3.4 Thumbnails
+
+- **What:** a JPEG of the dithered photo at 150 × 112 (a quarter of the panel), about 5 KB, at
+  most 16 KB. Only the portal's list uses it; the frame works without any.
+- **Path** derived from the id, so it costs no RAM per photo. The wake-time listing does not read
+  `thumbs/`, and thumbnails are not part of the collection fingerprint or the state record.
+- **Made off the device:** by the page when a photo is uploaded, or by `tools/prepare_images` next
+  to the BMPs. The device decodes nothing; on upload it checks only the size and the JPEG start
+  (`FF D8 FF`) and end (`FF D9`) markers (`thumbnail.cpp`). Files copied to the card are served as
+  they are.
+- **Lifetime:** deleting a photo in the portal removes its thumbnail too, best effort. One left
+  behind by a photo deleted on a PC is never served (the photo must exist) and is replaced when the
+  id is used again.
+
 ## 4. The portal
 
 A Wi-Fi access point, a DNS server and a small web server that run only during a portal session.
@@ -227,8 +243,10 @@ The page and its scripts are embedded in the firmware; photo conversion happens 
 | `GET /api/images` | JSON array of the sorted ids |
 | `GET /api/status` | JSON: `count`, `max`, `shown`, `interval_seconds`, `battery_mv`, `sd_free_bytes`, `last_problem`, `current` (the photo on the panel) |
 | `GET /images/<id>.bmp` | the display BMP |
+| `GET /thumbs/<id>.jpg` | the photo's thumbnail; 404 when the photo or its thumbnail is missing |
 | `DELETE /api/images/<id>` | removes a photo and updates the state |
 | `POST /api/images` | uploads one display BMP (multipart) |
+| `POST /api/thumbs/<id>` | uploads the thumbnail of an existing photo (multipart, replaces an older one) |
 | anything else | 302 redirect to the page |
 
 Errors are plain text with a status code (400, 404, 409, 507, 500). Every route registers through
@@ -244,6 +262,11 @@ so a half-written photo never appears. The state is then updated so the shuffle 
 server handles one request at a time, so a stalled upload ends in a watchdog reset, which was accepted
 because the frame then sleeps and the temp file is removed at the next portal start.
 
+A thumbnail is a separate request after its photo. It must be multipart, because the library turns a
+raw body into a `String`, which stops at the first zero byte. It is written to `thumbs/<id>.tmp`,
+checked and renamed over any older `<id>.jpg` (SdFat's rename does not replace, so the old file is
+removed first). A rejected or failed thumbnail leaves the photo as it is, only without a picture.
+
 ### 4.4 Conversion in the browser
 
 `web/convert.js` (no DOM, tested in Node) and `web/editor.js`: the photo is decoded with its EXIF
@@ -252,6 +275,12 @@ colors with serpentine Floyd-Steinberg, and encoded as a display BMP. The previe
 result, so it is exactly what the panel will show. Converted photos are named by the upload time in
 base 36, so newer photos sort last. Photos can also be made on a PC with `tools/prepare_images` and
 uploaded or copied to the card.
+
+The page makes the thumbnail by drawing the dithered preview, or a picked display BMP decoded by the
+browser, at 150 × 112 and encoding it with `canvas.toBlob('image/jpeg', 0.7)`; it is uploaded only
+after its photo was stored. The list shows a placeholder per photo and then fetches the thumbnails
+one after another, because the server handles one request at a time; a newer list stops an older
+queue.
 
 ### 4.5 Session limits
 
@@ -280,7 +309,8 @@ session then ends only on a press or the 30 min cap.
 | Problems are shown on button wakes only; the record is in RTC memory | A timer wake would replace a decorative photo with text; the card may be the failing part, so nothing is written to it |
 | Arduino framework with the Inkplate library, not the ESP-IDF component | Better maintained, and it wraps the board's peripherals |
 | The platform is pinned (`espressif32@8.0.0`) | It no longer follows the global install; the newer framework starts the task watchdog itself, so the firmware reconfigures it |
-| Not built: OTA, HTTPS, accounts, thumbnails, a settings page, keeping originals | Not needed while USB flashing and a plain card are available |
+| Thumbnails are made by the browser or the PC tool and stored as `thumbs/<id>.jpg` | The device cannot decode or scale photos cheaply; a path from the id needs no index, and keeping them out of the collection leaves the wake path untouched |
+| Not built: OTA, HTTPS, accounts, a settings page, keeping originals | Not needed while USB flashing and a plain card are available |
 
 ## 6. Build, test and verify
 
@@ -303,7 +333,7 @@ after another: the environments share build metadata. A new source in
 | Suite | What it covers |
 |---|---|
 | Native (Unity, in `test/`) | the `_logic` libraries, `mode_for_wake` and the error policy |
-| Node (`web/convert_test.js`) | placement, dithering and BMP encoding of `web/convert.js` |
+| Node (`web/convert_test.js`) | placement, dithering, BMP encoding and the thumbnail helpers of `web/convert.js` |
 | `tools/prepare_images` | the PC tool; `python -m unittest discover -p "*_test.py"` inside its virtual environment |
 
 The device libraries, the hardware wrappers, the portal routes and the page behavior (`portal.js`,
@@ -317,8 +347,8 @@ build afterwards.
 **On the board.** After a change to the firmware the maintainer runs checks on the board and judges
 them by the serial log. They cover watchdog recovery, a broken photo file, state-slot recovery,
 adding and removing photos with the progress kept, a held button at sleep, a full portal session
-from a phone or laptop, and the problem messages (card removed, broken photo, portal without a
-card). These checks are kept outside the repository.
+from a phone or laptop, thumbnails, and the problem messages (card removed, broken photo, portal
+without a card). These checks are kept outside the repository.
 
 ## 7. Limits and known issues
 
@@ -329,7 +359,12 @@ card). These checks are kept outside the repository.
 - The portal serves one request at a time. A client that stalls mid-upload ends in a watchdog reset
   (the frame then sleeps), and a laptop that keeps probing keeps the session open until the 30 min cap.
 - Up to 1000 photos with ids of at most 16 characters. More than that needs an index file.
-- The interval is the 6 h default; nothing in the portal changes it, and there are no thumbnails.
+- The interval is the 6 h default; nothing in the portal changes it.
+- Thumbnails load one at a time, about 45 ms each over Wi-Fi (about 15 ms on the device), so a list
+  of 50 fills in about 2.5 s and one of 1000 would take about 45 s. Photos uploaded before
+  thumbnails existed, or copied without one, show a placeholder; there is no back-fill.
+- The device sends no cache headers for thumbnails, so a browser may show a cached old picture for
+  an id that was deleted and reused while the tab stayed open. Ids are upload times, so this is rare.
 - The battery voltage is read but not calibrated, the low-battery hold is not implemented (the state
   record only reserves its flag), and the sleep current has not been measured.
 - A failed state save is only logged, so the user sees nothing: the photo is shown, but the progress
