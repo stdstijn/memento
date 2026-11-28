@@ -1,15 +1,47 @@
-# memento
-Battery-powered e-paper photo frame for the Inkplate 6COLOR: shuffled photo rotation, deep-sleep operation, and a captive-portal web UI for uploads without companion app.
+# Memento
 
-## Build and test
+A battery-powered e-paper photo frame for the Inkplate 6COLOR. It shows one photo at a time from a
+shuffled collection, changes it every few hours or on a button press, and sleeps in between. Photos
+are added from a phone or laptop through a web page the frame serves itself, with no app and no cloud.
 
-The default PlatformIO build targets the application firmware. Run the native tests explicitly:
+## How it works
+
+- **Short button press:** shows the next photo. The frame also does this on its own every 6 hours.
+- **Hold the button for 3 seconds:** starts the frame's Wi-Fi network and a web page at
+  `http://memento.home.arpa`. There you pick a photo, crop and preview it exactly as the panel will
+  show it, and upload it. You can also see the photos and delete them.
+- Photos live on the microSD card. The frame sleeps the rest of the time.
+
+## Hardware
+
+- [Soldered Inkplate 6COLOR](https://soldered.com/products/inkplate-6color-e-paper-display) (ESP32,
+  600 × 448 e-paper with 7 colors)
+- a microSD card (FAT32 recommended) and a Li-ion battery
+- optional printable case parts and a desk stand in [`hardware/case/`](hardware/case/)
+
+## Build and flash
+
+Install [PlatformIO](https://platformio.org), then:
 
 ```sh
-pio test -e native
-pio run -e memento_app
-pio run -e memento_poc
+pio run -e memento_app -t upload    # build and flash the firmware
+pio device monitor -b 115200        # watch the log
+pio test -e native                  # unit tests on the host
 ```
 
-Run these commands sequentially because the environments share build metadata.
-New files in `src/` must be added to the appropriate environment's `build_src_filter`.
+Run the `pio` commands one after another: the environments share build metadata. `memento_poc` is a
+separate hardware bring-up program.
+
+## Photos from a PC
+
+[`tools/prepare_images/`](tools/prepare_images/) turns photos into the files the frame can show,
+which you can copy to the card or upload through the web page.
+
+## Documentation
+
+How the firmware is built, the file formats on the card and the design decisions are in
+[`ARCHITECTURE.md`](ARCHITECTURE.md).
+
+## License
+
+MIT, see [`LICENSE`](LICENSE).
