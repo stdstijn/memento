@@ -50,6 +50,11 @@ let pictureQueueRunning = false;
 // Previews loaded in this session, by photo id, so a sheet opened again fetches nothing.
 const previews = new Map();
 
+// A tile queues its thumbnail once it comes within about one screen above or below the view, so
+// it is usually there before it scrolls in, and a long collection costs only what is scrolled to.
+const TILE_LOOKAHEAD = '100% 0px';
+let tileObserver = null;
+
 // What uploadPicture sends: the thumbnail for the gallery and the preview for the photo sheet.
 const THUMBNAIL_UPLOAD = {
     name: 'thumbnail',
@@ -413,8 +418,13 @@ async function runPictureQueue() {
     pictureQueueRunning = false;
 }
 
-// Drops the waiting pictures, for example those of an older list; they resolve with null.
+// Drops the waiting pictures, for example those of an older list, which resolve with null, and
+// stops the tiles of that list from queueing more.
 function clearPictureQueue() {
+    if (tileObserver) {
+        tileObserver.disconnect();
+        tileObserver = null;
+    }
     for (const entry of pictureQueue.splice(0)) {
         entry.resolve(null);
     }
@@ -435,15 +445,33 @@ function showThumbnail(item, image) {
     }
 }
 
-// The photo on the frame comes first among the thumbnails, after its preview (markCurrent).
+function queueThumbnail(item) {
+    queuePicture('/thumbs/' + item.dataset.id + '.jpg', { first: false }).then((image) =>
+        showThumbnail(item, image),
+    );
+}
+
+// The photo on the frame's thumbnail is queued at once, after its preview (markCurrent), in case
+// it has no preview; the other tiles queue theirs as they come near the view (TILE_LOOKAHEAD).
 function loadThumbnails() {
-    const items = Array.from(list.children);
-    const current = items.filter((item) => item.classList.contains('current'));
-    const others = items.filter((item) => !item.classList.contains('current'));
-    for (const item of current.concat(others)) {
-        queuePicture('/thumbs/' + item.dataset.id + '.jpg', { first: false }).then((image) =>
-            showThumbnail(item, image),
-        );
+    tileObserver = new IntersectionObserver(
+        (entries, observer) => {
+            for (const entry of entries) {
+                if (entry.isIntersecting) {
+                    observer.unobserve(entry.target);
+                    queueThumbnail(entry.target);
+                }
+            }
+        },
+        { rootMargin: TILE_LOOKAHEAD },
+    );
+
+    for (const item of list.children) {
+        if (item.classList.contains('current')) {
+            queueThumbnail(item);
+        } else {
+            tileObserver.observe(item);
+        }
     }
 }
 

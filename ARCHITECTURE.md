@@ -293,7 +293,8 @@ five times larger. Both are uploaded only after their photo was stored; a browse
 
 Pictures are fetched one after another, because the server handles one request at a time: the list
 shows a placeholder per photo and then queues the preview of the photo on the frame (the picture
-above the gallery) and the thumbnails, the photo on the frame's first. Opening a
+above the gallery) and that photo's thumbnail; every other tile queues its thumbnail once it comes
+within about one screen of the view, so a long collection costs only what is scrolled to. Opening a
 photo's sheet shows its thumbnail at once and puts its preview at the front of the queue; a loaded
 preview is kept for the session. A newer list drops the waiting thumbnails of an older one.
 
