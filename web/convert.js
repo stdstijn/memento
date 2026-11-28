@@ -52,11 +52,12 @@ const ID_RADIX = 36;
 // Zoom goes up to this factor; zoom 1 covers the panel exactly, smaller zooms add bars.
 const MAXIMUM_ZOOM = 4;
 
-// A quarter of the panel on each axis, so the thumbnail keeps the panel's shape.
-const THUMBNAIL_WIDTH = PANEL_WIDTH / 4;
-const THUMBNAIL_HEIGHT = PANEL_HEIGHT / 4;
+// Half the panel on each axis (averageHalf), so the thumbnail keeps the panel's shape and stays
+// sharp at twice the size on a phone.
+const THUMBNAIL_WIDTH = PANEL_WIDTH / 2;
+const THUMBNAIL_HEIGHT = PANEL_HEIGHT / 2;
 const THUMBNAIL_TYPE = 'image/jpeg';
-const THUMBNAIL_QUALITY = 0.7;
+const THUMBNAIL_QUALITY = 0.75;
 // The device rejects larger thumbnails (max_thumbnail_size in thumbnail.hpp).
 const THUMBNAIL_MAX_BYTES = 32 * 1024;
 
@@ -268,6 +269,35 @@ function photoIdFromFileName(fileName) {
     return match[1];
 }
 
+// Halves both sides by averaging each 2 x 2 block (`width` and `height` even), so a dither becomes
+// the colour it shows from a distance. Canvas scaling samples only some pixels, which turns the
+// dither into coloured noise, and differs between browsers. Returns opaque RGBA (ImageData layout).
+function averageHalf(rgba, width, height) {
+    const halfWidth = width / 2;
+    const halfHeight = height / 2;
+    const half = new Uint8ClampedArray(halfWidth * halfHeight * CHANNELS_RGBA);
+    const rowSize = width * CHANNELS_RGBA;
+
+    for (let y = 0; y < halfHeight; ++y) {
+        for (let x = 0; x < halfWidth; ++x) {
+            const topLeft = (2 * y * width + 2 * x) * CHANNELS_RGBA;
+            const target = (y * halfWidth + x) * CHANNELS_RGBA;
+
+            for (let channel = 0; channel < CHANNELS_RGB; ++channel) {
+                const sum =
+                    rgba[topLeft + channel] +
+                    rgba[topLeft + CHANNELS_RGBA + channel] +
+                    rgba[topLeft + rowSize + channel] +
+                    rgba[topLeft + rowSize + CHANNELS_RGBA + channel];
+                half[target + channel] = Math.round(sum / 4);
+            }
+            half[target + CHANNELS_RGB] = CHANNEL_MAX;
+        }
+    }
+
+    return half;
+}
+
 // Empty or larger blobs are not worth sending: the device rejects them.
 function thumbnailFitsDevice(byteCount) {
     return byteCount > 0 && byteCount <= THUMBNAIL_MAX_BYTES;
@@ -295,6 +325,7 @@ if (typeof module !== 'undefined') {
         THUMBNAIL_HEIGHT,
         THUMBNAIL_MAX_BYTES,
         photoIdFromFileName,
+        averageHalf,
         thumbnailFitsDevice,
     };
 }

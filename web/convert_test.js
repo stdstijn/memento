@@ -22,6 +22,7 @@ const {
     THUMBNAIL_HEIGHT,
     THUMBNAIL_MAX_BYTES,
     photoIdFromFileName,
+    averageHalf,
     thumbnailFitsDevice,
 } = require('./convert.js');
 
@@ -239,7 +240,9 @@ test('a photo smaller than the panel on an axis stays centered on it', () => {
     assert.strictEqual(center.x, 1500);
 });
 
-test('a thumbnail is a whole-pixel quarter of the panel with the same shape', () => {
+test('a thumbnail is a whole-pixel half of the panel with the same shape', () => {
+    assert.strictEqual(THUMBNAIL_WIDTH * 2, PANEL_WIDTH);
+    assert.strictEqual(THUMBNAIL_HEIGHT * 2, PANEL_HEIGHT);
     assert.ok(Number.isInteger(THUMBNAIL_WIDTH));
     assert.ok(Number.isInteger(THUMBNAIL_HEIGHT));
     assert.strictEqual(THUMBNAIL_WIDTH * PANEL_HEIGHT, THUMBNAIL_HEIGHT * PANEL_WIDTH);
@@ -255,6 +258,26 @@ test('photo ids come from file names the device accepts', () => {
     assert.strictEqual(photoIdFromFileName('holiday.jpg'), null);
     assert.strictEqual(photoIdFromFileName('my photo.bmp'), null);
     assert.strictEqual(photoIdFromFileName('.bmp'), null);
+});
+
+test('halving keeps a flat colour and makes the image opaque', () => {
+    const rgba = solidImage(4, 2, [255, 128, 0]);
+    rgba[3] = 0;
+    const half = averageHalf(rgba, 4, 2);
+
+    assert.strictEqual(half.length, 2 * 1 * 4);
+    assert.deepStrictEqual(Array.from(half), [255, 128, 0, 255, 255, 128, 0, 255]);
+});
+
+test('halving averages each 2 x 2 block, so a dither becomes its mixed colour', () => {
+    // Left block: a black and white checker. Right block: three blue pixels and one red.
+    const rgba = new Uint8ClampedArray([
+        0, 0, 0, 255, 255, 255, 255, 255, 0, 0, 255, 255, 255, 0, 0, 255,
+        255, 255, 255, 255, 0, 0, 0, 255, 0, 0, 255, 255, 0, 0, 255, 255,
+    ]);
+    const half = averageHalf(rgba, 4, 2);
+
+    assert.deepStrictEqual(Array.from(half), [128, 128, 128, 255, 64, 0, 191, 255]);
 });
 
 test('only thumbnails within the device limit are sent', () => {

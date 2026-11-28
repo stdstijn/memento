@@ -419,27 +419,31 @@ function uploadFile(file, progress, result) {
     });
 }
 
-// Draws the dithered preview or a decoded display BMP at thumbnail size; resolves with the JPEG,
-// or null when the browser could not encode it.
-function makeThumbnail(source) {
+// Halves panel-sized pixels (ImageData of the dithered photo) to the thumbnail; resolves with the
+// JPEG, or null when the browser could not encode it.
+function makeThumbnail(pixels) {
+    const half = averageHalf(pixels.data, pixels.width, pixels.height);
     const canvas = document.createElement('canvas');
     canvas.width = THUMBNAIL_WIDTH;
     canvas.height = THUMBNAIL_HEIGHT;
-
-    const context = canvas.getContext('2d');
-    context.imageSmoothingQuality = 'high';
-    context.drawImage(source, 0, 0, THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT);
+    const thumbnailPixels = new ImageData(half, THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT);
+    canvas.getContext('2d').putImageData(thumbnailPixels, 0, 0);
 
     return new Promise((resolve) => canvas.toBlob(resolve, THUMBNAIL_TYPE, THUMBNAIL_QUALITY));
 }
 
-// The browser decodes a picked display BMP for its thumbnail; null when it cannot read it.
+// The browser decodes a picked display BMP (panel-sized, the device checked it) and reads its
+// pixels back for the thumbnail; null when it cannot read it.
 async function thumbnailFromFile(file) {
     try {
         const bitmap = await createImageBitmap(file);
-        const thumbnail = await makeThumbnail(bitmap);
+        const canvas = document.createElement('canvas');
+        canvas.width = PANEL_WIDTH;
+        canvas.height = PANEL_HEIGHT;
+        const context = canvas.getContext('2d');
+        context.drawImage(bitmap, 0, 0);
         bitmap.close();
-        return thumbnail;
+        return await makeThumbnail(context.getImageData(0, 0, PANEL_WIDTH, PANEL_HEIGHT));
     } catch (error) {
         return null;
     }

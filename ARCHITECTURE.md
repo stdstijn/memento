@@ -208,8 +208,8 @@ file makes the portal use the firmware defaults and logs why. The password is ne
 
 ### 3.4 Thumbnails
 
-- **What:** a JPEG of the dithered photo at 150 × 112 (a quarter of the panel), about 5 KB, at
-  most 32 KB. Only the portal's list uses it; the frame works without any.
+- **What:** a JPEG of the dithered photo at 300 × 224 (half the panel), about 15–25 KB, at most
+  32 KB. Only the portal's list uses it; the frame works without any.
 - **Path** derived from the id, so it costs no RAM per photo. The wake-time listing does not read
   `thumbs/`, and thumbnails are not part of the collection fingerprint or the state record.
 - **Made off the device:** by the page when a photo is uploaded, or by `tools/prepare_images` next
@@ -277,9 +277,10 @@ result, so it is exactly what the panel will show. Converted photos are named by
 base 36, so newer photos sort last. Photos can also be made on a PC with `tools/prepare_images` and
 uploaded or copied to the card.
 
-The page makes the thumbnail by drawing the dithered preview, or a picked display BMP decoded by the
-browser, at 150 × 112 and encoding it with `canvas.toBlob('image/jpeg', 0.7)`; it is uploaded only
-after its photo was stored. The list shows a placeholder per photo and then fetches the thumbnails
+The page makes the thumbnail from the dithered pixels, or a picked display BMP decoded by the
+browser, by averaging each 2 × 2 block itself (`averageHalf`; canvas scaling turns the dither into
+coloured noise) and encoding the 300 × 224 result with `canvas.toBlob('image/jpeg', 0.75)`; it is
+uploaded only after its photo was stored. The list shows a placeholder per photo and then fetches the thumbnails
 one after another, because the server handles one request at a time; a newer list stops an older
 queue.
 

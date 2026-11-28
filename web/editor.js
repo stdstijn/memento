@@ -118,8 +118,9 @@ async function uploadConverted() {
     const id = nextPhotoId();
     const file = new File([encodeDisplayBmp(convertedIndices)], id + '.bmp', { type: 'image/bmp' });
     const row = addUploadRow(convertedUploads, convertedName + ' as ' + id);
-    // Made first: the preview still shows this conversion, but may change during the upload.
-    const thumbnail = await makeThumbnail(preview);
+    // Made first: the pixels are this conversion's, but a new conversion may replace them during
+    // the upload.
+    const thumbnail = await makeThumbnail(convertedPixels);
 
     const uploaded = await uploadFile(file, row.progress, row.result);
     if (uploaded) {
