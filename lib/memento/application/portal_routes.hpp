@@ -2,6 +2,7 @@
 
 #include "battery_monitor.hpp"
 #include "captive_portal.hpp"
+#include "error_policy.hpp"
 #include "image_collection.hpp"
 #include "image_directory.hpp"
 #include "power_manager.hpp"
@@ -27,7 +28,8 @@ public:
         StateStore& state_store,
         SDCardManager& sd_card_manager,
         BatteryMonitor& battery_monitor,
-        PowerManager& power_manager);
+        PowerManager& power_manager,
+        const FrameProblem& earlier_problem);
 
     void register_routes();
 
@@ -58,6 +60,7 @@ private:
     SDCardManager& sd_card_manager;
     BatteryMonitor& battery_monitor;
     PowerManager& power_manager;
+    const FrameProblem& earlier_problem;
 
     UploadRoute upload_route;
 };

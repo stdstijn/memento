@@ -71,6 +71,9 @@ private:
     ImageManager image_manager;
     CaptivePortal captive_portal;
     BatteryMonitor battery_monitor;
+
+    // The problem an earlier wake recorded, as the portal shows it.
+    FrameProblem earlier_problem;
     PortalRoutes portal_routes;
 
     WakeReason wake_reason;

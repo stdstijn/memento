@@ -1,4 +1,5 @@
 const status = document.getElementById('status');
+const problem = document.getElementById('problem');
 const message = document.getElementById('message');
 const list = document.getElementById('images');
 const picker = document.getElementById('picker');
@@ -74,6 +75,8 @@ function load() {
                 info.shown + ' shown this round, ' +
                 'battery ' + info.battery_mv + ' mV, ' +
                 describeFreeSpace(info.sd_free_bytes) + '.';
+            problem.hidden = info.last_problem === null;
+            problem.textContent = 'Last problem: ' + info.last_problem;
         })
         .catch((error) => {
             status.textContent = 'Status could not be loaded (' + error.message + ').';

@@ -6,6 +6,7 @@
 
 #include <Arduino.h>
 #include <etl/array.h>
+#include <etl/span.h>
 #include <etl/string.h>
 #include <etl/string_view.h>
 #include <uri/UriBraces.h>
@@ -35,10 +36,12 @@ constexpr char no_store[] = "no-store";
 // One TCP segment (CONFIG_LWIP_TCP_MSS), so each write fills a segment.
 constexpr std::size_t image_send_chunk_size = 1436;
 
-// Six numbers of at most 20 digits each plus their names.
+// Six numbers of at most 20 digits each, the problem line and their names.
 constexpr std::size_t status_capacity = 256;
 // The 20 digits of the largest 64-bit number and the terminator.
 constexpr std::size_t free_bytes_text_capacity = 21;
+// A panel message line of at most 32 characters, two quotes and the terminator.
+constexpr std::size_t last_problem_text_capacity = 35;
 
 // Near one TCP segment, so a full list goes out in a few writes instead of one per id.
 constexpr std::size_t image_list_chunk_capacity = 1400;
@@ -54,7 +57,8 @@ PortalRoutes::PortalRoutes(
     StateStore& state_store,
     SDCardManager& sd_card_manager,
     BatteryMonitor& battery_monitor,
-    PowerManager& power_manager)
+    PowerManager& power_manager,
+    const FrameProblem& earlier_problem)
     : captive_portal(captive_portal),
       image_collection(image_collection),
       image_directory(image_directory),
@@ -62,6 +66,7 @@ PortalRoutes::PortalRoutes(
       sd_card_manager(sd_card_manager),
       battery_monitor(battery_monitor),
       power_manager(power_manager),
+      earlier_problem(earlier_problem),
       upload_route(captive_portal, image_collection, state_store, sd_card_manager, power_manager)
 {
 }
@@ -128,18 +133,31 @@ void PortalRoutes::serve_status()
             static_cast<unsigned long long>(*free_bytes));
     }
 
+    // The first line of the panel message, in quotes, or null when there is no problem.
+    char last_problem_text[last_problem_text_capacity] = "null";
+    const etl::span<const char* const> problem_message = problem_lines(earlier_problem);
+    if (!problem_message.empty())
+    {
+        std::snprintf(
+            last_problem_text,
+            sizeof(last_problem_text),
+            "\"%s\"",
+            problem_message.front());
+    }
+
     char status[status_capacity];
     const int length = std::snprintf(
         status,
         sizeof(status),
         "{\"count\":%u,\"max\":%u,\"shown\":%u,\"interval_seconds\":%u,"
-        "\"battery_mv\":%u,\"sd_free_bytes\":%s}",
+        "\"battery_mv\":%u,\"sd_free_bytes\":%s,\"last_problem\":%s}",
         static_cast<unsigned>(image_collection.count()),
         static_cast<unsigned>(max_images),
         static_cast<unsigned>(state.shown_images.count()),
         static_cast<unsigned>(state.interval_seconds),
         static_cast<unsigned>(battery_monitor.read_voltage_mv()),
-        free_bytes_text);
+        free_bytes_text,
+        last_problem_text);
 
     if (length < 0 || static_cast<std::size_t>(length) >= sizeof(status))
     {

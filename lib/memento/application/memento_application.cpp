@@ -74,6 +74,7 @@ MementoApplication::MementoApplication()
       image_directory(sd_card_manager, image_collection),
       image_manager(image_collection, display, sd_card_manager),
       battery_monitor(inkplate),
+      earlier_problem(FrameProblem::None),
       portal_routes(
           captive_portal,
           image_collection,
@@ -81,7 +82,8 @@ MementoApplication::MementoApplication()
           state_store,
           sd_card_manager,
           battery_monitor,
-          power_manager),
+          power_manager,
+          earlier_problem),
       wake_reason(WakeReason::Unknown),
       button_action(ButtonAction::None),
       application_mode(ApplicationMode::SleepOnly),
@@ -367,6 +369,8 @@ void MementoApplication::run_portal()
     {
         clear_recorded_problem();
     }
+
+    earlier_problem = recorded_problem.problem;
 
     portal_routes.register_routes();
     log_heap("portal started");
