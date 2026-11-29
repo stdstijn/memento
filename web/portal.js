@@ -259,18 +259,18 @@ function describeDrift(seconds) {
 // clock minus the phone, so negative is behind).
 function describeClock(answer) {
     if (!answer.was_set) {
-        return 'Set from this phone (it was not set)';
+        return 'Set (was unset)';
     }
     if (answer.offset_seconds === 0) {
-        return 'Set from this phone (it was right)';
+        return 'Set (equal)';
     }
 
     const drift = describeDrift(Math.abs(answer.offset_seconds));
     if (answer.offset_seconds < 0) {
-        return 'Set from this phone (it was ' + drift + ' behind)';
+        return 'Set (' + drift + ' behind)';
     }
 
-    return 'Set from this phone (it was ' + drift + ' ahead)';
+    return 'Set (' + drift + ' ahead)';
 }
 
 // Sent when the page opens, before the list, so each portal open sets the clock; its drift shows
