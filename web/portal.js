@@ -1113,16 +1113,18 @@ function addUploadRow(rows, label) {
     return { head, progress, result };
 }
 
-// Adds "See it" to an upload row: it opens the photo's sheet on the Photos tab.
+// Adds "See it" to an upload row: it opens the photo's sheet over the Add tab, so closing it
+// returns to the rows. A photo deleted since then takes its link away when tapped.
 function offerSeeIt(row, id) {
     const link = document.createElement('button');
     link.className = 'text-link';
     link.textContent = 'See it';
     link.addEventListener('click', () => {
         const item = list.querySelector('[data-id="' + id + '"]');
-        showView('view-photos');
         if (item) {
             openSheet(item);
+        } else {
+            link.remove();
         }
     });
     row.head.append(link);
