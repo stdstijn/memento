@@ -135,8 +135,18 @@
           </div>
         </div>
         <div id="sheet-actions" class="sheet-buttons">
-          <button id="sheet-next">Show next</button>
+          <div id="sheet-show-row" class="button-row">
+            <button id="sheet-show">Show now</button>
+            <button id="sheet-next" class="secondary">Show next</button>
+          </div>
           <button id="sheet-delete" class="danger">Delete</button>
+        </div>
+        <div id="sheet-show-confirm" class="confirm" hidden>
+          <span id="sheet-show-question"></span>
+          <div class="button-row">
+            <button id="sheet-show-cancel" class="secondary">Not now</button>
+            <button id="sheet-show-go">Show now</button>
+          </div>
         </div>
         <div id="sheet-confirm" class="confirm" hidden>
           <span>Delete this photo from the frame? This can't be undone.</span>
@@ -152,8 +162,9 @@
 
     <div id="finished" class="finished" hidden>
       <canvas id="finished-picture" width="600" height="448"></canvas>
-      <h2>Goodnight</h2>
-      <p>The frame is going to sleep. Hold its button for 3 seconds to open this page again.</p>
+      <h2 id="finished-title">Goodnight</h2>
+      <p id="finished-text">The frame is going to sleep. Hold its button for 3 seconds to open this
+        page again.</p>
     </div>
 
     <nav class="tabs">

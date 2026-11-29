@@ -26,6 +26,10 @@ const onFrameAdded = document.getElementById('on-frame-added');
 const sheetActions = document.getElementById('sheet-actions');
 const sheetConfirm = document.getElementById('sheet-confirm');
 const sheetNext = document.getElementById('sheet-next');
+const sheetShowRow = document.getElementById('sheet-show-row');
+const sheetShow = document.getElementById('sheet-show');
+const sheetShowConfirm = document.getElementById('sheet-show-confirm');
+const sheetShowQuestion = document.getElementById('sheet-show-question');
 const toast = document.getElementById('toast');
 const header = document.querySelector('header');
 const headerCount = document.getElementById('header-count');
@@ -34,6 +38,8 @@ const infoTab = document.querySelector('.tab[data-view="view-info"]');
 const finishButton = document.getElementById('finish');
 const finishedScreen = document.getElementById('finished');
 const finishedPicture = document.getElementById('finished-picture');
+const finishedTitle = document.getElementById('finished-title');
+const finishedText = document.getElementById('finished-text');
 
 // Converted photo ids are 8 base-36 digits; earlier times are not from this portal.
 const TIME_ID_LENGTH = 8;
@@ -592,10 +598,10 @@ function openSheet(item) {
         const position = Array.from(list.children).indexOf(item) + 1;
         sheetCurrent.textContent = 'Photo ' + position + ' of ' + list.children.length;
     }
-    // The photo on the frame needs no pick; a picked one offers to undo it.
-    sheetNext.hidden = isCurrent;
+    // The photo on the frame needs no pick and showing it again would only redraw it; a picked
+    // one offers to undo the pick.
+    sheetShowRow.hidden = isCurrent;
     sheetNext.disabled = false;
-    sheetNext.classList.toggle('secondary', isNext);
     if (isNext) {
         sheetNext.textContent = "Don't show next";
     } else {
@@ -603,6 +609,7 @@ function openSheet(item) {
     }
     sheetActions.hidden = false;
     sheetConfirm.hidden = true;
+    sheetShowConfirm.hidden = true;
     drawPicture(sheetPicture, item.querySelector('.thumbnail'));
 
     sheet.showModal();
@@ -640,6 +647,44 @@ async function toggleNext() {
         showToast('Back to the shuffle');
     }
     frameStatus.next = nextId;
+}
+
+// Show now ends the portal, so it asks first; it also says when it replaces another photo's pick.
+function askShowNow() {
+    let question = 'Show this photo now? The frame changes in about 30 seconds, then sleeps; ' +
+        'this page closes.';
+    if (nextId !== null && nextId !== sheetId) {
+        question += ' This replaces the photo picked to show next.';
+    }
+    sheetShowQuestion.textContent = question;
+    sheetActions.hidden = true;
+    sheetShowConfirm.hidden = false;
+}
+
+// The frame saves the photo as the next pick and ends the session, then shows it before it
+// sleeps. A lost connection counts as done, as after Done.
+async function showNow() {
+    const id = sheetId;
+    sheetShowConfirm.hidden = true;
+    try {
+        const response = await fetch('/api/show', { method: 'POST', body: id });
+        if (!response.ok) {
+            sheetActions.hidden = false;
+            showToast('The photo could not be shown (' + response.status + ')');
+            return;
+        }
+    } catch (error) {
+        // Expected when Wi-Fi went off before the answer arrived.
+    }
+
+    sheet.close();
+    finishedPicture.hidden = false;
+    showFinishedScreen(
+        sheetPicture,
+        'Showing it now',
+        'The frame changes to this photo in about 30 seconds, then goes to sleep. Hold its ' +
+            'button for 3 seconds to open this page again.'
+    );
 }
 
 // The caption line: the caption with its pencil, or "Add a caption". Hidden until the caption is
@@ -1143,15 +1188,26 @@ async function finishSession() {
         // Expected when Wi-Fi went off before the answer arrived.
     }
 
-    clearPictureQueue();
-
     // The photo on the frame, copied from the top of the gallery; left out when there is none.
     finishedPicture.hidden = onFrame.hidden;
-    if (onFramePicture.classList.contains('empty')) {
+    showFinishedScreen(
+        onFramePicture,
+        'Goodnight',
+        'The frame is going to sleep. Hold its button for 3 seconds to open this page again.'
+    );
+}
+
+// The last screen once the session has ended, with a copy of the picture the frame shows.
+function showFinishedScreen(picture, title, text) {
+    clearPictureQueue();
+
+    if (picture.classList.contains('empty')) {
         drawPicture(finishedPicture, null);
     } else {
-        drawPicture(finishedPicture, onFramePicture);
+        drawPicture(finishedPicture, picture);
     }
+    finishedTitle.textContent = title;
+    finishedText.textContent = text;
     document.body.classList.add('finishing');
     finishedScreen.hidden = false;
 
@@ -1210,6 +1266,12 @@ document.getElementById('sheet-delete').addEventListener('click', () => {
     sheetConfirm.hidden = false;
 });
 document.getElementById('sheet-cancel').addEventListener('click', () => sheet.close());
+sheetShow.addEventListener('click', askShowNow);
+document.getElementById('sheet-show-go').addEventListener('click', showNow);
+document.getElementById('sheet-show-cancel').addEventListener('click', () => {
+    sheetShowConfirm.hidden = true;
+    sheetActions.hidden = false;
+});
 document.getElementById('sheet-confirm-delete').addEventListener('click', confirmDelete);
 document.getElementById('sheet-close').addEventListener('click', () => sheet.close());
 
