@@ -173,26 +173,29 @@ the first thumbnail upload and the caption folder at the first caption. Deleting
 
 ### 3.2 The state record
 
-One 196-byte record, written alternately to two slots; integers are little-endian. The table is
+One 244-byte record, written alternately to two slots; integers are little-endian. The table is
 also in `state_codec.hpp`.
 
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 4 | magic `0x4D454D4F` |
-| 4 | 2 | version (currently 7) |
+| 4 | 2 | version (currently 8) |
 | 6 | 2 | reserved (zero) |
 | 8 | 4 | sequence number |
 | 12 | 4 | interval seconds (0 means the 6 h default) |
 | 16 | 1 | low-battery hold (stored for the not yet implemented battery policy) |
-| 17 | 3 | reserved |
+| 17 | 1 | quiet hours start (local hour, 0 to 23) |
+| 18 | 1 | quiet hours end (equal to the start for none) |
+| 19 | 1 | reserved |
 | 20 | 17 | current image id (NUL terminated) |
 | 37 | 3 | reserved |
 | 40 | 17 | next image id (NUL terminated; empty when none was picked) |
 | 57 | 3 | reserved |
 | 60 | 125 | shown images: one bit per sorted photo index |
 | 185 | 3 | reserved |
-| 188 | 4 | collection fingerprint |
-| 192 | 4 | CRC-32 of bytes 0 to 191 |
+| 188 | 48 | time-zone rule (POSIX `TZ`, NUL terminated; empty when unknown) |
+| 236 | 4 | collection fingerprint |
+| 240 | 4 | CRC-32 of bytes 0 to 239 |
 
 - **Fingerprint:** a CRC-32 of the sorted ids. Progress refers to photos by sorted index, so on a
   mismatch (a file added or removed on a PC) the round restarts once. The portal updates the bits and

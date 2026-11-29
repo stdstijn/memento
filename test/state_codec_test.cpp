@@ -86,19 +86,22 @@ void test_state_codec_round_trips_and_uses_documented_layout()
     original.sequence_number = 0x12345678U;
     original.collection_fingerprint = 0x89ABCDEFU;
     original.low_battery_hold = true;
+    original.quiet_start_hour = 22;
+    original.quiet_end_hour = 7;
+    original.time_zone_rule = "STD-1DST,M3.5.0,M10.5.0/3";
     original.shown_images.set(0);
     original.shown_images.set(7);
 
     const memento::EncodedState encoded = memento::encode_state(original);
 
-    TEST_ASSERT_EQUAL_UINT32(196, encoded.size());
+    TEST_ASSERT_EQUAL_UINT32(244, encoded.size());
 
     TEST_ASSERT_EQUAL_UINT8(0x4F, encoded[0]);
     TEST_ASSERT_EQUAL_UINT8(0x4D, encoded[1]);
     TEST_ASSERT_EQUAL_UINT8(0x45, encoded[2]);
     TEST_ASSERT_EQUAL_UINT8(0x4D, encoded[3]);
 
-    TEST_ASSERT_EQUAL_UINT8(7, encoded[4]);
+    TEST_ASSERT_EQUAL_UINT8(8, encoded[4]);
     TEST_ASSERT_EQUAL_UINT8(0, encoded[5]);
 
     TEST_ASSERT_EQUAL_UINT8(0x78, encoded[8]);
@@ -110,18 +113,23 @@ void test_state_codec_round_trips_and_uses_documented_layout()
     TEST_ASSERT_EQUAL_UINT8(0x30, encoded[13]);
 
     TEST_ASSERT_EQUAL_UINT8(1, encoded[16]);
+    TEST_ASSERT_EQUAL_UINT8(22, encoded[17]);
+    TEST_ASSERT_EQUAL_UINT8(7, encoded[18]);
     TEST_ASSERT_EQUAL_UINT8('h', encoded[20]);
     TEST_ASSERT_EQUAL_UINT8('g', encoded[40]);
     TEST_ASSERT_EQUAL_UINT8(0, encoded[49]);
     TEST_ASSERT_EQUAL_UINT8(0x81, encoded[60]);
 
-    TEST_ASSERT_EQUAL_UINT8(0xEF, encoded[188]);
-    TEST_ASSERT_EQUAL_UINT8(0xCD, encoded[189]);
-    TEST_ASSERT_EQUAL_UINT8(0xAB, encoded[190]);
-    TEST_ASSERT_EQUAL_UINT8(0x89, encoded[191]);
+    TEST_ASSERT_EQUAL_UINT8('S', encoded[188]);
+    TEST_ASSERT_EQUAL_UINT8(0, encoded[213]);
+
+    TEST_ASSERT_EQUAL_UINT8(0xEF, encoded[236]);
+    TEST_ASSERT_EQUAL_UINT8(0xCD, encoded[237]);
+    TEST_ASSERT_EQUAL_UINT8(0xAB, encoded[238]);
+    TEST_ASSERT_EQUAL_UINT8(0x89, encoded[239]);
 
     TEST_ASSERT_EQUAL_UINT32(
-        calculate_standard_crc32(encoded.data(), 192),
+        calculate_standard_crc32(encoded.data(), 240),
         get_stored_checksum(encoded));
 
     const auto decoded = memento::decode_state(encoded);
@@ -133,6 +141,9 @@ void test_state_codec_round_trips_and_uses_documented_layout()
     TEST_ASSERT_EQUAL_UINT32(original.sequence_number, decoded->sequence_number);
     TEST_ASSERT_EQUAL_UINT32(original.collection_fingerprint, decoded->collection_fingerprint);
     TEST_ASSERT_EQUAL(original.low_battery_hold, decoded->low_battery_hold);
+    TEST_ASSERT_EQUAL_UINT8(original.quiet_start_hour, decoded->quiet_start_hour);
+    TEST_ASSERT_EQUAL_UINT8(original.quiet_end_hour, decoded->quiet_end_hour);
+    TEST_ASSERT_EQUAL_STRING(original.time_zone_rule.c_str(), decoded->time_zone_rule.c_str());
     TEST_ASSERT_TRUE(original.shown_images == decoded->shown_images);
 }
 
@@ -173,6 +184,7 @@ void test_state_codec_round_trips_empty_and_maximum_length_ids()
     TEST_ASSERT_TRUE(decoded_empty.has_value());
     TEST_ASSERT_TRUE(decoded_empty->current_image_id.empty());
     TEST_ASSERT_TRUE(decoded_empty->next_image_id.empty());
+    TEST_ASSERT_TRUE(decoded_empty->time_zone_rule.empty());
 
     memento::FrameState maximum_id_state;
 
@@ -180,6 +192,10 @@ void test_state_codec_round_trips_empty_and_maximum_length_ids()
     {
         maximum_id_state.current_image_id.push_back('x');
         maximum_id_state.next_image_id.push_back('y');
+    }
+    for (std::size_t index = 0; index < memento::max_time_zone_rule_length; ++index)
+    {
+        maximum_id_state.time_zone_rule.push_back('z');
     }
 
     const auto decoded_maximum = memento::decode_state(memento::encode_state(maximum_id_state));
@@ -195,6 +211,9 @@ void test_state_codec_round_trips_empty_and_maximum_length_ids()
     TEST_ASSERT_EQUAL_STRING(
         maximum_id_state.next_image_id.c_str(),
         decoded_maximum->next_image_id.c_str());
+    TEST_ASSERT_EQUAL_STRING(
+        maximum_id_state.time_zone_rule.c_str(),
+        decoded_maximum->time_zone_rule.c_str());
 }
 
 void test_state_codec_rejects_invalid_records()
@@ -211,9 +230,9 @@ void test_state_codec_rejects_invalid_records()
     rewrite_checksum(old_version);
     TEST_ASSERT_TRUE(has_decode_error(old_version, "UnsupportedVersion"));
 
-    // A version 6 record (before next_image_id) resets to defaults like any older one.
+    // A version 7 record (before the quiet hours) resets to defaults like any older one.
     auto previous_version = valid;
-    previous_version[4] = 6;
+    previous_version[4] = 7;
     rewrite_checksum(previous_version);
     TEST_ASSERT_TRUE(has_decode_error(previous_version, "UnsupportedVersion"));
 
@@ -231,10 +250,20 @@ void test_state_codec_rejects_invalid_records()
     rewrite_checksum(invalid_reserved_after_version);
     TEST_ASSERT_TRUE(has_decode_error(invalid_reserved_after_version, "InvalidField"));
 
-    auto invalid_reserved_after_battery_hold = valid;
-    invalid_reserved_after_battery_hold[19] = 1;
-    rewrite_checksum(invalid_reserved_after_battery_hold);
-    TEST_ASSERT_TRUE(has_decode_error(invalid_reserved_after_battery_hold, "InvalidField"));
+    auto invalid_quiet_start = valid;
+    invalid_quiet_start[17] = 24;
+    rewrite_checksum(invalid_quiet_start);
+    TEST_ASSERT_TRUE(has_decode_error(invalid_quiet_start, "InvalidField"));
+
+    auto invalid_quiet_end = valid;
+    invalid_quiet_end[18] = 24;
+    rewrite_checksum(invalid_quiet_end);
+    TEST_ASSERT_TRUE(has_decode_error(invalid_quiet_end, "InvalidField"));
+
+    auto invalid_reserved_after_quiet_hours = valid;
+    invalid_reserved_after_quiet_hours[19] = 1;
+    rewrite_checksum(invalid_reserved_after_quiet_hours);
+    TEST_ASSERT_TRUE(has_decode_error(invalid_reserved_after_quiet_hours, "InvalidField"));
 
     auto invalid_reserved_after_image_id = valid;
     invalid_reserved_after_image_id[37] = 1;
@@ -271,6 +300,11 @@ void test_state_codec_rejects_invalid_records()
     }
     rewrite_checksum(unterminated_next_image_id);
     TEST_ASSERT_TRUE(has_decode_error(unterminated_next_image_id, "InvalidField"));
+
+    auto unterminated_time_zone_rule = valid;
+    unterminated_time_zone_rule[235] = 'x';
+    rewrite_checksum(unterminated_time_zone_rule);
+    TEST_ASSERT_TRUE(has_decode_error(unterminated_time_zone_rule, "InvalidField"));
 }
 
 void test_state_codec_accepts_nonzero_padding_before_final_nul()

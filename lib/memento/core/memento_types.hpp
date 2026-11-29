@@ -17,6 +17,11 @@ inline constexpr std::size_t max_images = 1000;
 
 using ImageId = etl::string<max_image_id_length>;
 
+// A POSIX TZ rule such as "STD-1DST,M3.5.0,M10.5.0/3", written by the portal page.
+inline constexpr std::size_t max_time_zone_rule_length = 47;
+
+using TimeZoneRule = etl::string<max_time_zone_rule_length>;
+
 using ShownImages = etl::bitset<max_images>;
 
 struct FrameState
@@ -33,6 +38,12 @@ struct FrameState
     std::uint32_t collection_fingerprint = 0;
 
     bool low_battery_hold = false;
+
+    // Local hours without a new photo, from start up to end; equal hours mean none.
+    std::uint8_t quiet_start_hour = 0;
+    std::uint8_t quiet_end_hour = 0;
+    // The rule that turns the RTC's UTC into local time for the quiet hours; empty when unknown.
+    TimeZoneRule time_zone_rule;
 };
 
 struct WakeReason

@@ -15,34 +15,38 @@ namespace memento
 /**
  * On-disk state record (mirrored field by field by StoredState in state_codec.cpp).
  * Multi-byte integers are little-endian; CRC-32/ISO-HDLC
- * (poly 0x04C11DB7, init/xorout 0xFFFFFFFF, reflected input/output) covers bytes [0, 192).
+ * (poly 0x04C11DB7, init/xorout 0xFFFFFFFF, reflected input/output) covers bytes [0, 240).
  *
  * Offset  Size  Field                   Encoding
  *      0     4  magic                   u32 0x4D454D4F, stored as bytes 4F 4D 45 4D
- *      4     2  version                 u16, currently 7
+ *      4     2  version                 u16, currently 8
  *      6     2  reserved                zero
  *      8     4  sequence_number         u32
  *     12     4  interval_seconds        u32
  *     16     1  low_battery_hold        u8, 0 or 1
- *     17     3  reserved                zero
+ *     17     1  quiet_start_hour        u8, 0 to 23
+ *     18     1  quiet_end_hour          u8, 0 to 23; equal to the start for no quiet hours
+ *     19     1  reserved                zero
  *     20    17  current_image_id        ASCII, NUL terminated and zero padded
  *     37     3  reserved                zero
  *     40    17  next_image_id           ASCII, NUL terminated and zero padded; empty for none
  *     57     3  reserved                zero
  *     60   125  shown_images            bit i is byte i/8, bit i%8 (least-significant bit first)
  *    185     3  reserved                zero
- *    188     4  collection_fingerprint  CRC-32 of byte 1, then each ID and a NUL
- *    192     4  checksum                CRC-32 of bytes [0, 192), little-endian
- *    196       End of record
+ *    188    48  time_zone_rule          ASCII POSIX TZ rule, NUL terminated and zero padded
+ *    236     4  collection_fingerprint  CRC-32 of byte 1, then each ID and a NUL
+ *    240     4  checksum                CRC-32 of bytes [0, 240), little-endian
+ *    244       End of record
  *
- * Decoder requires zero reserved fields, a 0/1 flag, and a NUL in the final byte of each ID.
+ * Decoder requires zero reserved fields, a 0/1 flag, quiet hours below 24, and a NUL in the
+ * final byte of each ID and of the rule.
  * Nonzero bytes after an earlier NUL are ignored. Older state versions reset to defaults.
  */
 
 inline constexpr std::uint32_t state_magic = 0x4D454D4F; // "MEMO"
-inline constexpr std::uint16_t state_version = 7;
+inline constexpr std::uint16_t state_version = 8;
 
-inline constexpr std::size_t encoded_state_size = 196;
+inline constexpr std::size_t encoded_state_size = 244;
 
 using EncodedState = etl::array<std::uint8_t, encoded_state_size>;
 
