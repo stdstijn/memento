@@ -50,7 +50,7 @@ const DAY_MILLISECONDS = 24 * 60 * 60 * 1000;
 const TOAST_MILLISECONDS = 3000;
 // Between the colour band and the toast (portal.css keeps the same gap at the top of the screen).
 const TOAST_GAP = 14;
-// The exit screen's refresh (portal.css); the app stays under it until then, fading out.
+// The exit screen's fade-in (portal.css); the app stays hidden under the paper until then.
 const REFRESH_MILLISECONDS = 1000;
 
 // Rough levels for a single lithium cell, not measured on this frame's battery.
@@ -1261,7 +1261,6 @@ function showFinishedScreen(picture, title, text) {
     }
     finishedTitle.textContent = title;
     finishedText.textContent = text;
-    document.body.classList.add('finishing');
     finishedScreen.hidden = false;
 
     setTimeout(() => {

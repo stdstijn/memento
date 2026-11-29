@@ -1098,10 +1098,9 @@ input[type="range"] {
 }
 
 /* The exit screen, shown over the app after Done or Show now: the picture the frame shows, one
-   line saying what the frame does, and a hint. It opens like an e-ink refresh in two passes with
-   short fades: ink, then the old page and the exit screen at half each, ink again, then the exit
-   screen in full. portal.js hides the app once the refresh is over. None of this with reduced
-   motion (the rule at the end): the exit screen then covers the app at once. */
+   line saying what the frame does, and a hint. The page fades to paper, then the picture and text
+   fade in twice, like the panel's soft refresh. portal.js hides the app once that is over. None of
+   this with reduced motion (the rule at the end): the exit screen then covers the app at once. */
 
 .finished {
     display: grid;
@@ -1115,13 +1114,7 @@ input[type="range"] {
     padding: 30px;
     background: var(--app);
     text-align: center;
-    animation: panel-refresh 1s ease-in-out;
-}
-
-.finishing header,
-.finishing main,
-.finishing .tabs {
-    animation: refresh-fade-out 1s ease-in-out both;
+    animation: fade-to-paper 0.25s ease-out;
 }
 
 .finished > * {
@@ -1169,51 +1162,14 @@ input[type="range"] {
     }
 }
 
-/* Stops shared by the three refresh animations: ink at 12-25 % and 67-75 %, half and half at
-   37-55 %, the exit screen alone from 90 %. */
-@keyframes panel-refresh {
-    0% {
+/* The paper covers the app in the first quarter, before the picture and text first appear. */
+@keyframes fade-to-paper {
+    from {
         background: transparent;
-    }
-
-    12%,
-    25% {
-        background: var(--ink);
-    }
-
-    37%,
-    55% {
-        background: transparent;
-    }
-
-    67%,
-    75% {
-        background: var(--ink);
-    }
-
-    90%,
-    100% {
-        background: var(--app);
     }
 }
 
-@keyframes refresh-fade-out {
-    0%,
-    12% {
-        opacity: 1;
-    }
-
-    25%,
-    55% {
-        opacity: 0.5;
-    }
-
-    67%,
-    100% {
-        opacity: 0;
-    }
-}
-
+/* The picture and text fade in twice: half, out again, then in full. */
 @keyframes refresh-reveal {
     0%,
     25% {
