@@ -63,6 +63,8 @@ private:
 
     // Clears the picked photo (DELETE /api/next), so the next cycle draws from the shuffle.
     void clear_next_image();
+    void show_image();
+    [[nodiscard]] bool save_next_image(etl::string_view id);
 
     // Sends the photo's caption as UTF-8 text (GET /captions/<id>.txt), or 404 when the photo
     // or its caption is missing.

@@ -145,6 +145,7 @@ void PortalRoutes::register_routes()
     captive_portal.on("/api/quiet", HTTP_POST, [this]() { set_quiet_hours(); });
     captive_portal.on("/api/next", HTTP_POST, [this]() { pick_next_image(); });
     captive_portal.on("/api/next", HTTP_DELETE, [this]() { clear_next_image(); });
+    captive_portal.on("/api/show", HTTP_POST, [this]() { show_image(); });
 
     // The library calls the upload callbacks for raw bodies too; the upload routes tell them apart
     // by Content-Type. If-None-Match lets a cached picture be answered 304. collectHeaders()
@@ -306,19 +307,57 @@ void PortalRoutes::pick_next_image()
 {
     WebServer& server = captive_portal.web_server();
     const String body = server.arg(plain_body_argument);
-    const etl::string_view id(body.c_str(), body.length());
+
+    if (!save_next_image(etl::string_view(body.c_str(), body.length())))
+    {
+        return;
+    }
+
+    server.sendHeader(cache_control_header, no_store);
+    server.send(http_ok, text_content_type, "saved");
+
+    ESP_LOGI(tag, "next photo picked: %s", body.c_str());
+}
+
+// Show now: the photo becomes the Show next pick, and the session ends so that the cycle after it
+// takes the pick at once. It replaces a pick of another photo.
+void PortalRoutes::show_image()
+{
+    WebServer& server = captive_portal.web_server();
+    const String body = server.arg(plain_body_argument);
+
+    if (!save_next_image(etl::string_view(body.c_str(), body.length())))
+    {
+        return;
+    }
+
+    server.sendHeader(cache_control_header, no_store);
+    server.send(http_ok, text_content_type, "showing");
+    requested_finish = FinishRequest::ShowPhoto;
+
+    ESP_LOGI(tag, "show photo requested: %s", body.c_str());
+}
+
+// Saves an existing photo as the Show next pick; on failure it answers the request itself.
+bool PortalRoutes::save_next_image(etl::string_view id)
+{
+    WebServer& server = captive_portal.web_server();
 
     if (!is_valid_image_id(id))
     {
         ESP_LOGW(tag, "next photo not picked: invalid id");
         server.send(http_bad_request, text_content_type, "invalid photo id");
-        return;
+        return false;
     }
     if (!image_collection.contains(id))
     {
-        ESP_LOGW(tag, "next photo not picked: %s not found", body.c_str());
+        ESP_LOGW(
+            tag,
+            "next photo not picked: %.*s not found",
+            static_cast<int>(id.size()),
+            id.data());
         server.send(http_not_found, text_content_type, "photo not found");
-        return;
+        return false;
     }
 
     FrameState state = state_store.load();
@@ -328,13 +367,10 @@ void PortalRoutes::pick_next_image()
     {
         ESP_LOGE(tag, "next photo not saved");
         server.send(http_internal_error, text_content_type, "next photo not saved");
-        return;
+        return false;
     }
 
-    server.sendHeader(cache_control_header, no_store);
-    server.send(http_ok, text_content_type, "saved");
-
-    ESP_LOGI(tag, "next photo picked: %s", body.c_str());
+    return true;
 }
 
 void PortalRoutes::clear_next_image()

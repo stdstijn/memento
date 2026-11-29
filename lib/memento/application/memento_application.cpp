@@ -505,6 +505,25 @@ void MementoApplication::run_portal()
 
     // The page may have changed the interval; the sleep after the portal uses the saved one.
     load_frame_state();
+
+    if (portal_routes.finish_request() == FinishRequest::ShowPhoto)
+    {
+        run_cycle_after_portal();
+    }
+}
+
+// Show now: the page saved the photo as the Show next pick, so a normal cycle shows it. The
+// watchdog armed at wake was fed by the portal loop; one more feed gives the cycle its full time.
+void MementoApplication::run_cycle_after_portal()
+{
+    if (!power_manager.feed_watchdog())
+    {
+        ESP_LOGE(tag, "cycle after portal skipped: watchdog not fed");
+        return;
+    }
+
+    ESP_LOGI(tag, "running cycle after portal");
+    run_cycle();
 }
 
 void MementoApplication::record_problem(FrameProblem occurred)

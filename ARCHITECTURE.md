@@ -122,7 +122,7 @@ default without touching the card, because after a reset the card may be what hu
 |---|---|---|
 | Cycle watchdog | any hang in a wake | the ESP-IDF task watchdog, armed in `setup()` for 120 s with panic; the portal loop and the upload and photo routes feed it; a reset becomes a sleep-only wake |
 | Restart backstop | a portal loop that hangs | a one-shot timer of 35 min started before the portal; it restarts the chip |
-| Session limits | a portal left open | ends after 10 min without a request, 30 min in total, a button press, or Done on the page |
+| Session limits | a portal left open | ends after 10 min without a request, 30 min in total, a button press, Done or Show now on the page |
 | Release waits | a stuck button | 10 s at portal start; 60 s at sleep, then only the timer wake is armed |
 | One sleep function | a path that forgets to sleep | `go_to_sleep` is the only caller of deep sleep |
 
@@ -289,6 +289,7 @@ The page and its scripts are embedded in the firmware; photo conversion happens 
 | `POST /api/quiet` | saves the quiet hours: `off`, or the start hour, end hour and POSIX time-zone rule separated by spaces (`22 7 STD-1DST,M3.5.0,M10.5.0/3`; hours below 24 and different, a rule of 1 to 47 characters from letters, digits and `+-:,./<>`; anything else is 400); answers `saved` |
 | `POST /api/next` | picks the photo the next cycle shows (its id as plain text; 400 for an invalid id, 404 when it is not on the card); answers `saved` |
 | `DELETE /api/next` | clears the picked photo; answers `cleared` |
+| `POST /api/show` | Show now: saves the photo as the pick like `POST /api/next` (replacing another pick; same errors), answers `showing`, then ends the session; the frame runs a normal cycle with it before it sleeps |
 | anything else | 302 redirect to the page |
 
 Thumbnails and previews carry `Cache-Control: private, max-age=2592000` and an `ETag` of the file
@@ -349,8 +350,11 @@ preview is kept for the session. A newer list drops the waiting thumbnails of an
 
 ### 4.5 Session limits
 
-A session ends on the first of: a button press, Done on the page (`POST /api/finish`), 30 min after
-the start, or 10 min without an HTTP request. The finish route answers first; Wi-Fi then goes off,
+A session ends on the first of: a button press, Done on the page (`POST /api/finish`), Show now
+(`POST /api/show`), 30 min after the start, or 10 min without an HTTP request. After Show now the
+watchdog is fed once more and a normal cycle runs before the sleep (`run_cycle_after_portal`); it
+takes the pick like any cycle, so a photo that fails to load is dropped and the frame still sleeps.
+The finish routes answer first; Wi-Fi then goes off,
 so the page treats a lost connection after Done as finished too. Every request that reaches a route counts as activity, including captive-portal probes and
 upload chunks, so a laptop that probes every few seconds keeps the idle timer from expiring and the
 session then ends only on a press or the 30 min cap.
