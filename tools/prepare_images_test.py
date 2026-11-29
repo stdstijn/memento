@@ -12,20 +12,21 @@ from pathlib import Path
 
 from PIL import Image
 
-from prepare_images import (
+from fixtures import (
     DETAIL_PATTERNS,
     DETAIL_TOP,
     FIXTURE_MARGIN,
-    MAX_ID_LENGTH,
-    MAX_IMAGES,
     NUMBER_CENTER,
-    PALETTE,
-    PREVIEW_MAX_BYTES,
-    SIZE,
-    THUMBNAIL_MAX_BYTES,
-    THUMBNAIL_SIZE,
     detail_pixel_is_black,
     fixture_bar_bounds,
+)
+from panel import BLACK, PALETTE, SIZE, WHITE
+from prepare_images import (
+    MAX_ID_LENGTH,
+    MAX_IMAGES,
+    PREVIEW_MAX_BYTES,
+    THUMBNAIL_MAX_BYTES,
+    THUMBNAIL_SIZE,
     image_id_from_path,
     prepare_collection,
 )
@@ -35,7 +36,6 @@ BMP_HEADER_SIZE = 54
 BMP_INFO_HEADER_SIZE = 40
 BMP_BITS_PER_PIXEL = 24
 BMP_FILE_SIZE = BMP_HEADER_SIZE + SIZE[0] * SIZE[1] * 3
-BLACK, WHITE = PALETTE[0], PALETTE[1]
 # Inside each corner label box (see draw_corner_label).
 CORNER_PROBE = 13
 

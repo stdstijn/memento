@@ -37,7 +37,7 @@ commands and for the web and tool tests; `just check` runs everything before a c
 
 ## Photos from a PC
 
-[`tools/prepare_images/`](tools/prepare_images/) turns photos into the files the frame can show,
+[`tools/prepare_images.py`](tools/prepare_images.py) turns photos into the files the frame can show,
 which you can copy to the card or upload through the web page.
 
 ## Documentation

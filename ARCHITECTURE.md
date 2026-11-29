@@ -47,7 +47,7 @@ and every error path returns to the code that calls it.
 | `lib/memento/{image,state,portal}_logic/`, `*_device/` | the domains: portable code and board-backed code |
 | `lib/memento/hardware/`, `core/` | board wrappers; types shared by two or more domains |
 | `web/` | the portal's browser code, embedded in the firmware |
-| `tools/prepare_images/` | PC tool that makes display-ready photos |
+| `tools/prepare_images.py` | PC tool that makes display-ready photos |
 | `test/` | native unit tests |
 | `hardware/case/` | printable case parts and the scripts that generate them |
 
@@ -226,7 +226,7 @@ file makes the portal use the firmware defaults and logs why. The password is ne
   frame works without either.
 - **Path** derived from the id, so it costs no RAM per photo. The wake-time listing does not read
   `thumbs/`, and neither file is part of the collection fingerprint or the state record.
-- **Made off the device:** by the page when a photo is uploaded, or by `tools/prepare_images` next
+- **Made off the device:** by the page when a photo is uploaded, or by `tools/prepare_images.py` next
   to the BMPs. The device decodes nothing; on upload it checks only the size and the start and end
   markers (`thumbnail.cpp`): JPEG `FF D8 FF` … `FF D9`, PNG signature … IEND chunk. Files copied to
   the card are served as they are.
@@ -321,7 +321,7 @@ only without that picture.
 orientation, drawn on a 600 × 448 canvas with Fit, Fill, zoom and drag, dithered to the seven panel
 colors with serpentine Floyd-Steinberg, and encoded as a display BMP. The preview shows the dithered
 result, so it is exactly what the panel will show. Converted photos are named by the upload time in
-base 36, so newer photos sort last. Photos can also be made on a PC with `tools/prepare_images` and
+base 36, so newer photos sort last. Photos can also be made on a PC with `tools/prepare_images.py` and
 uploaded or copied to the card.
 
 The page makes the thumbnail from the dithered pixels, or a picked display BMP decoded by the
@@ -392,7 +392,7 @@ after another: the environments share build metadata. A new source in
 |---|---|
 | Native (Unity, in `test/`) | the `_logic` libraries, `mode_for_wake` and the error policy |
 | Node (`web/convert_test.js`) | placement, dithering, BMP encoding and the thumbnail helpers of `web/convert.js` |
-| `tools/prepare_images` | the PC tool; `python -m unittest discover -p "*_test.py"` inside its virtual environment |
+| `tools/prepare_images.py` | the PC tool; `python -m unittest discover -p "*_test.py"` inside its virtual environment |
 
 The device libraries, the hardware wrappers, the portal routes and the page behavior (`portal.js`,
 `editor.js`) are not unit-tested: they need the board or a browser.

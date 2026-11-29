@@ -2,7 +2,7 @@
 
 # PlatformIO is not always on the PATH; its own install is used when it exists.
 pio := if path_exists(home_directory() / ".platformio/penv/bin/pio") == "true" { home_directory() / ".platformio/penv/bin/pio" } else { "pio" }
-tool := "tools/prepare_images"
+tool := "tools"
 
 default:
     @just --list
@@ -39,8 +39,9 @@ test-tools:
 # All tests.
 test: test-native test-web test-tools
 
-# Check the formatting of the C++ sources without changing them.
+# Check the formatting of the C++ sources and lint the Python tool, without changing anything.
 lint:
+    cd {{tool}} && ruff check
     clang-format --dry-run --Werror $(git ls-files 'lib/*.cpp' 'lib/*.hpp' 'src/*.cpp' 'test/*.cpp')
 
 # Everything to run before a commit. The PlatformIO runs follow one another, because the

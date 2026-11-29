@@ -9,7 +9,7 @@ frame never converts photos itself.
 Python 3.10 or newer:
 
 ```sh
-cd tools/prepare_images
+cd tools
 python -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
