@@ -271,7 +271,7 @@ The page and its scripts are embedded in the firmware; photo conversion happens 
 
 | Route | Purpose |
 |---|---|
-| `GET /` and `/portal.css`, `/portal.js`, `/convert.js`, `/editor.js` | the page, its stylesheet and its scripts |
+| `GET /` and `/portal.css`, `/portal.js`, `/convert.js`, `/editor.js`, `/local_time.js` | the page, its stylesheet and its scripts |
 | `GET /api/images` | JSON array of the sorted ids |
 | `GET /api/status` | JSON: the collection (`count`, `max`, `shown`, `current` (the photo on the panel), `next` (the photo picked to come next, or null)), the settings (`interval_seconds`, `quiet` (`{start, end, rule}` with local hours and the POSIX time-zone rule, or null when off)) and the device (`rtc_epoch` (the RTC in UTC seconds, null when not set), `battery_mv`, `sd_free_bytes`, `network`, `last_problem`) |
 | `GET /images/<id>.bmp` | the display BMP |
@@ -398,8 +398,9 @@ after another: the environments share build metadata. A new source in
 
 | Suite | What it covers |
 |---|---|
-| Native (Unity, in `test/`) | the `_logic` libraries, `mode_for_wake` and the error policy |
+| Native (Unity, in `test/`) | the `_logic` libraries, `mode_for_wake`, the error policy and the quiet-hours sleep |
 | Node (`web/convert_test.js`) | placement, dithering, BMP encoding and the thumbnail helpers of `web/convert.js` |
+| Node (`web/local_time_test.js`) | the POSIX rule `web/local_time.js` derives, for real zones from Node's zone database |
 | `tools/prepare_images.py` | the PC tool; `python -m unittest discover -p "*_test.py"` inside its virtual environment |
 
 The device libraries, the hardware wrappers, the portal routes and the page behavior (`portal.js`,

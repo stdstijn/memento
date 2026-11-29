@@ -54,6 +54,7 @@ private:
     void serve_script();
     void serve_converter();
     void serve_editor();
+    void serve_local_time();
 
     // Captive-portal probes ask for other names and paths; sending them to the page lets the phone
     // offer a sign-in pop-up.

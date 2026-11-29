@@ -14,11 +14,13 @@ the device only validates and stores them.
 | `editor.js` | the photo editor: fit, fill, zoom, drag, download and upload |
 | `convert.js` | photo conversion without the DOM, so Node can test it |
 | `convert_test.js` | tests of `convert.js` |
+| `local_time.js` | the phone's time zone as a POSIX rule for the frame's quiet hours |
+| `local_time_test.js` | tests of `local_time.js` |
 
 The files are plain scripts, no bundler and no dependencies. They share globals: the page loads
-`convert.js`, `portal.js` and `editor.js` in that order, and a file may use another file's
-functions and elements only when it calls them, never while it loads. `convert.js` also exports
-its functions for Node when loaded as a module.
+`convert.js`, `portal.js`, `editor.js` and `local_time.js` in that order, and a file may use
+another file's functions and elements only when it calls them, never while it loads. `convert.js`
+and `local_time.js` also export their functions for Node when loaded as a module.
 
 ## Use
 
@@ -32,6 +34,7 @@ HTTP routes (`/api/...`). A new file must be added to `embed_files` and served b
 node --check portal.js        # syntax only; behavior needs a browser
 node --check editor.js
 node --test convert_test.js   # converter tests
+node --test local_time_test.js # time-zone rule tests
 ```
 
 `just test-web` runs them from the repository root. The page itself is not tested without a
