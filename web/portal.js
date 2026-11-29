@@ -255,9 +255,12 @@ function describeDrift(seconds) {
     return Math.round(seconds / HOUR_SECONDS) + ' h';
 }
 
-// The frame's answer to POST /api/time: whether its clock was set and how far it was off (the
-// clock minus the phone, so negative is behind).
+// The frame's answer to POST /api/time: whether its clock was set, whether it had lost its time
+// (likely a flat coin cell) and how far it was off (the clock minus the phone, so negative is behind).
 function describeClock(answer) {
+    if (answer.was_lost) {
+        return 'Set (had stopped: check the coin cell)';
+    }
     if (!answer.was_set) {
         return 'Set (was unset)';
     }

@@ -284,7 +284,7 @@ The page and its scripts are embedded in the firmware; photo conversion happens 
 | `POST /api/thumbs/<id>` | uploads the thumbnail of an existing photo (multipart, replaces an older one) |
 | `POST /api/previews/<id>` | uploads the preview of an existing photo (multipart, replaces an older one) |
 | `POST /api/finish` | answers, then ends the session like a button press (the page's Done button) |
-| `POST /api/time` | sets the board's RTC to the phone's time (plain UTC seconds); JSON answer `was_set`, `offset_seconds` (the RTC minus the phone before setting) |
+| `POST /api/time` | sets the board's RTC to the phone's time (plain UTC seconds); JSON answer `was_set`, `offset_seconds` (the RTC minus the phone before setting), `was_lost` (unset although a time-zone rule is saved: the clock lost its time, likely a flat coin cell) |
 | `POST /api/interval` | saves the interval between photos (plain seconds: 10800, 21600, 43200 or 86400, that is 3, 6, 12 or 24 h; anything else is 400); answers `saved` |
 | `POST /api/quiet` | saves the quiet hours: `off`, or the start hour, end hour and POSIX time-zone rule separated by spaces (`22 7 STD-1DST,M3.5.0,M10.5.0/3`; hours below 24 and different, a rule of 1 to 47 characters from letters, digits and `+-:,./<>`; anything else is 400); answers `saved` |
 | `POST /api/next` | picks the photo the next cycle shows (its id as plain text; 400 for an invalid id, 404 when it is not on the card); answers `saved` |

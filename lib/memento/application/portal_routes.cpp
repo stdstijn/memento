@@ -75,8 +75,8 @@ constexpr std::size_t rtc_epoch_text_capacity = 11;
 
 // The library puts a plain-text body into this argument.
 constexpr char plain_body_argument[] = "plain";
-// {"was_set":false,"offset_seconds":} with a 64-bit number and the terminator.
-constexpr std::size_t clock_answer_capacity = 64;
+// {"was_set":false,"offset_seconds":,"was_lost":false} with a 64-bit number and the terminator.
+constexpr std::size_t clock_answer_capacity = 80;
 
 // Near one TCP segment, so a full list goes out in a few writes instead of one per id.
 constexpr std::size_t image_list_chunk_capacity = 1400;
@@ -196,9 +196,21 @@ void PortalRoutes::set_clock()
                          static_cast<std::int64_t>(*phone_epoch);
     }
 
+    // A time-zone rule is saved only through the portal, which sets the clock on every open, so an
+    // unset clock with a rule lost its time: its power or oscillator failed (a flat coin cell).
+    bool was_lost = false;
+    if (!was_set)
+    {
+        was_lost = !state_store.load().time_zone_rule.empty();
+    }
+
     rtc_manager.set_epoch(*phone_epoch);
 
-    if (!was_set)
+    if (was_lost)
+    {
+        ESP_LOGW(tag, "RTC had lost its time; set to %u", static_cast<unsigned>(*phone_epoch));
+    }
+    else if (!was_set)
     {
         ESP_LOGI(tag, "RTC was not set; set to %u", static_cast<unsigned>(*phone_epoch));
     }
@@ -225,12 +237,18 @@ void PortalRoutes::set_clock()
     {
         was_set_text = "true";
     }
+    const char* was_lost_text = "false";
+    if (was_lost)
+    {
+        was_lost_text = "true";
+    }
     std::snprintf(
         answer.data(),
         answer.size(),
-        "{\"was_set\":%s,\"offset_seconds\":%lld}",
+        "{\"was_set\":%s,\"offset_seconds\":%lld,\"was_lost\":%s}",
         was_set_text,
-        static_cast<long long>(offset_seconds));
+        static_cast<long long>(offset_seconds),
+        was_lost_text);
 
     server.sendHeader(cache_control_header, no_store);
     server.send(http_ok, json_content_type, answer.data());
