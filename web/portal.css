@@ -1097,10 +1097,11 @@ input[type="range"] {
     overflow-wrap: anywhere;
 }
 
-/* Shown after Done, over the app. It opens like an e-ink refresh in two passes with short fades:
-   ink, then the old page and Goodnight at half each, ink again, then Goodnight in full.
-   portal.js hides the app once the refresh is over. None of this with reduced motion (the rule
-   at the end): Goodnight then covers the app at once. */
+/* The exit screen, shown over the app after Done or Show now: the picture the frame shows, one
+   line saying what the frame does, and a hint. It opens like an e-ink refresh in two passes with
+   short fades: ink, then the old page and the exit screen at half each, ink again, then the exit
+   screen in full. portal.js hides the app once the refresh is over. None of this with reduced
+   motion (the rule at the end): the exit screen then covers the app at once. */
 
 .finished {
     display: grid;
@@ -1132,19 +1133,44 @@ input[type="range"] {
 }
 
 .finished h2 {
+    max-width: 20ch;
     margin-top: 6px;
-    font-size: 1.6rem;
-    letter-spacing: -0.03em;
+    font-size: 1.2rem;
+    letter-spacing: -0.02em;
 }
 
 .finished p {
-    max-width: 26ch;
+    max-width: 30ch;
     color: var(--ink-soft);
-    font-size: 0.88rem;
+    font-size: 0.78rem;
+}
+
+/* After Show now: blocks that fill over the ~30 s the panel takes. Only an illustration; the
+   frame reports nothing back. */
+.wait-bar {
+    width: 230px;
+    height: 8px;
+    background: var(--wall);
+    -webkit-mask: var(--bar-blocks);
+    mask: var(--bar-blocks);
+}
+
+.wait-bar i {
+    display: block;
+    width: 0;
+    height: 100%;
+    background: var(--panel-blue);
+    animation: wait-fill 30s steps(20) forwards;
+}
+
+@keyframes wait-fill {
+    to {
+        width: 100%;
+    }
 }
 
 /* Stops shared by the three refresh animations: ink at 12-25 % and 67-75 %, half and half at
-   37-55 %, Goodnight alone from 90 %. */
+   37-55 %, the exit screen alone from 90 %. */
 @keyframes panel-refresh {
     0% {
         background: transparent;
@@ -1222,6 +1248,11 @@ input[type="range"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
+    /* Without its fill the bar would only be an empty track. */
+    .wait-bar {
+        display: none;
+    }
+
     *,
     *::before,
     *::after {

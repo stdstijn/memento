@@ -41,6 +41,7 @@ const finishedScreen = document.getElementById('finished');
 const finishedPicture = document.getElementById('finished-picture');
 const finishedTitle = document.getElementById('finished-title');
 const finishedText = document.getElementById('finished-text');
+const finishedWait = document.getElementById('finished-wait');
 
 // Converted photo ids are 8 base-36 digits; earlier times are not from this portal.
 const TIME_ID_LENGTH = 8;
@@ -49,7 +50,7 @@ const DAY_MILLISECONDS = 24 * 60 * 60 * 1000;
 const TOAST_MILLISECONDS = 3000;
 // Between the colour band and the toast (portal.css keeps the same gap at the top of the screen).
 const TOAST_GAP = 14;
-// The Goodnight refresh (portal.css); the app stays under it until then, fading out.
+// The exit screen's refresh (portal.css); the app stays under it until then, fading out.
 const REFRESH_MILLISECONDS = 1000;
 
 // Rough levels for a single lithium cell, not measured on this frame's battery.
@@ -676,11 +677,11 @@ async function showNow() {
 
     sheet.close();
     finishedPicture.hidden = false;
+    finishedWait.hidden = false;
     showFinishedScreen(
         sheetPicture,
-        'Showing it now',
-        'The frame changes to this photo in about 30 seconds, then goes to sleep. Hold its ' +
-            'button for 3 seconds to open this page again.'
+        'Changing to this photo',
+        'About 30 seconds, then the frame sleeps. Hold its button for 3 seconds to come back here.'
     );
 }
 
@@ -1154,7 +1155,7 @@ for (const tab of document.querySelectorAll('.tab')) {
 // lost connection counts as finished too; only an error answer keeps the app open.
 async function finishSession() {
     finishButton.disabled = true;
-    // Closed first, because the toast and the Goodnight screen are drawn under an open dialog.
+    // Closed first, because the toast and the exit screen are drawn under an open dialog.
     sleepSheet.close();
     try {
         const response = await fetch('/api/finish', { method: 'POST' });
@@ -1169,10 +1170,11 @@ async function finishSession() {
 
     // The photo on the frame, copied from the top of the gallery; left out when there is none.
     finishedPicture.hidden = onFrame.hidden;
+    finishedWait.hidden = true;
     showFinishedScreen(
         onFramePicture,
-        'Goodnight',
-        'The frame is going to sleep. Hold its button for 3 seconds to open this page again.'
+        'Sleeping now',
+        "Hold the frame's button for 3 seconds to come back here."
     );
 }
 
