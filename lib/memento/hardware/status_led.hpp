@@ -36,7 +36,7 @@ public:
     void blink(LedColor color, std::uint32_t period_miliseconds);
 
     // Darkens the LED and releases its pins, so it draws nothing in deep sleep. The ESP32 cannot
-    // stop a running fade, so this first waits for it to end (at most one fade time).
+    // stop a running fade, so this first waits until LEDC reports its end.
     void turn_off();
 
 private:
@@ -48,6 +48,7 @@ private:
     };
 
     static void on_half_period(void* argument);
+    static void on_fade_end(void* argument);
 
     void start_repeat(Repeat repeat, LedColor color, std::uint32_t period_miliseconds);
     void stop_repeat();
@@ -61,7 +62,8 @@ private:
     LedColor repeat_color;
     std::uint32_t half_period_miliseconds;
     bool lit;
-    std::atomic<std::uint32_t> fade_end_miliseconds;
+    // Channels whose fade has not reported its end yet.
+    std::atomic<std::uint32_t> running_fades;
 };
 
 } // namespace memento

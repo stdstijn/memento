@@ -17,16 +17,16 @@ constexpr std::uint8_t pwm_resolution_bits = 8;
 
 constexpr std::uint64_t microseconds_per_millisecond = 1000;
 
-// LEDC frees a pin only in its fade-end interrupt, so the next fade or write waits this much
-// longer than the fade itself; a breath's fade is this much shorter than its half period.
+// A breath's fade ends this long before the timer starts the next one, so the pin is free again.
 constexpr std::uint32_t fade_margin_miliseconds = 100;
 
 // esp_timer_stop does not wait for a callback already running on the other core; one takes far
 // less than this.
 constexpr std::uint32_t callback_settle_miliseconds = 2;
 
-// Longest wait in turn_off; no effect fades for longer.
+// Bounds the wait for fades to end, in case an end is never reported; no effect fades longer.
 constexpr std::uint32_t longest_fade_miliseconds = 5000;
+constexpr std::uint32_t fade_poll_miliseconds = 1;
 
 constexpr etl::array led_pins{status_led_red_pin, status_led_green_pin, status_led_blue_pin};
 
@@ -44,7 +44,7 @@ StatusLed::StatusLed()
       repeat_color(led_dark),
       half_period_miliseconds(0),
       lit(false),
-      fade_end_miliseconds(0)
+      running_fades(0)
 {
 }
 
@@ -211,8 +211,6 @@ void StatusLed::fade(LedColor from, LedColor to, std::uint32_t fade_miliseconds)
     const etl::array from_levels = levels_of(from);
     const etl::array to_levels = levels_of(to);
 
-    fade_end_miliseconds = millis() + fade_miliseconds + fade_margin_miliseconds;
-
     for (std::size_t index = 0; index < led_pins.size(); ++index)
     {
         if (from_levels[index] == to_levels[index])
@@ -220,33 +218,42 @@ void StatusLed::fade(LedColor from, LedColor to, std::uint32_t fade_miliseconds)
             ledcWrite(led_pins[index], to_levels[index]);
             continue;
         }
-        if (!ledcFade(
+
+        ++running_fades;
+        if (!ledcFadeWithInterruptArg(
                 led_pins[index],
                 from_levels[index],
                 to_levels[index],
-                static_cast<int>(fade_miliseconds)))
+                static_cast<int>(fade_miliseconds),
+                &StatusLed::on_fade_end,
+                this))
         {
+            --running_fades;
             ESP_LOGW(tag, "fade on pin %d failed", static_cast<int>(led_pins[index]));
         }
     }
 }
 
+// Called from the fade-end interrupt, after the core has freed the pin for the next fade.
+void IRAM_ATTR StatusLed::on_fade_end(void* argument)
+{
+    --static_cast<StatusLed*>(argument)->running_fades;
+}
+
 void StatusLed::wait_for_fade()
 {
-    const std::int32_t remaining_miliseconds =
-        static_cast<std::int32_t>(fade_end_miliseconds - millis());
+    const std::uint32_t start_miliseconds = millis();
 
-    if (remaining_miliseconds <= 0)
+    while (running_fades > 0)
     {
-        return;
+        if (millis() - start_miliseconds > longest_fade_miliseconds)
+        {
+            ESP_LOGW(tag, "fade end not reported; continuing");
+            running_fades = 0;
+            return;
+        }
+        delay(fade_poll_miliseconds);
     }
-    if (static_cast<std::uint32_t>(remaining_miliseconds) > longest_fade_miliseconds)
-    {
-        delay(longest_fade_miliseconds);
-        return;
-    }
-
-    delay(remaining_miliseconds);
 }
 
 } // namespace memento
