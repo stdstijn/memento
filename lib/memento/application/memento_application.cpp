@@ -47,6 +47,17 @@ constexpr std::size_t clock_text_capacity = 24;
 constexpr std::uint32_t seconds_per_hour = 3600;
 constexpr std::uint32_t seconds_per_minute = 60;
 
+// Status LED: low levels, because the light sits next to a photo. Timer wakes stay dark. Blue and
+// green may look dim at 3.3 V; the colours are a first guess until the LED is seen in the case.
+constexpr LedColor held_color{48, 48, 48};
+constexpr LedColor long_press_color{0, 0, 64};
+constexpr LedColor short_press_color{0, 64, 0};
+constexpr LedColor portal_color{0, 0, 64};
+constexpr LedColor problem_color{64, 0, 0};
+constexpr std::uint32_t short_press_fade_miliseconds = 1000;
+constexpr std::uint32_t portal_breath_miliseconds = 4000;
+constexpr std::uint32_t problem_blink_miliseconds = 1000;
+
 // Drawn over the photo when the hold starts, so the frame still shows a photo while it waits.
 constexpr char charge_note[] = "Please charge";
 
@@ -211,11 +222,30 @@ void MementoApplication::setup()
 {
     button_manager.initialize();
 
+    // Before the press is sampled, so the light can say when a hold has become a long press.
+    const bool led_ready = status_led.initialize();
+
     wake_reason = power_manager.get_wake_reason();
 
     if (wake_reason == WakeReason::Button)
     {
+        status_led.show(held_color);
         button_action = button_manager.classify_press(button_manager.sample_press_duration());
+
+        // Blue at the threshold says "let go now"; a short press only gets a soft confirmation.
+        if (button_action == ButtonAction::Long)
+        {
+            status_led.show(long_press_color);
+        }
+        else
+        {
+            status_led.fade_out(short_press_color, short_press_fade_miliseconds);
+        }
+    }
+
+    if (!led_ready)
+    {
+        ESP_LOGW(tag, "status LED unavailable; continuing without it");
     }
 
     ESP_LOGI(tag, "wake reason %s", wake_reason.c_str());
@@ -516,6 +546,7 @@ void MementoApplication::run_portal()
 
     portal_routes.register_routes();
     log_heap("portal started");
+    status_led.breathe(portal_color, portal_breath_miliseconds);
 
     const std::uint32_t session_start_miliseconds = millis();
     PortalExitReason exit_reason = PortalExitReason::None;
@@ -547,6 +578,7 @@ void MementoApplication::run_portal()
     }
 
     ESP_LOGI(tag, "portal exit: %s", exit_reason.c_str());
+    status_led.show(led_dark);
 
     captive_portal.stop();
     log_heap("portal stopped");
@@ -629,6 +661,8 @@ void MementoApplication::show_problem()
 
     ESP_LOGI(tag, "showing problem %s on the panel", problem.c_str());
 
+    // Blinks through the refresh, which takes about 30 s, until the frame sleeps.
+    status_led.blink(problem_color, problem_blink_miliseconds);
     display.show_message(problem_lines(problem));
     recorded_problem.on_panel = problem;
 }
@@ -688,6 +722,7 @@ WifiCredentials MementoApplication::load_wifi_credentials()
     ESP_LOGW(tag, "validation-only sleep interval override: %u s", interval_seconds);
 #endif
 
+    status_led.turn_off();
     sd_card_manager.sleep();
 
     bool button_released = true;

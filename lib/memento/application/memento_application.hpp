@@ -14,6 +14,7 @@
 #include "rtc_manager.hpp"
 #include "sd_card_manager.hpp"
 #include "state_store.hpp"
+#include "status_led.hpp"
 #include "wifi_credentials.hpp"
 
 #include <Inkplate.h>
@@ -76,6 +77,7 @@ private:
     InkplateDisplay display;
     PowerManager power_manager;
     ButtonManager button_manager;
+    StatusLed status_led;
     ImageCollection image_collection;
     ImageDirectory image_directory;
     ImageManager image_manager;

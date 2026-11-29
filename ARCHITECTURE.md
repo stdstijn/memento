@@ -14,6 +14,7 @@ page that the frame serves itself (its own Wi-Fi network), so there is no app an
 | Board | Soldered Inkplate 6COLOR: ESP32 with PSRAM, 600 × 448 e-paper with 7 colors, no partial refresh |
 | Storage | microSD, FAT32 recommended (exFAT also works) |
 | Input | the board's wake button; a short and a long press are told apart by duration |
+| Light | a common-cathode RGB LED in the case on IO25 (red), IO26 (green) and IO4 (blue), driven by LEDC |
 | Power | single-cell LiPo; the firmware reads its voltage and turns it into a percentage (curve not yet calibrated) |
 | Stack | Arduino framework on PlatformIO (`espressif32@8.0.0`), InkplateLibrary 11.2.1, ETL, C++ gnu++20 |
 
@@ -61,7 +62,7 @@ and every error path returns to the code that calls it.
 | **image** | the photo collection, shuffle bag and display BMP contract; scanning, loading and storing photos |
 | **state** | the on-card state record and its two-slot store |
 | **portal** | session end rules and `wifi.txt` parsing; the access point, DNS and web server |
-| **hardware** | wrappers for display, SD, power and watchdog, button and battery; knows nothing about photos or state |
+| **hardware** | wrappers for display, SD, power and watchdog, button, battery and status LED; knows nothing about photos or state |
 | **core** | only types used by at least two domains; no policy |
 | **web** | browser code; talks to the device only through the HTTP routes |
 
@@ -97,6 +98,11 @@ save the state. The state is saved only after the refresh succeeded; if the save
 logged, and a later cycle may repeat the photo. A picked photo counts as shown for the round and is
 used once: one that is gone is skipped, and one that fails to load is cleared and saved, so a broken
 file cannot fail every later wake.
+
+**Status LED:** white while the button is held at a button wake, blue once it counts as a long
+press ("let go now"), one green fade for a short press, slow blue breathing while the portal runs,
+red blinking while a problem is drawn on the panel. Timer wakes stay dark, and the LED is turned off
+and its pins released before every sleep.
 
 **Battery hold:** right after loading the state the cycle reads the battery percentage
 (`battery_curve`, in `hardware`) and decides the hold (`battery_hold_after` in `wake_policy`, pure
@@ -384,6 +390,7 @@ session then ends only on a press or the 30 min cap.
 | Access point at `4.3.2.1`, page at `memento.home.arpa` | Android sent no captive-portal probe at the private default `192.168.4.1`; `home.arpa` is reserved for home networks and not forced to HTTPS |
 | Default credentials in the firmware, optional `wifi.txt`, never written by the device | Changeable without reflashing; deleting the file is the recovery; security is deliberately light |
 | No panel message when the portal starts | A refresh takes too long; the Wi-Fi network appearing is the signal. A failed start is the exception (2.5) |
+| The status LED uses LEDC's hardware fades; a timer only turns a breath around or toggles a blink | Effects keep running while a refresh blocks the main loop. The ESP32 cannot stop a fade, so the LED waits for one to end before it changes or turns off |
 | Sleep-only wakes still initialize the display | A reset can leave the SD card powered; initialization switches it off |
 | Problems are shown on button wakes only; the record is in RTC memory | A timer wake would replace a decorative photo with text; the card may be the failing part, so nothing is written to it |
 | Arduino framework with the Inkplate library, not the ESP-IDF component | Better maintained, and it wraps the board's peripherals |
