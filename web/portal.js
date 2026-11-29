@@ -113,7 +113,7 @@ let captionEditCancelled = false;
 // The last status from the frame, so a new interval can be shown without asking for it again.
 let frameStatus = null;
 // What setting the frame's clock found, for Details; empty until it answered.
-let clockText = '';
+let clockResult = '';
 // The photo picked to come next (from the status), or null.
 let nextId = null;
 
@@ -211,8 +211,8 @@ function describeDetails(info) {
         ['Card', describeFreeSpace(info.sd_free_bytes) + ' free · ' + info.count + ' of ' + info.max +
             ' photos'],
     ];
-    if (clockText !== '') {
-        rows.push(['Clock', clockText]);
+    if (clockResult !== '') {
+        rows.push(['Clock', clockResult]);
     }
     // UTC like the serial log; 'en-GB' gives 24-hour time whatever the phone's language.
     if (info.rtc_epoch !== null && info.rtc_epoch !== undefined) {
@@ -280,12 +280,12 @@ async function setFrameClock() {
     try {
         const response = await fetch('/api/time', { method: 'POST', body: String(seconds) });
         if (!response.ok) {
-            clockText = 'Not set (' + response.status + ')';
+            clockResult = 'Not set (' + response.status + ')';
             return;
         }
-        clockText = describeClock(await response.json());
+        clockResult = describeClock(await response.json());
     } catch (error) {
-        clockText = 'Not set (' + error.message + ')';
+        clockResult = 'Not set (' + error.message + ')';
     }
 }
 
