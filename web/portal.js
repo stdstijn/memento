@@ -53,9 +53,8 @@ const TOAST_GAP = 14;
 // The exit screen's fade-in (portal.css); the app stays hidden under the paper until then.
 const REFRESH_MILLISECONDS = 1000;
 
-// Levels of the frame's battery percentage. Low starts where the frame resumes after a hold.
+// Above this the battery reads Full, below it Half; Low is the frame's own low-battery hold.
 const BATTERY_FULL_PERCENT = 70;
-const BATTERY_HALF_PERCENT = 30;
 const PERCENT_PER_WHOLE = 100;
 const MILLIVOLTS_PER_VOLT = 1000;
 // The upload bar fills a whole block at a time; portal.css draws it as this many blocks.
@@ -151,22 +150,23 @@ function describeInterval(seconds) {
     return 'every ' + Math.round(seconds / 60) + ' min';
 }
 
-// The frame sends null without a battery (USB power only).
-function batteryLevel(percent) {
+// The frame sends a null percentage without a battery (USB power only), and holds its refreshes
+// while the battery is low.
+function batteryLevel(percent, hold) {
     if (percent === null) {
         return { name: 'USB', fill: 1, detail: 'no battery' };
     }
 
     const fill = percent / PERCENT_PER_WHOLE;
     const detail = percent + '%';
+    if (hold) {
+        return { name: 'Low', fill, detail };
+    }
     if (percent >= BATTERY_FULL_PERCENT) {
         return { name: 'Full', fill, detail };
     }
-    if (percent >= BATTERY_HALF_PERCENT) {
-        return { name: 'Half', fill, detail };
-    }
 
-    return { name: 'Low', fill, detail };
+    return { name: 'Half', fill, detail };
 }
 
 // A bar under the battery level; red when the battery is low (portal.css).
@@ -303,7 +303,7 @@ async function setFrameClock() {
 function showStatus(info) {
     frameStatus = info;
     nextId = info.next;
-    const battery = batteryLevel(info.battery_percent);
+    const battery = batteryLevel(info.battery_percent, info.battery_hold);
     collectionCount.textContent = describeCount(info.count);
 
     const batteryTile = statTile('Battery', battery.name, battery.detail);

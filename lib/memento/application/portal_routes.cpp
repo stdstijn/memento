@@ -630,13 +630,21 @@ void PortalRoutes::serve_status()
             static_cast<unsigned>(percent.value()));
     }
 
+    // The saved hold, so the page shows Low exactly when the frame has stopped refreshing.
+    const char* battery_hold_text = "false";
+    if (state.low_battery_hold)
+    {
+        battery_hold_text = "true";
+    }
+
     char status[status_capacity];
     const int length = std::snprintf(
         status,
         sizeof(status),
         "{\"count\":%u,\"max\":%u,\"shown\":%u,\"current\":%s,\"next\":%s,"
         "\"interval_seconds\":%u,\"quiet\":%s,"
-        "\"rtc_epoch\":%s,\"battery_mv\":%u,\"battery_percent\":%s,\"sd_free_bytes\":%s,"
+        "\"rtc_epoch\":%s,\"battery_mv\":%u,\"battery_percent\":%s,\"battery_hold\":%s,"
+        "\"sd_free_bytes\":%s,"
         "\"network\":%s,"
         "\"last_problem\":%s}",
         static_cast<unsigned>(image_collection.count()),
@@ -649,6 +657,7 @@ void PortalRoutes::serve_status()
         rtc_epoch_text,
         static_cast<unsigned>(battery_milivolt),
         battery_percent_text,
+        battery_hold_text,
         free_bytes_text,
         network_text.c_str(),
         last_problem_text);
