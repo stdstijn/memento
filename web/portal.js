@@ -1171,21 +1171,79 @@ async function finishSession() {
     // The photo on the frame, copied from the top of the gallery; left out when there is none.
     finishedPicture.hidden = onFrame.hidden;
     finishedWait.hidden = true;
-    showFinishedScreen(
-        onFramePicture,
-        'Sleeping now',
-        "Hold the frame's button for 3 seconds to come back here."
-    );
+    let title = 'Sleeping now';
+    const next = describeNextPhoto();
+    if (next !== '') {
+        title = 'Next photo ' + next;
+    }
+    showFinishedScreen(onFramePicture, title, "Hold the frame's button for 3 seconds to come back here.");
 }
 
-// Says which photo stays on the frame: its caption when it has one.
+function isQuietSecond(secondOfDay, quiet) {
+    const start = quiet.start * HOUR_SECONDS;
+    const end = quiet.end * HOUR_SECONDS;
+    if (start <= end) {
+        return secondOfDay >= start && secondOfDay < end;
+    }
+
+    return secondOfDay >= start || secondOfDay < end;
+}
+
+// How long the frame sleeps once this page closes at `now`: one interval, stretched to the end of
+// the quiet hours when it would wake inside them, as quiet_sleep_seconds (quiet_hours.cpp) does.
+// The phone's time stands in for the frame's clock, which this page set when it opened.
+function sleepAfterPortalSeconds(now, intervalSeconds, quiet) {
+    if (!quiet) {
+        return intervalSeconds;
+    }
+
+    const secondOfDay =
+        now.getHours() * HOUR_SECONDS + now.getMinutes() * MINUTE_SECONDS + now.getSeconds();
+    const wake = (secondOfDay + intervalSeconds) % DAY_SECONDS;
+    if (!isQuietSecond(wake, quiet)) {
+        return intervalSeconds;
+    }
+
+    return intervalSeconds + ((quiet.end * HOUR_SECONDS + DAY_SECONDS - wake) % DAY_SECONDS);
+}
+
+// When the next photo comes if this page closes now: "in about 6 hours", or the end of the quiet
+// hours as a clock time ("tomorrow at 06:00"); empty before the status is in.
+function describeNextPhoto() {
+    if (!frameStatus) {
+        return '';
+    }
+
+    const now = new Date();
+    const seconds = sleepAfterPortalSeconds(now, frameStatus.interval_seconds, frameStatus.quiet);
+    if (seconds !== frameStatus.interval_seconds) {
+        const wake = new Date(now.getTime() + seconds * MILLISECONDS_PER_SECOND);
+        const clock = hourText(wake.getHours());
+        if (wake.getDate() === now.getDate()) {
+            return 'at ' + clock;
+        }
+        return 'tomorrow at ' + clock;
+    }
+
+    const hours = Math.round(seconds / HOUR_SECONDS);
+    if (hours === 1) {
+        return 'in about 1 hour';
+    }
+    return 'in about ' + hours + ' hours';
+}
+
+// Says which photo stays on the frame (its caption when it has one) and when the next one comes.
 function openSleepSheet() {
     const caption = captions.get(onFrame.dataset.id);
+    let text = 'It keeps showing the photo it shows now.';
     if (!onFrame.hidden && caption) {
-        sleepText.textContent = 'It keeps showing “' + caption + '”.';
-    } else {
-        sleepText.textContent = 'It keeps showing the photo it shows now.';
+        text = 'It keeps showing “' + caption + '”.';
     }
+    const next = describeNextPhoto();
+    if (next !== '') {
+        text += ' The next photo comes ' + next + '.';
+    }
+    sleepText.textContent = text;
     finishButton.disabled = false;
     sleepSheet.showModal();
 }
