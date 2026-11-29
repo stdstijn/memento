@@ -71,7 +71,7 @@ bool has_decode_error(const memento::EncodedState& encoded, const char* expected
 memento::EncodedState make_valid_record()
 {
     memento::FrameState state;
-    state.current_image_id = "image_01";
+    state.current_image_id = "image001";
     return memento::encode_state(state);
 }
 
@@ -80,8 +80,8 @@ memento::EncodedState make_valid_record()
 void test_state_codec_round_trips_and_uses_documented_layout()
 {
     memento::FrameState original;
-    original.current_image_id = "holiday_01";
-    original.next_image_id = "garden_02";
+    original.current_image_id = "holiday001";
+    original.next_image_id = "garden002";
     original.interval_seconds = 12345;
     original.sequence_number = 0x12345678U;
     original.collection_fingerprint = 0x89ABCDEFU;
@@ -301,6 +301,18 @@ void test_state_codec_rejects_invalid_records()
     rewrite_checksum(unterminated_next_image_id);
     TEST_ASSERT_TRUE(has_decode_error(unterminated_next_image_id, "InvalidField"));
 
+    auto uppercase_image_id = valid;
+    uppercase_image_id[20] = 'I';
+    rewrite_checksum(uppercase_image_id);
+    TEST_ASSERT_TRUE(has_decode_error(uppercase_image_id, "InvalidField"));
+
+    auto path_in_next_image_id = valid;
+    path_in_next_image_id[40] = '.';
+    path_in_next_image_id[41] = '.';
+    path_in_next_image_id[42] = '/';
+    rewrite_checksum(path_in_next_image_id);
+    TEST_ASSERT_TRUE(has_decode_error(path_in_next_image_id, "InvalidField"));
+
     auto unterminated_time_zone_rule = valid;
     unterminated_time_zone_rule[235] = 'x';
     rewrite_checksum(unterminated_time_zone_rule);
@@ -316,7 +328,7 @@ void test_state_codec_accepts_nonzero_padding_before_final_nul()
     const auto decoded = memento::decode_state(encoded);
     TEST_ASSERT_TRUE(decoded.has_value());
     TEST_ASSERT_FALSE(decoded->low_battery_hold);
-    TEST_ASSERT_EQUAL_STRING("image_01", decoded->current_image_id.c_str());
+    TEST_ASSERT_EQUAL_STRING("image001", decoded->current_image_id.c_str());
 }
 
 void test_crc32_matches_standard_check_value()

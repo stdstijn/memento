@@ -219,6 +219,23 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
     return state;
 }
 
+// The characters before the terminator; a stored id is used in paths and the portal's JSON.
+[[nodiscard]] bool holds_only_id_characters(const StoredImageId& id)
+{
+    for (const char character : id)
+    {
+        if (character == '\0')
+        {
+            return true;
+        }
+        if (!is_image_id_character(character))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 [[nodiscard]] bool has_valid_fields(const StoredState& record)
 {
     const auto is_zero = [](std::uint8_t byte)
@@ -242,7 +259,11 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
                                       record.next_image_id.back() == '\0' &&
                                       record.time_zone_rule.back() == '\0';
 
-    return reserved_are_zero && flag_is_boolean && quiet_hours_are_hours && texts_are_terminated;
+    const bool ids_are_ids = holds_only_id_characters(record.current_image_id) &&
+                             holds_only_id_characters(record.next_image_id);
+
+    return reserved_are_zero && flag_is_boolean && quiet_hours_are_hours && texts_are_terminated &&
+           ids_are_ids;
 }
 
 } // namespace

@@ -204,9 +204,9 @@ also in `state_codec.hpp`.
 | 17 | 1 | quiet hours start (local hour, 0 to 23) |
 | 18 | 1 | quiet hours end (equal to the start for none) |
 | 19 | 1 | reserved |
-| 20 | 17 | current image id (NUL terminated) |
+| 20 | 17 | current image id (`[a-z0-9]`, NUL terminated) |
 | 37 | 3 | reserved |
-| 40 | 17 | next image id (NUL terminated; empty when none was picked) |
+| 40 | 17 | next image id (`[a-z0-9]`, NUL terminated; empty when none was picked) |
 | 57 | 3 | reserved |
 | 60 | 125 | shown images: one bit per sorted photo index |
 | 185 | 3 | reserved |

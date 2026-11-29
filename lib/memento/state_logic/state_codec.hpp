@@ -38,8 +38,8 @@ namespace memento
  *    240     4  checksum                CRC-32 of bytes [0, 240), little-endian
  *    244       End of record
  *
- * Decoder requires zero reserved fields, a 0/1 flag, quiet hours below 24, and a NUL in the
- * final byte of each ID and of the rule.
+ * Decoder requires zero reserved fields, a 0/1 flag, quiet hours below 24, a NUL in the final
+ * byte of each ID and of the rule, and only [a-z0-9] before an ID's first NUL.
  * Nonzero bytes after an earlier NUL are ignored. Older state versions reset to defaults.
  */
 
