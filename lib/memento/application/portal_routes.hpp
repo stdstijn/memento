@@ -55,6 +55,7 @@ private:
     // portal_interval_seconds). The application reads it back when the session ends, so the
     // sleep after the portal already uses it.
     void set_interval();
+    void set_quiet_hours();
 
     // Saves the photo the next cycle shows (POST /api/next, the id as plain text); it must be in
     // the collection. Picking another replaces it.

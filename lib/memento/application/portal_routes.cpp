@@ -7,6 +7,7 @@
 #include "image_store.hpp"
 #include "interval_text.hpp"
 #include "json_text.hpp"
+#include "quiet_text.hpp"
 #include "wifi_credentials.hpp"
 
 #include <Arduino.h>
@@ -56,9 +57,11 @@ constexpr std::size_t etag_capacity = 23;
 // One TCP segment (CONFIG_LWIP_TCP_MSS), so each write fills a segment.
 constexpr std::size_t image_send_chunk_size = 1436;
 
+// {"start":23,"end":23,"rule":""} around the longest rule, and the terminator.
+constexpr std::size_t quiet_text_capacity = 32 + max_time_zone_rule_length;
 // Six numbers of at most 20 digits each, the problem line, two photo ids, the RTC time and their
-// names. Room for the network name below plus the other fields.
-constexpr std::size_t status_capacity = 512;
+// names. Room for the network name below plus the other fields, and the quiet hours.
+constexpr std::size_t status_capacity = 512 + quiet_text_capacity;
 constexpr std::size_t network_text_capacity =
     wifi_ssid_max_length * json_longest_escape_length + json_quotes_length;
 // The 20 digits of the largest 64-bit number and the terminator.
@@ -139,6 +142,7 @@ void PortalRoutes::register_routes()
     captive_portal.on("/api/finish", HTTP_POST, [this]() { finish_session(); });
     captive_portal.on("/api/time", HTTP_POST, [this]() { set_clock(); });
     captive_portal.on("/api/interval", HTTP_POST, [this]() { set_interval(); });
+    captive_portal.on("/api/quiet", HTTP_POST, [this]() { set_quiet_hours(); });
     captive_portal.on("/api/next", HTTP_POST, [this]() { pick_next_image(); });
     captive_portal.on("/api/next", HTTP_DELETE, [this]() { clear_next_image(); });
 
@@ -259,6 +263,43 @@ void PortalRoutes::set_interval()
     server.send(http_ok, text_content_type, "saved");
 
     ESP_LOGI(tag, "interval set to %u s", static_cast<unsigned>(*interval_seconds));
+}
+
+void PortalRoutes::set_quiet_hours()
+{
+    WebServer& server = captive_portal.web_server();
+    const String body = server.arg(plain_body_argument);
+    const etl::optional<QuietSetting> setting =
+        parse_quiet_setting(etl::string_view(body.c_str(), body.length()));
+
+    if (!setting.has_value())
+    {
+        ESP_LOGW(tag, "quiet hours not set: the request held no valid setting");
+        server.send(http_bad_request, text_content_type, "not a quiet-hours setting");
+        return;
+    }
+
+    FrameState state = state_store.load();
+    state.quiet_start_hour = setting->start_hour;
+    state.quiet_end_hour = setting->end_hour;
+    state.time_zone_rule = setting->time_zone_rule;
+
+    if (!state_store.save(state))
+    {
+        ESP_LOGE(tag, "quiet hours not saved");
+        server.send(http_internal_error, text_content_type, "quiet hours not saved");
+        return;
+    }
+
+    server.sendHeader(cache_control_header, no_store);
+    server.send(http_ok, text_content_type, "saved");
+
+    ESP_LOGI(
+        tag,
+        "quiet hours set to %u to %u, rule \"%s\"",
+        static_cast<unsigned>(setting->start_hour),
+        static_cast<unsigned>(setting->end_hour),
+        setting->time_zone_rule.c_str());
 }
 
 void PortalRoutes::pick_next_image()
@@ -502,6 +543,20 @@ void PortalRoutes::serve_status()
             static_cast<unsigned>(rtc_manager.get_epoch()));
     }
 
+    // The quiet hours with their rule, or null when there are none. The stored rule holds only
+    // characters that need no escaping, and the decoder guarantees its terminator.
+    char quiet_text[quiet_text_capacity] = "null";
+    if (state.quiet_start_hour != state.quiet_end_hour)
+    {
+        std::snprintf(
+            quiet_text,
+            sizeof(quiet_text),
+            "{\"start\":%u,\"end\":%u,\"rule\":\"%s\"}",
+            static_cast<unsigned>(state.quiet_start_hour),
+            static_cast<unsigned>(state.quiet_end_hour),
+            state.time_zone_rule.c_str());
+    }
+
     char status[status_capacity];
     const int length = std::snprintf(
         status,
@@ -509,7 +564,7 @@ void PortalRoutes::serve_status()
         "{\"count\":%u,\"max\":%u,\"current\":%s,"
         "\"shown\":%u,\"interval_seconds\":%u,"
         "\"battery_mv\":%u,\"sd_free_bytes\":%s,\"network\":%s,"
-        "\"last_problem\":%s,\"rtc_epoch\":%s,\"next\":%s}",
+        "\"last_problem\":%s,\"rtc_epoch\":%s,\"next\":%s,\"quiet\":%s}",
         static_cast<unsigned>(image_collection.count()),
         static_cast<unsigned>(max_images),
         current_text,
@@ -520,7 +575,8 @@ void PortalRoutes::serve_status()
         network_text.c_str(),
         last_problem_text,
         rtc_epoch_text,
-        next_text);
+        next_text,
+        quiet_text);
 
     if (length < 0 || static_cast<std::size_t>(length) >= sizeof(status))
     {

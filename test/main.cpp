@@ -26,6 +26,7 @@ void run_epoch_text_tests();
 void run_interval_text_tests();
 void run_caption_text_tests();
 void run_quiet_hours_tests();
+void run_quiet_text_tests();
 
 int main()
 {
@@ -48,5 +49,6 @@ int main()
     run_interval_text_tests();
     run_caption_text_tests();
     run_quiet_hours_tests();
+    run_quiet_text_tests();
     return UNITY_END();
 }
