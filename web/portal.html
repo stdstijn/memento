@@ -9,7 +9,7 @@
   <body>
     <header>
       <h1>memento</h1>
-      <span id="header-count"></span>
+      <button id="sleep-open" class="header-sleep" aria-label="Let the frame sleep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.6A7.5 7.5 0 0 1 9.4 4.5a7.5 7.5 0 1 0 10.1 10.1z"/></svg></button>
     </header>
 
     <main>
@@ -66,7 +66,6 @@
         <p id="problem" class="banner" hidden></p>
 
         <div id="status" class="stats">Loading status…</div>
-        <button id="finish">Done, let the frame sleep</button>
 
         <h2>Settings</h2>
         <div class="settings">
@@ -99,7 +98,7 @@
             this page again.</p>
           <p>Join the frame's Wi-Fi and open memento.home.arpa in your browser. The Wi-Fi sign-in
             window can't pick photos.</p>
-          <p>Tap Done or press the frame's button once to finish. The frame also goes back to sleep
+          <p>Tap the moon at the top or press the frame's button once to finish. The frame also goes back to sleep
             after 10 minutes without use, or after 30 minutes.</p>
         </details>
 
@@ -154,6 +153,19 @@
             <button id="sheet-cancel" class="secondary">Keep it</button>
             <button id="sheet-confirm-delete" class="danger">Delete</button>
           </div>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="sleep-sheet" class="sheet sleep-sheet">
+      <div class="sheet-body">
+        <svg class="sleep-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.6A7.5 7.5 0 0 1 9.4 4.5a7.5 7.5 0 1 0 10.1 10.1z"/></svg>
+        <strong class="sleep-title">Let the frame sleep?</strong>
+        <p id="sleep-text" class="sleep-text"></p>
+        <p class="note">Hold the frame's button for 3 seconds to come back here.</p>
+        <div class="button-row">
+          <button id="sleep-cancel" class="secondary">Not now</button>
+          <button id="finish">Sleep now</button>
         </div>
       </div>
     </dialog>

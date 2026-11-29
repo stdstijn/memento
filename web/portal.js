@@ -32,7 +32,8 @@ const sheetShowConfirm = document.getElementById('sheet-show-confirm');
 const sheetShowQuestion = document.getElementById('sheet-show-question');
 const toast = document.getElementById('toast');
 const header = document.querySelector('header');
-const headerCount = document.getElementById('header-count');
+const sleepSheet = document.getElementById('sleep-sheet');
+const sleepText = document.getElementById('sleep-text');
 const collectionCount = document.getElementById('collection-count');
 const infoTab = document.querySelector('.tab[data-view="view-info"]');
 const finishButton = document.getElementById('finish');
@@ -273,8 +274,6 @@ function showStatus(info) {
     frameStatus = info;
     nextId = info.next;
     const battery = batteryLevel(info.battery_mv);
-    headerCount.textContent =
-        describeCount(info.count) + ' · battery ' + battery.name.toLowerCase();
     collectionCount.textContent = info.count + ' / ' + info.max;
 
     const batteryTile = statTile('Battery', battery.name, '');
@@ -295,7 +294,8 @@ function showStatus(info) {
     const hasProblem = info.last_problem !== null;
     problem.hidden = !hasProblem;
     problem.textContent = 'Last problem: ' + info.last_problem;
-    infoTab.classList.toggle('alert', hasProblem);
+    // A low battery also puts the dot on the Frame tab, now that the header no longer shows it.
+    infoTab.classList.toggle('alert', hasProblem || battery.name === 'Low');
 }
 
 // Selects the button of the frame's interval; none when the card holds another value.
@@ -1186,6 +1186,8 @@ for (const tab of document.querySelectorAll('.tab')) {
 // lost connection counts as finished too; only an error answer keeps the app open.
 async function finishSession() {
     finishButton.disabled = true;
+    // Closed first, because the toast and the Goodnight screen are drawn under an open dialog.
+    sleepSheet.close();
     try {
         const response = await fetch('/api/finish', { method: 'POST' });
         if (!response.ok) {
@@ -1204,6 +1206,18 @@ async function finishSession() {
         'Goodnight',
         'The frame is going to sleep. Hold its button for 3 seconds to open this page again.'
     );
+}
+
+// Says which photo stays on the frame: its caption when it has one.
+function openSleepSheet() {
+    const caption = captions.get(onFrame.dataset.id);
+    if (!onFrame.hidden && caption) {
+        sleepText.textContent = 'It keeps showing “' + caption + '”.';
+    } else {
+        sleepText.textContent = 'It keeps showing the photo it shows now.';
+    }
+    finishButton.disabled = false;
+    sleepSheet.showModal();
 }
 
 // The last screen once the session has ended, with a copy of the picture the frame shows.
@@ -1228,6 +1242,13 @@ function showFinishedScreen(picture, title, text) {
 }
 
 finishButton.addEventListener('click', finishSession);
+document.getElementById('sleep-open').addEventListener('click', openSleepSheet);
+document.getElementById('sleep-cancel').addEventListener('click', () => sleepSheet.close());
+sleepSheet.addEventListener('click', (event) => {
+    if (event.target === sleepSheet) {
+        sleepSheet.close();
+    }
+});
 
 for (const button of intervalButtons) {
     button.addEventListener('click', () => setFrameInterval(Number(button.dataset.seconds)));

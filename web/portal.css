@@ -113,13 +113,46 @@ h1 {
 }
 
 /* Meta values (counts, dates, byte counts) are plain soft text; mono is kept for labels. */
-#header-count,
 h2 small,
 .sheet-added,
 .caption-limit {
     color: var(--ink-soft);
     font-size: 0.78rem;
     font-weight: 400;
+}
+
+/* The one exception to the button styles: Done is a bare line icon like the tab bar's, so it
+   does not compete with the page. It opens the sleep sheet, which says what happens. */
+button.header-sleep {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    min-height: 0;
+    height: 40px;
+    margin: -8px -8px -8px 0;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--ink);
+}
+
+button.header-sleep:active {
+    background: var(--wall);
+}
+
+.header-sleep svg,
+.sleep-icon {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.header-sleep svg {
+    width: 22px;
+    height: 22px;
+    stroke-width: 1.7;
 }
 
 main {
@@ -401,6 +434,35 @@ label.button {
     width: 100%;
     height: auto;
     border-radius: 3px;
+}
+
+/* The sleep sheet: centred, a moon, the question, what happens, and two answers. */
+.sleep-sheet .sheet-body {
+    justify-items: center;
+    gap: 12px;
+    text-align: center;
+}
+
+.sleep-icon {
+    width: 34px;
+    height: 34px;
+    color: var(--ink);
+    stroke-width: 1.4;
+}
+
+.sleep-title {
+    font-size: 1.15rem;
+}
+
+.sleep-text {
+    max-width: 30ch;
+    color: var(--ink-soft);
+    font-size: 0.85rem;
+}
+
+.sleep-sheet .button-row {
+    width: 100%;
+    margin-top: 8px;
 }
 
 .sheet-buttons {
