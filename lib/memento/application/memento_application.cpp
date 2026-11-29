@@ -67,9 +67,10 @@ void log_heap(const char* moment)
 {
     ESP_LOGI(
         tag,
-        "%s: free heap %u largest block %u PSRAM %u",
+        "%s: free heap %u lowest %u largest block %u PSRAM %u",
         moment,
         static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
+        static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)),
         static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)),
         static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)));
 }
