@@ -336,6 +336,7 @@ async function setFrameInterval(seconds) {
             showToast('The interval could not be changed (' + response.status + ')');
         }
     } catch (error) {
+        console.warn('Interval not saved:', error);
         showToast('The interval could not be changed');
     }
 
@@ -405,6 +406,7 @@ async function setQuietHours(hours) {
             showToast('The quiet hours could not be changed (' + response.status + ')');
         }
     } catch (error) {
+        console.warn('Quiet hours not saved:', error);
         showToast('The quiet hours could not be changed');
     }
 
@@ -633,6 +635,7 @@ async function toggleNext() {
             return;
         }
     } catch (error) {
+        console.warn('Show next not changed:', error);
         showToast('The next photo could not be changed');
         return;
     }
@@ -807,6 +810,7 @@ async function showFrameCaption(id) {
     try {
         await loadCaption(id);
     } catch (error) {
+        console.warn('Caption of the photo on the frame not loaded:', error);
         return;
     }
     if (onFrame.dataset.id === id) {
@@ -1049,6 +1053,7 @@ async function makePreview(indices) {
         const bytes = await encodePalettePng(indices, PANEL_WIDTH, PANEL_HEIGHT, MATCH_PALETTE);
         return new Blob([bytes], { type: PREVIEW_TYPE });
     } catch (error) {
+        console.warn('Preview not made:', error);
         return null;
     }
 }
