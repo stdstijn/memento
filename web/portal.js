@@ -509,6 +509,15 @@ function describeName(id) {
     return added + ' · ' + id;
 }
 
+// "Added 14 November", or the name when it gives no date (photos not added by this portal).
+function describeAddedOrName(id) {
+    const added = describeAdded(id);
+    if (added === '') {
+        return id;
+    }
+    return added;
+}
+
 async function deletePhoto(id) {
     try {
         const response = await fetch('/api/images/' + id, { method: 'DELETE' });
@@ -586,18 +595,19 @@ async function showFramePreview(id) {
 // The thumbnail is copied from the gallery tile at once; the preview follows (showPreview).
 function openSheet(item) {
     sheetId = item.dataset.id;
-    sheetAdded.textContent = describeName(sheetId);
+    sheetAdded.textContent = describeAddedOrName(sheetId);
     showSheetCaption(sheetId);
     const isCurrent = item.classList.contains('current');
     const isNext = sheetId === nextId;
+    // "Photo 3 of 12", with the photo's state when it has one.
+    const position = Array.from(list.children).indexOf(item) + 1;
+    let kicker = 'Photo ' + position + ' of ' + list.children.length;
     if (isCurrent) {
-        sheetCurrent.textContent = 'On the frame now';
+        kicker += ' · On the frame now';
     } else if (isNext) {
-        sheetCurrent.textContent = 'Shows next';
-    } else {
-        const position = Array.from(list.children).indexOf(item) + 1;
-        sheetCurrent.textContent = 'Photo ' + position + ' of ' + list.children.length;
+        kicker += ' · Shows next';
     }
+    sheetCurrent.textContent = kicker;
     // The photo on the frame needs no pick and showing it again would only redraw it; a picked
     // one offers to undo the pick.
     sheetShowRow.hidden = isCurrent;
@@ -651,10 +661,9 @@ async function toggleNext() {
 
 // Show now ends the portal, so it asks first; it also says when it replaces another photo's pick.
 function askShowNow() {
-    let question = 'Show this photo now? The frame changes in about 30 seconds, then sleeps; ' +
-        'this page closes.';
+    let question = 'Show it now? The frame changes in about 30 seconds and this page closes.';
     if (nextId !== null && nextId !== sheetId) {
-        question += ' This replaces the photo picked to show next.';
+        question += ' It replaces the photo picked to show next.';
     }
     sheetShowQuestion.textContent = question;
     sheetActions.hidden = true;

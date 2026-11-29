@@ -217,6 +217,17 @@ button.danger {
     color: var(--danger);
 }
 
+/* A destructive action that is not the point of its screen: red text that asks first. */
+button.quiet-danger {
+    justify-self: center;
+    width: auto;
+    min-height: 36px;
+    padding: 0 12px;
+    background: none;
+    color: var(--danger);
+    font-size: 0.85rem;
+}
+
 .button-row {
     display: flex;
     gap: 8px;
@@ -492,6 +503,12 @@ label.button {
     gap: 8px;
     color: var(--ink-soft);
     font-size: 0.85rem;
+}
+
+/* The question itself, right above its two answers. */
+.confirm > span {
+    color: var(--ink);
+    font-weight: 600;
 }
 
 /* Toast: a short message on a paper card just under the colour band, unlike the ink tab bar at
