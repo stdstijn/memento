@@ -12,6 +12,7 @@ const zoomSlider = document.getElementById('zoom');
 const editorPanel = document.getElementById('editor');
 const chooseArea = document.getElementById('photo-choose');
 const chooseNote = document.getElementById('photo-choose-note');
+const chooseTitle = document.getElementById('photo-choose-title');
 const dragHint = document.getElementById('drag-hint');
 const newCaption = document.getElementById('new-caption');
 const newCaptionNote = document.getElementById('new-caption-note');
@@ -50,7 +51,6 @@ let showingOriginal = false;
 let convertedIndices = null;
 // The dithered preview, put back after showing the original without dithering again.
 let convertedPixels = null;
-let convertedName = '';
 
 // Two ids from the same millisecond would collide on the device, so each id is at least one
 // millisecond after the previous one.
@@ -112,7 +112,8 @@ function offerDownload(indices) {
     download.hidden = false;
 }
 
-// The button hides until the next conversion, so one photo is not uploaded twice by accident.
+// The editor closes for the upload, so its row sits right under the choose area; it opens again
+// when the photo was not added, with the button back to try once more.
 async function uploadConverted() {
     const caption = cleanCaption(newCaption.value);
     if (captionBytes(caption) > CAPTION_MAX_BYTES) {
@@ -120,23 +121,36 @@ async function uploadConverted() {
         return;
     }
     uploadConvertedButton.hidden = true;
+    editorPanel.hidden = true;
+    chooseTitle.textContent = 'Add another photo';
+    chooseArea.hidden = false;
 
     const id = nextPhotoId();
     const file = new File([encodeDisplayBmp(convertedIndices)], id + '.bmp', { type: 'image/bmp' });
-    const row = addUploadRow(convertedUploads, convertedName + ' as ' + id);
+    let label = caption;
+    if (label === '') {
+        label = 'Your photo';
+    }
+    const row = addUploadRow(convertedUploads, label);
     // Kept first: a new conversion may replace them during the upload.
     const pixels = convertedPixels;
     const indices = convertedIndices;
 
     const uploaded = await uploadFile(file, row.progress, row.result);
-    if (uploaded) {
-        await uploadPictures(id, pixels, indices, row.result);
-        await uploadCaption(id, caption, row.result);
-        showToast('Added to the frame');
-    } else {
+    if (!uploaded) {
         showToast('The photo could not be added');
+        chooseArea.hidden = true;
+        editorPanel.hidden = false;
+        uploadConvertedButton.hidden = false;
+        await load();
+        return;
     }
+
+    await uploadPictures(id, pixels, indices, row.result);
+    await uploadCaption(id, caption, row.result);
+    showToast('Added to the frame');
     await load();
+    offerSeeIt(row, id);
 }
 
 // Saved last, after the photo and its pictures; one that fails leaves the photo without it. The
@@ -151,9 +165,7 @@ async function uploadCaption(id, caption, result) {
     const problem = await saveCaption(id, caption);
     if (problem) {
         result.append('; caption failed (' + problem + ')');
-        return;
     }
-    result.append('; caption saved');
 }
 
 function showNewCaptionCount() {
@@ -192,7 +204,6 @@ function convertPhoto() {
     offerDownload(indices);
 
     convertedIndices = indices;
-    convertedName = photo.name;
     uploadConvertedButton.hidden = false;
 
     // In the browser console only: phones may be slow with big photos.

@@ -995,25 +995,27 @@ function uploadFile(file, progress, result) {
         request.upload.addEventListener('progress', (event) => {
             if (event.lengthComputable) {
                 progress.value = Math.floor((event.loaded / event.total) * BAR_BLOCKS) / BAR_BLOCKS;
+                result.textContent = 'Adding… ' + Math.round(progress.value * 100) + '%';
             }
         });
 
         // The device checks the whole file before it answers, which takes a few seconds.
         request.upload.addEventListener('load', () => {
-            result.textContent = 'checking on the device…';
+            result.textContent = 'Checking on the frame…';
         });
 
         request.addEventListener('load', () => {
-            result.textContent = request.responseText;
-            if (request.status !== 200) {
-                result.textContent = 'failed (' + request.status + '): ' + request.responseText;
+            if (request.status === 200) {
+                result.textContent = 'Added to the frame';
+            } else {
+                result.textContent = 'Not added (' + request.status + '): ' + request.responseText;
             }
 
             resolve(request.status === 200);
         });
 
         request.addEventListener('error', () => {
-            result.textContent = 'failed: connection lost';
+            result.textContent = 'Not added: the connection was lost';
             resolve(false);
         });
 
@@ -1051,7 +1053,7 @@ async function makePreview(indices) {
 }
 
 // Sent after the photo as its own request; `picture` is THUMBNAIL_UPLOAD or PREVIEW_UPLOAD. One
-// that fails leaves the photo without that picture.
+// that fails leaves the photo without that picture, and only then does the row say so.
 async function uploadPicture(id, blob, picture, result) {
     if (!blob) {
         result.append('; no ' + picture.name + ' (could not be made)');
@@ -1073,7 +1075,6 @@ async function uploadPicture(id, blob, picture, result) {
             return;
         }
 
-        result.append('; ' + picture.name + ' uploaded');
     } catch (error) {
         result.append('; ' + picture.name + ' failed: ' + error.message);
     }
@@ -1088,23 +1089,42 @@ async function uploadPictures(id, pixels, indices, result) {
     await uploadPicture(id, preview, PREVIEW_UPLOAD, result);
 }
 
+// A row on top of the others, so the newest upload is the one in view.
 function addUploadRow(rows, label) {
     // Starts at 0: without a value the bar is indeterminate, which some browsers draw full.
     const progress = document.createElement('progress');
     progress.value = 0;
     const result = document.createElement('span');
     result.className = 'upload-result';
-    result.textContent = 'waiting';
+    result.textContent = 'Waiting…';
 
     const name = document.createElement('span');
     name.className = 'upload-name';
     name.textContent = label;
+    const head = document.createElement('span');
+    head.className = 'upload-head';
+    head.append(name);
 
     const item = document.createElement('li');
-    item.append(name, result, progress);
-    rows.appendChild(item);
+    item.append(head, result, progress);
+    rows.prepend(item);
 
-    return { progress, result };
+    return { head, progress, result };
+}
+
+// Adds "See it" to an upload row: it opens the photo's sheet on the Photos tab.
+function offerSeeIt(row, id) {
+    const link = document.createElement('button');
+    link.className = 'text-link';
+    link.textContent = 'See it';
+    link.addEventListener('click', () => {
+        const item = list.querySelector('[data-id="' + id + '"]');
+        showView('view-photos');
+        if (item) {
+            openSheet(item);
+        }
+    });
+    row.head.append(link);
 }
 
 // The tab bar shows one view at a time; the hidden views keep their state.

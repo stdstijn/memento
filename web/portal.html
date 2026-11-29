@@ -39,7 +39,7 @@
       <section class="view" id="view-add" hidden>
         <label id="photo-choose" class="choose-area" for="photo-picker">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 8"/></svg>
-          <strong>Choose a photo</strong>
+          <strong id="photo-choose-title">Choose a photo</strong>
           <span>You'll see exactly how the frame will show it.</span>
         </label>
         <input type="file" id="photo-picker" class="visually-hidden" accept="image/*">
@@ -49,8 +49,8 @@
         <div id="editor" hidden>
           <div class="preview-stage">
             <canvas id="preview" width="600" height="448"></canvas>
+            <p id="drag-hint" class="note"></p>
           </div>
-          <p id="drag-hint" class="note"></p>
           <div class="editor-controls">
             <div class="segmented">
               <button id="fit-photo" disabled>Fit</button>
@@ -63,9 +63,9 @@
             <span id="new-caption-note" class="caption-limit" hidden></span>
           </div>
           <button id="upload-converted" hidden>Add to the frame</button>
-          <div class="button-row">
+          <div class="choose-again">
             <label class="button secondary" for="photo-picker">Choose another</label>
-            <a id="download" class="button secondary" hidden>Save a copy</a>
+            <a id="download" class="text-link" hidden>Save a copy</a>
           </div>
         </div>
         <ul id="converted-uploads" class="upload-rows"></ul>

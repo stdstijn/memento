@@ -757,10 +757,41 @@ label.button {
     gap: 20px;
 }
 
+/* The preview with its hint underneath, both on the wall band. */
 .preview-stage {
+    display: grid;
+    gap: 10px;
     margin: 0 calc(-1 * var(--page-padding));
     padding: 22px 30px;
     background: var(--wall);
+}
+
+#drag-hint {
+    text-align: center;
+}
+
+/* Choose another, with Save a copy as a small link under it. */
+.choose-again {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+}
+
+/* An extra next to a main action: underlined ink text instead of a button. */
+.text-link {
+    display: inline-flex;
+    align-items: center;
+    width: auto;
+    min-height: 44px;
+    padding: 0 8px;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
 }
 
 /* A finger on the preview pinches or drags the photo instead of scrolling or zooming the page,
@@ -911,11 +942,26 @@ input[type="range"] {
     animation: fade-in 0.2s ease;
 }
 
+/* The photo's name, with See it at the right once it is on the frame. */
+.upload-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
 .upload-name {
+    min-width: 0;
     overflow: hidden;
     font-weight: 700;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.upload-head .text-link {
+    min-height: 0;
+    padding: 0;
+    font-size: 0.8rem;
 }
 
 /* The bar sits between the name and the result. */
