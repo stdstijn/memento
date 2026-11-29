@@ -12,6 +12,7 @@ class RTCManager
 public:
     explicit RTCManager(Inkplate& inkplate);
 
+    // False when the clock was never set, lost power or its oscillator stopped (time unreliable).
     [[nodiscard]] bool is_set() const;
 
     [[nodiscard]] std::uint32_t get_epoch() const;
@@ -23,6 +24,8 @@ public:
     void clear_alarm_flag();
 
 private:
+    [[nodiscard]] bool oscillator_stopped() const;
+
     Inkplate& inkplate;
 };
 
