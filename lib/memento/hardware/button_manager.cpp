@@ -64,7 +64,7 @@ ButtonAction ButtonManager::classify_press(std::uint32_t duration_miliseconds) c
         action = ButtonAction::Long;
     }
 
-    ESP_LOGD(tag, "pressed %u ms -> %s", duration_miliseconds, action.c_str());
+    ESP_LOGI(tag, "pressed %u ms -> %s", duration_miliseconds, action.c_str());
 
     return action;
 }

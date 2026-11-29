@@ -145,7 +145,7 @@ bool PowerManager::arm_watchdog(std::uint32_t timeout_miliseconds)
         return false;
     }
 
-    ESP_LOGD(tag, "task watchdog armed for %u s", seconds);
+    ESP_LOGI(tag, "task watchdog armed for %u s", seconds);
 
     return true;
 }
