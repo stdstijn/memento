@@ -1,5 +1,7 @@
 #include "battery_monitor.hpp"
 
+#include "battery_curve.hpp"
+
 #include <Arduino.h>
 #include <Inkplate.h>
 
@@ -18,10 +20,10 @@ constexpr double maximum_voltage = 5.0;
 constexpr double milivolts_per_volt = 1000.0;
 constexpr double rounding_offset = 0.5;
 
-constexpr std::uint32_t empty_milivolt = 3000;
-constexpr std::uint32_t full_milivolt = 4200;
-constexpr std::uint8_t empty_percent = 0;
-constexpr std::uint8_t full_percent = 100;
+// One reading is a single ADC sample; averaging keeps the noise from flipping the low-battery hold,
+// whose start and end are only about 60 mV apart. Each reading switches the divider on and waits
+// 5 ms, so 16 take roughly 100 ms (unmeasured).
+constexpr std::uint32_t readings_per_measurement = 16;
 
 } // namespace
 
@@ -30,7 +32,34 @@ BatteryMonitor::BatteryMonitor(Inkplate& inkplate)
 {
 }
 
+etl::optional<std::uint8_t> BatteryMonitor::read_percent() const
+{
+    return battery_percent(read_voltage_mv());
+}
+
 std::uint32_t BatteryMonitor::read_voltage_mv() const
+{
+    std::uint32_t total_milivolt = 0;
+
+    for (std::uint32_t reading = 0; reading < readings_per_measurement; ++reading)
+    {
+        const std::uint32_t milivolt = read_once_mv();
+
+        if (milivolt == 0)
+        {
+            return 0;
+        }
+        total_milivolt += milivolt;
+    }
+
+    const std::uint32_t milivolt = total_milivolt / readings_per_measurement;
+
+    ESP_LOGD(tag, "battery voltage %u mV", milivolt);
+
+    return milivolt;
+}
+
+std::uint32_t BatteryMonitor::read_once_mv() const
 {
     const double voltage = inkplate.readBattery();
 
@@ -40,28 +69,7 @@ std::uint32_t BatteryMonitor::read_voltage_mv() const
         return 0;
     }
 
-    const std::uint32_t milivolt =
-        static_cast<std::uint32_t>(voltage * milivolts_per_volt + rounding_offset);
-
-    ESP_LOGD(tag, "battery voltage %u mV", milivolt);
-
-    return milivolt;
-}
-
-std::uint8_t BatteryMonitor::estimate_percent(std::uint32_t milivolt) const
-{
-    // TODO: Replace this linear approximation with a calibrated Li-ion discharge curve.
-    if (milivolt < empty_milivolt)
-    {
-        return empty_percent;
-    }
-    if (milivolt > full_milivolt)
-    {
-        return full_percent;
-    }
-
-    return static_cast<std::uint8_t>(
-        (milivolt - empty_milivolt) * full_percent / (full_milivolt - empty_milivolt));
+    return static_cast<std::uint32_t>(voltage * milivolts_per_volt + rounding_offset);
 }
 
 } // namespace memento

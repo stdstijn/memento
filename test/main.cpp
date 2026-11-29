@@ -28,6 +28,7 @@ void run_caption_text_tests();
 void run_quiet_hours_tests();
 void run_quiet_text_tests();
 void run_led_pattern_tests();
+void run_battery_curve_tests();
 
 int main()
 {
@@ -52,5 +53,6 @@ int main()
     run_quiet_hours_tests();
     run_quiet_text_tests();
     run_led_pattern_tests();
+    run_battery_curve_tests();
     return UNITY_END();
 }

@@ -40,8 +40,41 @@ void test_wake_policy_reads_the_saved_interval_only_at_power_on()
     TEST_ASSERT_FALSE(memento::reads_saved_interval(memento::WakeReason::Unknown));
 }
 
+void test_wake_policy_battery_hold_starts_at_15_percent()
+{
+    using memento::battery_hold_after;
+    using memento::BatteryHold;
+
+    TEST_ASSERT_TRUE(battery_hold_after(BatteryHold::Off, 16) == BatteryHold::Off);
+    TEST_ASSERT_TRUE(battery_hold_after(BatteryHold::Off, 15) == BatteryHold::On);
+    TEST_ASSERT_TRUE(battery_hold_after(BatteryHold::Off, 0) == BatteryHold::On);
+}
+
+void test_wake_policy_battery_hold_ends_only_at_30_percent()
+{
+    using memento::battery_hold_after;
+    using memento::BatteryHold;
+
+    TEST_ASSERT_TRUE(battery_hold_after(BatteryHold::On, 16) == BatteryHold::On);
+    TEST_ASSERT_TRUE(battery_hold_after(BatteryHold::On, 29) == BatteryHold::On);
+    TEST_ASSERT_TRUE(battery_hold_after(BatteryHold::On, 30) == BatteryHold::Off);
+    TEST_ASSERT_TRUE(battery_hold_after(BatteryHold::On, 95) == BatteryHold::Off);
+}
+
+void test_wake_policy_battery_hold_never_holds_without_a_battery()
+{
+    using memento::battery_hold_after;
+    using memento::BatteryHold;
+
+    TEST_ASSERT_TRUE(battery_hold_after(BatteryHold::Off, etl::nullopt) == BatteryHold::Off);
+    TEST_ASSERT_TRUE(battery_hold_after(BatteryHold::On, etl::nullopt) == BatteryHold::Off);
+}
+
 void run_wake_policy_tests()
 {
     RUN_TEST(test_wake_policy);
     RUN_TEST(test_wake_policy_reads_the_saved_interval_only_at_power_on);
+    RUN_TEST(test_wake_policy_battery_hold_starts_at_15_percent);
+    RUN_TEST(test_wake_policy_battery_hold_ends_only_at_30_percent);
+    RUN_TEST(test_wake_policy_battery_hold_never_holds_without_a_battery);
 }
