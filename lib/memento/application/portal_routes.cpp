@@ -561,22 +561,22 @@ void PortalRoutes::serve_status()
     const int length = std::snprintf(
         status,
         sizeof(status),
-        "{\"count\":%u,\"max\":%u,\"current\":%s,"
-        "\"shown\":%u,\"interval_seconds\":%u,"
-        "\"battery_mv\":%u,\"sd_free_bytes\":%s,\"network\":%s,"
-        "\"last_problem\":%s,\"rtc_epoch\":%s,\"next\":%s,\"quiet\":%s}",
+        "{\"count\":%u,\"max\":%u,\"shown\":%u,\"current\":%s,\"next\":%s,"
+        "\"interval_seconds\":%u,\"quiet\":%s,"
+        "\"rtc_epoch\":%s,\"battery_mv\":%u,\"sd_free_bytes\":%s,\"network\":%s,"
+        "\"last_problem\":%s}",
         static_cast<unsigned>(image_collection.count()),
         static_cast<unsigned>(max_images),
-        current_text,
         static_cast<unsigned>(state.shown_images.count()),
+        current_text,
+        next_text,
         static_cast<unsigned>(state.interval_seconds),
+        quiet_text,
+        rtc_epoch_text,
         static_cast<unsigned>(battery_monitor.read_voltage_mv()),
         free_bytes_text,
         network_text.c_str(),
-        last_problem_text,
-        rtc_epoch_text,
-        next_text,
-        quiet_text);
+        last_problem_text);
 
     if (length < 0 || static_cast<std::size_t>(length) >= sizeof(status))
     {
