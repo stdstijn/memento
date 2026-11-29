@@ -29,6 +29,7 @@ etl::optional<std::uint8_t> parse_hour(etl::string_view text)
         {
             return etl::nullopt;
         }
+
         hour = static_cast<std::uint8_t>(hour * decimal_base + (character - '0'));
     }
 
@@ -46,6 +47,7 @@ bool is_rule_character(char character)
         (character >= 'A' && character <= 'Z') || (character >= 'a' && character <= 'z');
     const bool is_digit = character >= '0' && character <= '9';
     const bool is_punctuation = rule_punctuation.find(character) != etl::string_view::npos;
+
     return is_letter || is_digit || is_punctuation;
 }
 
@@ -60,6 +62,7 @@ etl::optional<etl::string_view> take_field(etl::string_view& text)
 
     const etl::string_view field = text.substr(0, end);
     text.remove_prefix(end + 1);
+
     return field;
 }
 
@@ -77,6 +80,7 @@ etl::optional<QuietSetting> parse_quiet_setting(etl::string_view text)
     {
         return etl::nullopt;
     }
+
     const etl::optional<etl::string_view> end_text = take_field(text);
     if (!end_text.has_value())
     {
