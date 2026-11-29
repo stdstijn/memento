@@ -22,12 +22,10 @@ const {
     THUMBNAIL_WIDTH,
     THUMBNAIL_HEIGHT,
     THUMBNAIL_MAX_BYTES,
-    photoIdFromFileName,
     averageHalf,
     thumbnailFitsDevice,
     PREVIEW_MAX_BYTES,
     previewFitsDevice,
-    devicePaletteIndices,
     crc32,
     encodePalettePng,
 } = require('./convert.js');
@@ -254,18 +252,6 @@ test('a thumbnail is a whole-pixel half of the panel with the same shape', () =>
     assert.strictEqual(THUMBNAIL_WIDTH * PANEL_HEIGHT, THUMBNAIL_HEIGHT * PANEL_WIDTH);
 });
 
-test('photo ids come from file names the device accepts', () => {
-    assert.strictEqual(photoIdFromFileName('mhx3k2a1.bmp'), 'mhx3k2a1');
-    assert.strictEqual(photoIdFromFileName('a'.repeat(16) + '.bmp'), 'a'.repeat(16));
-
-    assert.strictEqual(photoIdFromFileName('a'.repeat(17) + '.bmp'), null);
-    assert.strictEqual(photoIdFromFileName('Holiday.bmp'), null);
-    assert.strictEqual(photoIdFromFileName('holiday.BMP'), null);
-    assert.strictEqual(photoIdFromFileName('holiday.jpg'), null);
-    assert.strictEqual(photoIdFromFileName('my photo.bmp'), null);
-    assert.strictEqual(photoIdFromFileName('.bmp'), null);
-});
-
 test('halving keeps a flat colour and makes the image opaque', () => {
     const rgba = solidImage(4, 2, [255, 128, 0]);
     rgba[3] = 0;
@@ -376,15 +362,4 @@ test('a panel-sized dithered preview stays within the device limit', async () =>
     const png = await encodePalettePng(indices, PANEL_WIDTH, PANEL_HEIGHT, MATCH_PALETTE);
 
     assert.ok(previewFitsDevice(png.length), png.length + ' bytes');
-});
-
-test('decoded display BMP pixels map back to the device palette', () => {
-    const rgba = new Uint8ClampedArray(DEVICE_PALETTE.length * 4);
-    DEVICE_PALETTE.forEach((color, index) => rgba.set([...color, 255], index * 4));
-
-    assert.deepStrictEqual([...devicePaletteIndices(rgba)], [0, 1, 2, 3, 4, 5, 6]);
-
-    // A value shifted slightly by the browser still finds its colour.
-    const shifted = new Uint8ClampedArray([250, 130, 3, 255]);
-    assert.deepStrictEqual([...devicePaletteIndices(shifted)], [ORANGE]);
 });

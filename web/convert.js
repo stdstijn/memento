@@ -93,9 +93,6 @@ const BYTE_VALUES = 256;
 const BITS_PER_BYTE = 8;
 const LOW_BYTE = 0xff;
 
-// The device's rule for photo names (is_valid_image_id in image_entry.cpp).
-const PHOTO_FILE_NAME = /^([a-z0-9]{1,16})\.bmp$/;
-
 // The scale at which the photo just covers the whole panel.
 function coverScale(sourceWidth, sourceHeight) {
     return Math.max(PANEL_WIDTH / sourceWidth, PANEL_HEIGHT / sourceHeight);
@@ -292,16 +289,6 @@ function photoId(milliseconds) {
     return milliseconds.toString(ID_RADIX);
 }
 
-// The photo id of a display BMP file name ("<id>.bmp"), or null when the device would reject it.
-function photoIdFromFileName(fileName) {
-    const match = PHOTO_FILE_NAME.exec(fileName);
-    if (!match) {
-        return null;
-    }
-
-    return match[1];
-}
-
 // Halves both sides by averaging 2 x 2 blocks (`width` and `height` even), so a dither keeps the
 // colour it shows from a distance. Canvas scaling samples only some pixels and differs between
 // browsers. Returns opaque RGBA (ImageData layout).
@@ -329,23 +316,6 @@ function averageHalf(rgba, width, height) {
     }
 
     return half;
-}
-
-// The palette index of every pixel of a decoded display BMP (ImageData layout). The device only
-// accepts DEVICE_PALETTE colours; the nearest one is taken in case the browser shifted a value.
-function devicePaletteIndices(rgba) {
-    const indices = new Uint8Array(rgba.length / CHANNELS_RGBA);
-    for (let pixel = 0; pixel < indices.length; ++pixel) {
-        const offset = pixel * CHANNELS_RGBA;
-        indices[pixel] = nearestPaletteIndex(
-            rgba[offset],
-            rgba[offset + 1],
-            rgba[offset + 2],
-            DEVICE_PALETTE,
-        );
-    }
-
-    return indices;
 }
 
 const CRC32_TABLE = makeCrc32Table();
@@ -460,12 +430,10 @@ if (typeof module !== 'undefined') {
         THUMBNAIL_WIDTH,
         THUMBNAIL_HEIGHT,
         THUMBNAIL_MAX_BYTES,
-        photoIdFromFileName,
         averageHalf,
         thumbnailFitsDevice,
         PREVIEW_MAX_BYTES,
         previewFitsDevice,
-        devicePaletteIndices,
         crc32,
         encodePalettePng,
     };
