@@ -24,7 +24,7 @@ constexpr char tag[] = "App";
 
 constexpr std::uint32_t cycle_watchdog_timeout_miliseconds = 120000;
 
-// The long press is reported after 3 s while the button is still held.
+// The long press is reported after 2.5 s while the button is still held.
 constexpr std::uint32_t portal_release_timeout_miliseconds = 10000;
 
 // A button held while going to sleep would wake the chip at once, so sleep waits this long for
