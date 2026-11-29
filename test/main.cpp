@@ -27,6 +27,7 @@ void run_interval_text_tests();
 void run_caption_text_tests();
 void run_quiet_hours_tests();
 void run_quiet_text_tests();
+void run_led_pattern_tests();
 
 int main()
 {
@@ -50,5 +51,6 @@ int main()
     run_caption_text_tests();
     run_quiet_hours_tests();
     run_quiet_text_tests();
+    run_led_pattern_tests();
     return UNITY_END();
 }
