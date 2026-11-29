@@ -71,7 +71,7 @@ const ImageEntry* ImageManager::get_next_image(FrameState& state)
     return &entry;
 }
 
-bool ImageManager::display_image(const ImageEntry& entry, etl::string_view note)
+bool ImageManager::display_image(const ImageEntry& entry, const char* note)
 {
     return display_bmp(display_image_path(entry.id).c_str(), note, sd_card_manager, display);
 }

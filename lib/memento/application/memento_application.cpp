@@ -444,7 +444,7 @@ void MementoApplication::run_cycle()
     FrameState candidate = state;
     candidate.low_battery_hold = hold == BatteryHold::On;
 
-    etl::string_view note{};
+    const char* note = "";
     if (hold == BatteryHold::On)
     {
         note = charge_note;

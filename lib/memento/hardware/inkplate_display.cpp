@@ -35,8 +35,6 @@ constexpr int message_line_height_pixel = 40;
 // The built-in font scaled 2x (12x16 pixels) on a label with a little padding, set in from the
 // panel's corner.
 constexpr std::uint8_t note_text_scale = 2;
-constexpr int note_character_width_pixel = 12;
-constexpr int note_character_height_pixel = 16;
 constexpr int note_padding_pixel = 8;
 constexpr int note_corner_margin_pixel = 8;
 
@@ -108,7 +106,7 @@ bool InkplateDisplay::draw_pixel(int x, int y, DisplayColor color)
     return true;
 }
 
-void InkplateDisplay::draw_note(etl::string_view text)
+void InkplateDisplay::draw_note(const char* text)
 {
     if (!initialized)
     {
@@ -116,9 +114,23 @@ void InkplateDisplay::draw_note(etl::string_view text)
         return;
     }
 
-    const int text_width_pixel = static_cast<int>(text.size()) * note_character_width_pixel;
+    inkplate.setTextSize(note_text_scale);
+
+    std::int16_t bounds_x_pixel = 0;
+    std::int16_t bounds_y_pixel = 0;
+    std::uint16_t text_width_pixel = 0;
+    std::uint16_t text_height_pixel = 0;
+    inkplate.getTextBounds(
+        text,
+        0,
+        0,
+        &bounds_x_pixel,
+        &bounds_y_pixel,
+        &text_width_pixel,
+        &text_height_pixel);
+
     const int label_width_pixel = text_width_pixel + 2 * note_padding_pixel;
-    const int label_height_pixel = note_character_height_pixel + 2 * note_padding_pixel;
+    const int label_height_pixel = text_height_pixel + 2 * note_padding_pixel;
     const int label_x_pixel = inkplate.width() - note_corner_margin_pixel - label_width_pixel;
     const int label_y_pixel = inkplate.height() - note_corner_margin_pixel - label_height_pixel;
 
@@ -129,9 +141,10 @@ void InkplateDisplay::draw_note(etl::string_view text)
         label_height_pixel,
         INKPLATE_WHITE);
     inkplate.setTextColor(INKPLATE_BLACK);
-    inkplate.setTextSize(note_text_scale);
-    inkplate.setCursor(label_x_pixel + note_padding_pixel, label_y_pixel + note_padding_pixel);
-    inkplate.write(reinterpret_cast<const std::uint8_t*>(text.data()), text.size());
+    inkplate.setCursor(
+        label_x_pixel + note_padding_pixel - bounds_x_pixel,
+        label_y_pixel + note_padding_pixel - bounds_y_pixel);
+    inkplate.print(text);
 }
 
 void InkplateDisplay::show_diagnostic_pattern()

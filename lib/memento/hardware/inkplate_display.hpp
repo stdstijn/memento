@@ -1,7 +1,6 @@
 #pragma once
 
 #include <etl/span.h>
-#include <etl/string_view.h>
 
 #include <cstdint>
 
@@ -37,7 +36,7 @@ public:
 
     // Draws a short line on a small white label in the bottom-right corner; shown at the next
     // refresh.
-    void draw_note(etl::string_view text);
+    void draw_note(const char* text);
 
     void show_diagnostic_pattern();
 
