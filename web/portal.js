@@ -23,7 +23,6 @@ const onFrame = document.getElementById('on-frame');
 const onFramePicture = document.getElementById('on-frame-picture');
 const onFrameName = document.getElementById('on-frame-name');
 const onFrameAdded = document.getElementById('on-frame-added');
-const sheetView = document.getElementById('sheet-view');
 const sheetActions = document.getElementById('sheet-actions');
 const sheetConfirm = document.getElementById('sheet-confirm');
 const sheetNext = document.getElementById('sheet-next');
@@ -566,7 +565,6 @@ async function showPreview(id) {
     const preview = await loadPreview(id);
     if (preview && sheet.open && sheetId === id) {
         drawPicture(sheetPicture, preview);
-        sheetView.href = preview.src;
     }
 }
 
@@ -579,8 +577,7 @@ async function showFramePreview(id) {
     }
 }
 
-// The thumbnail is copied from the gallery tile at once; the preview follows (showPreview). Until
-// then, "View full size" opens the display BMP.
+// The thumbnail is copied from the gallery tile at once; the preview follows (showPreview).
 function openSheet(item) {
     sheetId = item.dataset.id;
     sheetAdded.textContent = describeName(sheetId);
@@ -604,7 +601,6 @@ function openSheet(item) {
     } else {
         sheetNext.textContent = 'Show next';
     }
-    sheetView.href = '/images/' + sheetId + '.bmp';
     sheetActions.hidden = false;
     sheetConfirm.hidden = true;
     drawPicture(sheetPicture, item.querySelector('.thumbnail'));
