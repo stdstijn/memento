@@ -24,6 +24,7 @@ const sheetActions = document.getElementById('sheet-actions');
 const sheetConfirm = document.getElementById('sheet-confirm');
 const sheetNext = document.getElementById('sheet-next');
 const toast = document.getElementById('toast');
+const header = document.querySelector('header');
 const headerCount = document.getElementById('header-count');
 const collectionCount = document.getElementById('collection-count');
 const infoTab = document.querySelector('.tab[data-view="view-info"]');
@@ -36,6 +37,8 @@ const TIME_ID_LENGTH = 8;
 const EARLIEST_PHOTO_TIME = Date.UTC(2024, 0, 1);
 const DAY_MILLISECONDS = 24 * 60 * 60 * 1000;
 const TOAST_MILLISECONDS = 3000;
+// Between the colour band and the toast (portal.css keeps the same gap at the top of the screen).
+const TOAST_GAP = 14;
 // The Goodnight refresh (portal.css); the app stays under it until then, fading out.
 const REFRESH_MILLISECONDS = 1000;
 
@@ -308,8 +311,10 @@ async function setFrameInterval(seconds) {
     showStatus(frameStatus);
 }
 
-// A short message above the tab bar that hides itself.
+// A short message at the top that hides itself: under the header while it shows, otherwise just
+// below the top of the screen (portal.css).
 function showToast(text) {
+    toast.style.setProperty('--toast-top', header.getBoundingClientRect().bottom + TOAST_GAP + 'px');
     toast.textContent = text;
     toast.classList.add('visible');
     clearTimeout(toastTimer);

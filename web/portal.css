@@ -503,12 +503,13 @@ label.button {
     font-size: 0.85rem;
 }
 
-/* Toast: a short message on a paper card just under the colour band (with the page scrolled to
-   the top), unlike the ink tab bar at the bottom */
+/* Toast: a short message on a paper card just under the colour band, unlike the ink tab bar at
+   the bottom. --toast-top is where the header ends when it shows (showToast); once the header has
+   scrolled away, the toast sits the same gap below the top of the screen. */
 
 #toast {
     position: fixed;
-    top: calc(env(safe-area-inset-top) + 78px);
+    top: max(calc(env(safe-area-inset-top) + 14px), var(--toast-top, 78px));
     left: 50%;
     z-index: 20;
     max-width: calc(100% - 40px);
