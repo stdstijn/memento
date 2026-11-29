@@ -1,4 +1,5 @@
 #include "memento_application.hpp"
+#include "quiet_hours.hpp"
 #include "wake_policy.hpp"
 
 #include "collection_state.hpp"
@@ -9,6 +10,7 @@
 #include <etl/array.h>
 
 #include <cstddef>
+#include <cstdlib>
 #include <ctime>
 #include <limits>
 
@@ -42,6 +44,9 @@ constexpr std::uint32_t portal_loop_delay_miliseconds = 10;
 // "2026-11-28 21:40:12 UTC" and the terminator.
 constexpr std::size_t clock_text_capacity = 24;
 
+constexpr std::uint32_t seconds_per_hour = 3600;
+constexpr std::uint32_t seconds_per_minute = 60;
+
 struct RecordedProblem
 {
     FrameProblem problem;
@@ -70,7 +75,7 @@ void log_heap(const char* moment)
 }
 
 // The RTC's time at every wake, so a serial session shows whether it kept time through sleep. The
-// portal sets it from the phone (PortalRoutes::set_clock); nothing else uses it yet.
+// portal sets it from the phone (PortalRoutes::set_clock); the quiet hours read it.
 void log_clock(RTCManager& rtc_manager)
 {
     if (!rtc_manager.is_set())
@@ -86,6 +91,59 @@ void log_clock(RTCManager& rtc_manager)
     etl::array<char, clock_text_capacity> text{};
     std::strftime(text.data(), text.size(), "%Y-%m-%d %H:%M:%S UTC", &utc);
     ESP_LOGI(tag, "RTC time %s", text.data());
+}
+
+// The local time of day in seconds, by the POSIX rule. TZ is set only for this conversion: the
+// Inkplate library's RTC epoch functions convert through it, so everywhere else it stays unset and
+// the RTC keeps UTC.
+std::uint32_t local_second_of_day(std::time_t utc, const TimeZoneRule& rule)
+{
+    setenv("TZ", rule.c_str(), 1);
+    tzset();
+    std::tm local{};
+    localtime_r(&utc, &local);
+    unsetenv("TZ");
+    tzset();
+
+    return static_cast<std::uint32_t>(local.tm_hour) * seconds_per_hour +
+           static_cast<std::uint32_t>(local.tm_min) * seconds_per_minute +
+           static_cast<std::uint32_t>(local.tm_sec);
+}
+
+// The saved interval, stretched past the quiet hours when it would end inside them. Without quiet
+// hours, a rule or a set RTC the interval stays as it is.
+std::uint32_t sleep_seconds_for(const FrameState& state, RTCManager& rtc_manager)
+{
+    if (state.quiet_start_hour == state.quiet_end_hour)
+    {
+        return state.interval_seconds;
+    }
+
+    if (state.time_zone_rule.empty() || !rtc_manager.is_set())
+    {
+        ESP_LOGW(tag, "quiet hours ignored: no time-zone rule or the RTC is not set");
+        return state.interval_seconds;
+    }
+
+    const std::uint32_t second_of_day =
+        local_second_of_day(rtc_manager.get_epoch(), state.time_zone_rule);
+    const std::uint32_t sleep_seconds = quiet_sleep_seconds(
+        second_of_day,
+        state.interval_seconds,
+        QuietHours{state.quiet_start_hour, state.quiet_end_hour});
+
+    ESP_LOGI(
+        tag,
+        "local time %02u:%02u by rule \"%s\"; quiet hours %u to %u; sleep %u s (interval %u s)",
+        static_cast<unsigned>(second_of_day / seconds_per_hour),
+        static_cast<unsigned>(second_of_day % seconds_per_hour / seconds_per_minute),
+        state.time_zone_rule.c_str(),
+        static_cast<unsigned>(state.quiet_start_hour),
+        static_cast<unsigned>(state.quiet_end_hour),
+        static_cast<unsigned>(sleep_seconds),
+        static_cast<unsigned>(state.interval_seconds));
+
+    return sleep_seconds;
 }
 
 } // namespace
@@ -234,7 +292,7 @@ FrameState MementoApplication::load_frame_state()
         state.interval_seconds = default_interval_seconds;
     }
 
-    sleep_interval_seconds = state.interval_seconds;
+    sleep_interval_seconds = sleep_seconds_for(state, rtc_manager);
 
     return state;
 }

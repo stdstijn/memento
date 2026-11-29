@@ -86,7 +86,9 @@ and every error path returns to the code that calls it.
 5. `go_to_sleep` powers the SD card down, waits up to 60 s if the button is still held (a held
    button would wake the chip at once), sets the timer and button wakes, disarms the watchdog and
    enters deep sleep. The interval comes from the saved state, or the 6 h default; a portal reads
-   the state again when it ends, so a new interval from the page applies to that sleep.
+   the state again when it ends, so a new interval from the page applies to that sleep. With quiet
+   hours saved, a sleep that would end inside them is stretched to their end (`quiet_hours.cpp`);
+   without a time-zone rule or a set RTC the interval stays as it is.
 
 **Cycle:** load the state, list `/memento/images`, show the "no photos" message on a button wake if
 there are none, reconcile the state with the listing, take the photo picked in the portal (next
@@ -297,8 +299,10 @@ with a firmware update or a delete); the display BMP carries no cache header.
 The page sends the phone's time once when it opens. The frame reads its RTC (the board's PCF85063A)
 before setting it, so every portal open logs how far the clock drifted since the last one (`RTC was
 3 s behind; set to …`, or `RTC was not set`). Every wake also logs the RTC's time after the display
-starts (`RTC time 2026-11-28 21:40:12 UTC`, or `RTC not set`). The time is stored as UTC; nothing uses
-it yet, and the wake schedule still runs on the deep-sleep timer.
+starts (`RTC time 2026-11-28 21:40:12 UTC`, or `RTC not set`). The RTC, the log and the status keep UTC.
+Only the quiet hours need local time: the page sends a POSIX `TZ` rule it derives from the phone, and
+the frame sets `TZ` just around one `localtime_r` call, because the Inkplate library's RTC epoch
+functions convert through `TZ`. The wake schedule still runs on the deep-sleep timer.
 
 Errors are plain text with a status code (400, 404, 409, 507, 500). Every route registers through
 `CaptivePortal::on`, which records the request time for the idle exit. Deleting the last photo is
