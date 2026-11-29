@@ -1,5 +1,6 @@
 #include "portal_routes.hpp"
 
+#include "battery_curve.hpp"
 #include "caption_text.hpp"
 #include "collection_state.hpp"
 #include "epoch_text.hpp"
@@ -72,6 +73,8 @@ constexpr std::size_t last_problem_text_capacity = 35;
 constexpr std::size_t current_text_capacity = max_image_id_length + 3;
 // The 10 digits of the largest 32-bit number and the terminator.
 constexpr std::size_t rtc_epoch_text_capacity = 11;
+// "null" or 0 to 100.
+constexpr std::size_t battery_percent_text_capacity = 5;
 
 // The library puts a plain-text body into this argument.
 constexpr char plain_body_argument[] = "plain";
@@ -611,13 +614,30 @@ void PortalRoutes::serve_status()
             state.time_zone_rule.c_str());
     }
 
+    // Read once so the two values agree. Wi-Fi is on, so this reads a little lower than the cycle's
+    // reading, which decides the hold.
+    const std::uint32_t battery_milivolt = battery_monitor.read_voltage_mv();
+    const etl::optional<std::uint8_t> percent = battery_percent(battery_milivolt);
+
+    // The page shows the percentage; Details keeps the voltage for calibration.
+    char battery_percent_text[battery_percent_text_capacity] = "null";
+    if (percent.has_value())
+    {
+        std::snprintf(
+            battery_percent_text,
+            sizeof(battery_percent_text),
+            "%u",
+            static_cast<unsigned>(percent.value()));
+    }
+
     char status[status_capacity];
     const int length = std::snprintf(
         status,
         sizeof(status),
         "{\"count\":%u,\"max\":%u,\"shown\":%u,\"current\":%s,\"next\":%s,"
         "\"interval_seconds\":%u,\"quiet\":%s,"
-        "\"rtc_epoch\":%s,\"battery_mv\":%u,\"sd_free_bytes\":%s,\"network\":%s,"
+        "\"rtc_epoch\":%s,\"battery_mv\":%u,\"battery_percent\":%s,\"sd_free_bytes\":%s,"
+        "\"network\":%s,"
         "\"last_problem\":%s}",
         static_cast<unsigned>(image_collection.count()),
         static_cast<unsigned>(max_images),
@@ -627,7 +647,8 @@ void PortalRoutes::serve_status()
         static_cast<unsigned>(state.interval_seconds),
         quiet_text,
         rtc_epoch_text,
-        static_cast<unsigned>(battery_monitor.read_voltage_mv()),
+        static_cast<unsigned>(battery_milivolt),
+        battery_percent_text,
         free_bytes_text,
         network_text.c_str(),
         last_problem_text);

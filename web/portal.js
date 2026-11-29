@@ -53,9 +53,10 @@ const TOAST_GAP = 14;
 // The exit screen's fade-in (portal.css); the app stays hidden under the paper until then.
 const REFRESH_MILLISECONDS = 1000;
 
-// Rough levels for a single lithium cell, not measured on this frame's battery.
-const BATTERY_FULL_MV = 3900;
-const BATTERY_HALF_MV = 3600;
+// Levels of the frame's battery percentage. Low starts where the frame resumes after a hold.
+const BATTERY_FULL_PERCENT = 70;
+const BATTERY_HALF_PERCENT = 30;
+const PERCENT_PER_WHOLE = 100;
 const MILLIVOLTS_PER_VOLT = 1000;
 // The upload bar fills a whole block at a time; portal.css draws it as this many blocks.
 const BAR_BLOCKS = 20;
@@ -150,15 +151,22 @@ function describeInterval(seconds) {
     return 'every ' + Math.round(seconds / 60) + ' min';
 }
 
-function batteryLevel(millivolts) {
-    if (millivolts >= BATTERY_FULL_MV) {
-        return { name: 'Full', fill: 1 };
-    }
-    if (millivolts >= BATTERY_HALF_MV) {
-        return { name: 'Half', fill: 0.5 };
+// The frame sends null without a battery (USB power only).
+function batteryLevel(percent) {
+    if (percent === null) {
+        return { name: 'USB', fill: 1, detail: 'no battery' };
     }
 
-    return { name: 'Low', fill: 0.15 };
+    const fill = percent / PERCENT_PER_WHOLE;
+    const detail = percent + '%';
+    if (percent >= BATTERY_FULL_PERCENT) {
+        return { name: 'Full', fill, detail };
+    }
+    if (percent >= BATTERY_HALF_PERCENT) {
+        return { name: 'Half', fill, detail };
+    }
+
+    return { name: 'Low', fill, detail };
 }
 
 // A bar under the battery level; red when the battery is low (portal.css).
@@ -295,10 +303,10 @@ async function setFrameClock() {
 function showStatus(info) {
     frameStatus = info;
     nextId = info.next;
-    const battery = batteryLevel(info.battery_mv);
+    const battery = batteryLevel(info.battery_percent);
     collectionCount.textContent = describeCount(info.count);
 
-    const batteryTile = statTile('Battery', battery.name, '');
+    const batteryTile = statTile('Battery', battery.name, battery.detail);
     batteryTile.append(batteryMeter(battery));
 
     status.replaceChildren(
