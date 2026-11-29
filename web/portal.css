@@ -112,10 +112,14 @@ h1 {
     letter-spacing: -0.03em;
 }
 
-#header-count {
+/* Meta values (counts, dates, byte counts) are plain soft text; mono is kept for labels. */
+#header-count,
+h2 small,
+.sheet-added,
+.caption-limit {
     color: var(--ink-soft);
-    font-family: var(--mono);
-    font-size: 0.72rem;
+    font-size: 0.78rem;
+    font-weight: 400;
 }
 
 main {
@@ -145,14 +149,9 @@ h2 {
     letter-spacing: -0.01em;
 }
 
-h2 small {
-    color: var(--ink-soft);
-    font-family: var(--mono);
-    font-size: 0.72rem;
-    font-weight: 400;
-}
-
-.kicker {
+/* Labels: one mono caps style for kickers, tile labels and setting names. */
+.kicker,
+.stat-label {
     color: var(--ink-soft);
     font-family: var(--mono);
     font-size: 0.68rem;
@@ -160,9 +159,10 @@ h2 small {
     text-transform: uppercase;
 }
 
+/* Soft text comes in two sizes: 0.85rem for body text and 0.78rem for hints. */
 .note {
     color: var(--ink-soft);
-    font-size: 0.8rem;
+    font-size: 0.78rem;
 }
 
 .visually-hidden {
@@ -248,14 +248,14 @@ label.button {
     display: block;
     width: 100%;
     height: auto;
-    border-radius: 2px;
+    border-radius: 3px;
     box-shadow: var(--photo-shadow);
 }
 
 .on-frame figcaption {
     display: grid;
     gap: 1px;
-    font-size: 0.8rem;
+    font-size: 0.78rem;
 }
 
 .on-frame strong {
@@ -389,13 +389,7 @@ label.button {
     display: block;
     width: 100%;
     height: auto;
-    border-radius: 4px;
-}
-
-.sheet-added {
-    color: var(--ink-soft);
-    font-family: var(--mono);
-    font-size: 0.72rem;
+    border-radius: 3px;
 }
 
 .sheet-buttons {
@@ -486,9 +480,6 @@ label.button {
 }
 
 .caption-limit {
-    color: var(--ink-soft);
-    font-family: var(--mono);
-    font-size: 0.7rem;
     text-align: right;
 }
 
@@ -498,7 +489,7 @@ label.button {
 
 .confirm {
     display: grid;
-    gap: 10px;
+    gap: 8px;
     color: var(--ink-soft);
     font-size: 0.85rem;
 }
@@ -611,7 +602,7 @@ label.button {
     justify-items: center;
     gap: 4px;
     padding: 44px 20px;
-    border-radius: 18px;
+    border-radius: 12px;
     background: var(--wall);
     text-align: center;
     cursor: pointer;
@@ -710,17 +701,17 @@ label.button {
 /* Settings on the Frame tab: each one its name above its control, all on one left edge. */
 .settings {
     display: grid;
-    gap: 18px;
+    gap: 20px;
 }
 
 .setting {
     display: grid;
-    gap: 6px;
+    gap: 8px;
 }
 
 .setting-hint {
     color: var(--ink-soft);
-    font-size: 0.75rem;
+    font-size: 0.78rem;
 }
 
 /* Two dropdowns side by side, each half the width with a small word above (the quiet hours). */
@@ -734,7 +725,7 @@ label.button {
     display: grid;
     gap: 4px;
     color: var(--ink-soft);
-    font-size: 0.75rem;
+    font-size: 0.78rem;
 }
 
 /* A native dropdown drawn like a selected segment: paper inside a wall-toned edge, with a chevron.
@@ -785,7 +776,7 @@ input[type="range"] {
 
 .upload-rows li {
     display: grid;
-    gap: 6px;
+    gap: 8px;
     padding: 10px 14px;
     border-radius: 12px;
     background: var(--wall);
@@ -804,7 +795,7 @@ input[type="range"] {
 .upload-result {
     order: 1;
     color: var(--ink-soft);
-    font-size: 0.8rem;
+    font-size: 0.78rem;
 }
 
 /* Panel blue blocks on the paper track; each browser styles the bar through its own part. */
@@ -859,14 +850,6 @@ input[type="range"] {
     border-bottom: 1px solid var(--rule);
 }
 
-.stat-label {
-    color: var(--ink-soft);
-    font-family: var(--mono);
-    font-size: 0.66rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-}
-
 .stat-value {
     color: var(--ink);
     font-size: 1.4rem;
@@ -877,7 +860,7 @@ input[type="range"] {
 
 .stat-detail {
     color: var(--ink-soft);
-    font-size: 0.75rem;
+    font-size: 0.78rem;
 }
 
 .meter {
@@ -907,7 +890,7 @@ input[type="range"] {
     padding: 12px 14px;
     border-radius: 12px;
     background: var(--wall);
-    font-size: 0.88rem;
+    font-size: 0.85rem;
 }
 
 .card summary {
