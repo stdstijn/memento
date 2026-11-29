@@ -10,8 +10,8 @@ the device only validates and stores them.
 | File | Role |
 |---|---|
 | `portal.html`, `portal.css` | the page and its style |
-| `portal.js` | photo list, photo sheet, captions, status, settings and uploads |
-| `editor.js` | the photo editor: fit, fill, zoom, drag, download and upload |
+| `portal.js` | photo list, photo sheet, captions, status, settings, uploads and the sleep sheet |
+| `editor.js` | the photo editor: fit, fill, zoom, drag, save a copy and upload |
 | `convert.js` | photo conversion without the DOM, so Node can test it |
 | `convert_test.js` | tests of `convert.js` |
 | `local_time.js` | the phone's time zone as a POSIX rule for the frame's quiet hours |
@@ -19,8 +19,13 @@ the device only validates and stores them.
 
 The files are plain scripts, no bundler and no dependencies. They share globals: the page loads
 `convert.js`, `portal.js`, `editor.js` and `local_time.js` in that order, and a file may use
-another file's functions and elements only when it calls them, never while it loads. `convert.js`
-and `local_time.js` also export their functions for Node when loaded as a module.
+another file's functions and elements only when it calls them, never while it loads. Top-level
+names must therefore be unique across the four files: a name declared twice stops the later file
+from loading at all ("Identifier '…' has already been declared"), which `node --check` cannot see.
+`convert.js` and `local_time.js` also export their functions for Node when loaded as a module.
+
+Failures reach the person as a toast or in the row or line they concern. `console.warn` is used
+only where a caught error would otherwise leave no trace, for debugging with a connected phone.
 
 ## Use
 
@@ -37,5 +42,8 @@ node --test convert_test.js   # converter tests
 node --test local_time_test.js # time-zone rule tests
 ```
 
-`just test-web` runs them from the repository root. The page itself is not tested without a
-browser: after a change, open it on the frame or a phone.
+`just test-web` runs them from the repository root. They check each file on its own; to see
+that the four load together, open the page in a browser and look for errors in the console (or
+load a copy of `portal.html` with a `<base href>` to this folder in headless Chromium with
+`--enable-logging=stderr` and look for `Uncaught`). Behavior is not tested without a browser:
+after a change, open it on the frame or a phone.
