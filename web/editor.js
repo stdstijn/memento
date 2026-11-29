@@ -1,6 +1,6 @@
 // The photo editor: convert, fit, fill, zoom (slider, pinch, wheel), drag, download and upload. It uses uploadFile,
-// addUploadRow, uploadPictures, showToast and load from portal.js, which the page
-// loads first.
+// addUploadRow, uploadPictures, showToast, load and the caption helpers from portal.js, which the
+// page loads first.
 
 const photoPicker = document.getElementById('photo-picker');
 const preview = document.getElementById('preview');
@@ -14,6 +14,8 @@ const editorPanel = document.getElementById('editor');
 const chooseArea = document.getElementById('photo-choose');
 const chooseNote = document.getElementById('photo-choose-note');
 const dragHint = document.getElementById('drag-hint');
+const newCaption = document.getElementById('new-caption');
+const newCaptionNote = document.getElementById('new-caption-note');
 
 // Bars and transparent areas get this color on purpose instead of transparent black.
 const BACKGROUND_COLOR = 'white';
@@ -113,6 +115,11 @@ function offerDownload(indices) {
 
 // The button hides until the next conversion, so one photo is not uploaded twice by accident.
 async function uploadConverted() {
+    const caption = cleanCaption(newCaption.value);
+    if (captionBytes(caption) > CAPTION_MAX_BYTES) {
+        showToast('The caption is too long');
+        return;
+    }
     uploadConvertedButton.hidden = true;
 
     const id = nextPhotoId();
@@ -125,11 +132,34 @@ async function uploadConverted() {
     const uploaded = await uploadFile(file, row.progress, row.result);
     if (uploaded) {
         await uploadPictures(id, pixels, indices, row.result);
+        await uploadCaption(id, caption, row.result);
         showToast('Added to the frame');
     } else {
         showToast('The photo could not be added');
     }
     await load();
+}
+
+// Saved last, after the photo and its pictures; one that fails leaves the photo without it. The
+// field empties once its photo is on the frame.
+async function uploadCaption(id, caption, result) {
+    newCaption.value = '';
+    showNewCaptionCount();
+    if (caption === '') {
+        return;
+    }
+
+    const problem = await saveCaption(id, caption);
+    if (problem) {
+        result.append('; caption failed (' + problem + ')');
+        return;
+    }
+    result.append('; caption saved');
+}
+
+function showNewCaptionCount() {
+    showCaptionCount(newCaptionNote, cleanCaption(newCaption.value));
+    newCaptionNote.hidden = newCaptionNote.textContent === '';
 }
 
 function withdrawDownload() {
@@ -394,6 +424,7 @@ function wheelZoomed(event) {
     wheelTimer = setTimeout(zoomReleased, WHEEL_DITHER_DELAY_MILLISECONDS);
 }
 
+newCaption.addEventListener('input', showNewCaptionCount);
 photoPicker.addEventListener('change', previewPicked);
 uploadConvertedButton.addEventListener('click', uploadConverted);
 fitButton.addEventListener('click', fitPhoto);

@@ -9,7 +9,10 @@ const picker = document.getElementById('picker');
 const uploads = document.getElementById('uploads');
 const sheet = document.getElementById('photo-sheet');
 const sheetPicture = document.getElementById('sheet-picture');
-const sheetName = document.getElementById('sheet-name');
+const sheetCaption = document.getElementById('sheet-caption');
+const sheetCaptionText = document.getElementById('sheet-caption-text');
+const sheetCaptionField = document.getElementById('sheet-caption-field');
+const sheetCaptionNote = document.getElementById('sheet-caption-note');
 const sheetCurrent = document.getElementById('sheet-current');
 const sheetAdded = document.getElementById('sheet-added');
 const onFrame = document.getElementById('on-frame');
@@ -48,6 +51,12 @@ const MINUTE_SECONDS = 60;
 const MILLISECONDS_PER_SECOND = 1000;
 // A clock that was off by less than this many units is described in the next smaller unit.
 const DRIFT_UNIT_LIMIT = 2;
+// The frame's caption limit (max_caption_bytes in caption_text.hpp), counted in UTF-8 bytes; the
+// count shows from CAPTION_NOTICE_BYTES on.
+const CAPTION_MAX_BYTES = 100;
+const CAPTION_NOTICE_BYTES = 80;
+// Control characters, line breaks and the Unicode line separators, which the frame rejects.
+const CAPTION_BREAKS = /[\u0000-\u001F\u007F-\u009F\u2028\u2029]+/g;
 
 // The device serves one request at a time, so pictures are fetched one after another instead of
 // by the browser's parallel image loading. Each entry is { url, resolve }.
@@ -79,6 +88,10 @@ const PREVIEW_UPLOAD = {
 // The photo the sheet shows, and the timer that hides the toast.
 let sheetId = null;
 let toastTimer = null;
+// Captions loaded in this session, by photo id; an empty string is a photo without one.
+const captions = new Map();
+// Set by Escape, so leaving the caption field does not save.
+let captionEditCancelled = false;
 // The last status from the frame, so a new interval can be shown without asking for it again.
 let frameStatus = null;
 // The photo picked to come next (from the status), or null.
@@ -303,6 +316,72 @@ function showToast(text) {
     toastTimer = setTimeout(() => toast.classList.remove('visible'), TOAST_MILLISECONDS);
 }
 
+// The caption as the frame accepts it: one line without spaces at either end.
+function cleanCaption(text) {
+    return text.replace(CAPTION_BREAKS, ' ').trim();
+}
+
+function captionBytes(text) {
+    return new TextEncoder().encode(text).length;
+}
+
+// "86 / 100" near the limit, red past it; empty otherwise.
+function showCaptionCount(note, text) {
+    const bytes = captionBytes(text);
+    note.classList.toggle('over', bytes > CAPTION_MAX_BYTES);
+    if (bytes < CAPTION_NOTICE_BYTES) {
+        note.textContent = '';
+        return;
+    }
+    note.textContent = bytes + ' / ' + CAPTION_MAX_BYTES;
+}
+
+// Resolves once the photo's caption is in `captions` (an empty string when it has none); rejects
+// when it could not be loaded. Each caption is asked for once per session.
+async function loadCaption(id) {
+    if (captions.has(id)) {
+        return;
+    }
+
+    const response = await fetch('/captions/' + id + '.txt');
+    if (response.status === 404) {
+        captions.set(id, '');
+        return;
+    }
+    if (!response.ok) {
+        throw new Error('status ' + response.status);
+    }
+    captions.set(id, await response.text());
+}
+
+// Saves a cleaned caption, or removes it when empty; resolves with an error text, or null when
+// the frame stored it.
+async function saveCaption(id, caption) {
+    try {
+        const response = await fetch('/api/captions/' + id, { method: 'POST', body: caption });
+        if (!response.ok) {
+            return response.status + ': ' + (await response.text());
+        }
+    } catch (error) {
+        return error.message;
+    }
+
+    captions.set(id, caption);
+    if (id === onFrame.dataset.id) {
+        showFrameName(id);
+    }
+    return null;
+}
+
+// "Added 14 November · mx0xl68l", or the name alone when it gives no date.
+function describeName(id) {
+    const added = describeAdded(id);
+    if (added === '') {
+        return id;
+    }
+    return added + ' · ' + id;
+}
+
 async function deletePhoto(id) {
     try {
         const response = await fetch('/api/images/' + id, { method: 'DELETE' });
@@ -375,7 +454,7 @@ async function showPreview(id) {
 // one, the thumbnail fills in (showThumbnail).
 async function showFramePreview(id) {
     const preview = await loadPreview(id);
-    if (preview && !onFrame.hidden && onFrameName.textContent === id) {
+    if (preview && !onFrame.hidden && onFrame.dataset.id === id) {
         drawPicture(onFramePicture, preview);
     }
 }
@@ -384,8 +463,8 @@ async function showFramePreview(id) {
 // then, "View full size" opens the display BMP.
 function openSheet(item) {
     sheetId = item.dataset.id;
-    sheetName.textContent = sheetId;
-    sheetAdded.textContent = describeAdded(sheetId);
+    sheetAdded.textContent = describeName(sheetId);
+    showSheetCaption(sheetId);
     const isCurrent = item.classList.contains('current');
     const isNext = sheetId === nextId;
     if (isCurrent) {
@@ -447,6 +526,79 @@ async function toggleNext() {
     frameStatus.next = nextId;
 }
 
+// The caption line: the caption with its pencil, or "Add a caption". Hidden until the caption is
+// loaded, so an existing one is never shown as missing and overwritten.
+async function showSheetCaption(id) {
+    sheetCaption.hidden = true;
+    sheetCaptionField.hidden = true;
+    sheetCaptionNote.textContent = '';
+    sheetCaptionNote.classList.remove('over');
+    try {
+        await loadCaption(id);
+    } catch (error) {
+        if (sheetId === id) {
+            sheetCaptionNote.textContent = 'Caption could not be loaded';
+        }
+        return;
+    }
+    if (sheetId !== id) {
+        return;
+    }
+
+    const caption = captions.get(id);
+    sheetCaption.classList.toggle('empty', caption === '');
+    if (caption === '') {
+        sheetCaptionText.textContent = 'Add a caption';
+    } else {
+        sheetCaptionText.textContent = caption;
+    }
+    sheetCaption.hidden = false;
+}
+
+// The field is as tall as its text, so a long caption takes a second line. Set here because
+// Safari does not support CSS field-sizing.
+function fitCaptionField() {
+    sheetCaptionField.style.height = 'auto';
+    sheetCaptionField.style.height = sheetCaptionField.scrollHeight + 'px';
+}
+
+function startCaptionEdit() {
+    captionEditCancelled = false;
+    sheetCaptionField.value = captions.get(sheetId);
+    sheetCaption.hidden = true;
+    sheetCaptionField.hidden = false;
+    fitCaptionField();
+    showCaptionCount(sheetCaptionNote, sheetCaptionField.value);
+    sheetCaptionField.focus();
+    sheetCaptionField.select();
+}
+
+// Leaving the field saves, unless Escape cancelled or nothing changed. Also runs when the sheet
+// closes while editing.
+async function finishCaptionEdit() {
+    const id = sheetId;
+    const caption = cleanCaption(sheetCaptionField.value);
+    const unchanged = caption === captions.get(id);
+
+    if (captionEditCancelled || unchanged) {
+        showSheetCaption(id);
+        return;
+    }
+    if (captionBytes(caption) > CAPTION_MAX_BYTES) {
+        await showSheetCaption(id);
+        sheetCaptionNote.textContent = 'Not saved: too long';
+        return;
+    }
+
+    sheetCaptionField.hidden = true;
+    sheetCaptionNote.textContent = 'Saving…';
+    const problem = await saveCaption(id, caption);
+    await showSheetCaption(id);
+    if (problem && sheetId === id) {
+        sheetCaptionNote.textContent = 'Not saved (' + problem + ')';
+    }
+}
+
 async function confirmDelete() {
     sheet.close();
     await deletePhoto(sheetId);
@@ -460,12 +612,40 @@ function markCurrent(id) {
     for (const item of list.children) {
         if (item.dataset.id === id) {
             item.classList.add('current');
-            onFrameName.textContent = id;
-            onFrameAdded.textContent = describeAdded(id);
+            onFrame.dataset.id = id;
+            showFrameName(id);
+            showFrameCaption(id);
             drawPicture(onFramePicture, item.querySelector('.thumbnail'));
             onFrame.hidden = false;
             showFramePreview(id);
         }
+    }
+}
+
+// The hero's lines: with a caption, the caption and then "Added … · name"; without one, the name
+// and then "Added …".
+function showFrameName(id) {
+    const caption = captions.get(id);
+    const hasCaption = caption !== undefined && caption !== '';
+    onFrameName.classList.toggle('caption-line', hasCaption);
+    if (hasCaption) {
+        onFrameName.textContent = caption;
+        onFrameAdded.textContent = describeName(id);
+    } else {
+        onFrameName.textContent = id;
+        onFrameAdded.textContent = describeAdded(id);
+    }
+}
+
+// One small request after the status; a caption that cannot be loaded leaves the name.
+async function showFrameCaption(id) {
+    try {
+        await loadCaption(id);
+    } catch (error) {
+        return;
+    }
+    if (onFrame.dataset.id === id) {
+        showFrameName(id);
     }
 }
 
@@ -876,8 +1056,25 @@ for (const button of intervalButtons) {
 }
 
 sheetNext.addEventListener('click', toggleNext);
+sheetCaption.addEventListener('click', startCaptionEdit);
+sheetCaptionField.addEventListener('input', () => {
+    fitCaptionField();
+    showCaptionCount(sheetCaptionNote, cleanCaption(sheetCaptionField.value));
+});
+// Enter saves (a caption is one line); Escape cancels without also closing the sheet.
+sheetCaptionField.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+        event.preventDefault();
+        sheetCaptionField.blur();
+    }
+    if (event.key === 'Escape') {
+        event.preventDefault();
+        captionEditCancelled = true;
+        sheetCaptionField.blur();
+    }
+});
+sheetCaptionField.addEventListener('blur', finishCaptionEdit);
 document.getElementById('sheet-delete').addEventListener('click', () => {
-    sheetNext.hidden = true;
     sheetActions.hidden = true;
     sheetConfirm.hidden = false;
 });

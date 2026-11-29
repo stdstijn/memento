@@ -49,6 +49,10 @@
             </div>
             <input type="range" id="zoom" min="1" step="any" value="1" aria-label="Zoom" disabled>
           </div>
+          <div class="caption-block">
+            <input id="new-caption" class="caption-field" placeholder="Add a caption (optional)" aria-label="Caption">
+            <span id="new-caption-note" class="caption-limit" hidden></span>
+          </div>
           <button id="upload-converted" hidden>Add to the frame</button>
           <div class="button-row">
             <label class="button secondary" for="photo-picker">Choose another</label>
@@ -108,14 +112,22 @@
           <button id="sheet-close" class="close" aria-label="Close">×</button>
         </div>
         <canvas id="sheet-picture" width="600" height="448"></canvas>
-        <div>
-          <p id="sheet-name" class="sheet-name"></p>
-          <span id="sheet-added" class="sheet-added"></span>
+        <div class="caption-block">
+          <button id="sheet-caption" class="caption-text" hidden>
+            <span id="sheet-caption-text"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
+          </button>
+          <textarea id="sheet-caption-field" class="caption-field inline" rows="1" aria-label="Caption" hidden></textarea>
+          <div class="sheet-added caption-meta">
+            <span id="sheet-added"></span>
+            <span id="sheet-caption-note" class="caption-limit"></span>
+          </div>
         </div>
-        <button id="sheet-next">Show next</button>
-        <div id="sheet-actions" class="button-row">
-          <a id="sheet-view" class="button secondary">View full size</a>
-          <button id="sheet-delete" class="danger">Delete</button>
+        <div id="sheet-actions" class="sheet-buttons">
+          <button id="sheet-next">Show next</button>
+          <div class="button-row">
+            <a id="sheet-view" class="button secondary">View full size</a>
+            <button id="sheet-delete" class="danger">Delete</button>
+          </div>
         </div>
         <div id="sheet-confirm" class="confirm" hidden>
           <span>Delete this photo from the frame? This can't be undone.</span>
