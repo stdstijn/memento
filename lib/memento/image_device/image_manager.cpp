@@ -71,9 +71,9 @@ const ImageEntry* ImageManager::get_next_image(FrameState& state)
     return &entry;
 }
 
-bool ImageManager::display_image(const ImageEntry& entry)
+bool ImageManager::display_image(const ImageEntry& entry, etl::string_view note)
 {
-    return display_bmp(display_image_path(entry.id).c_str(), sd_card_manager, display);
+    return display_bmp(display_image_path(entry.id).c_str(), note, sd_card_manager, display);
 }
 
 } // namespace memento

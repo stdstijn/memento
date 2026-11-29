@@ -32,6 +32,14 @@ constexpr std::uint8_t message_text_scale = 3;
 constexpr int message_character_height_pixel = 24;
 constexpr int message_line_height_pixel = 40;
 
+// The built-in font scaled 2x (12x16 pixels) on a label with a little padding, set in from the
+// panel's corner.
+constexpr std::uint8_t note_text_scale = 2;
+constexpr int note_character_width_pixel = 12;
+constexpr int note_character_height_pixel = 16;
+constexpr int note_padding_pixel = 8;
+constexpr int note_corner_margin_pixel = 8;
+
 } // namespace
 
 InkplateDisplay::InkplateDisplay(Inkplate& inkplate)
@@ -98,6 +106,32 @@ bool InkplateDisplay::draw_pixel(int x, int y, DisplayColor color)
     inkplate.drawPixel(x, y, colors[index]);
 
     return true;
+}
+
+void InkplateDisplay::draw_note(etl::string_view text)
+{
+    if (!initialized)
+    {
+        ESP_LOGE(tag, "note refused: display not initialized");
+        return;
+    }
+
+    const int text_width_pixel = static_cast<int>(text.size()) * note_character_width_pixel;
+    const int label_width_pixel = text_width_pixel + 2 * note_padding_pixel;
+    const int label_height_pixel = note_character_height_pixel + 2 * note_padding_pixel;
+    const int label_x_pixel = inkplate.width() - note_corner_margin_pixel - label_width_pixel;
+    const int label_y_pixel = inkplate.height() - note_corner_margin_pixel - label_height_pixel;
+
+    inkplate.fillRect(
+        label_x_pixel,
+        label_y_pixel,
+        label_width_pixel,
+        label_height_pixel,
+        INKPLATE_WHITE);
+    inkplate.setTextColor(INKPLATE_BLACK);
+    inkplate.setTextSize(note_text_scale);
+    inkplate.setCursor(label_x_pixel + note_padding_pixel, label_y_pixel + note_padding_pixel);
+    inkplate.write(reinterpret_cast<const std::uint8_t*>(text.data()), text.size());
 }
 
 void InkplateDisplay::show_diagnostic_pattern()

@@ -28,7 +28,11 @@ static_assert(colors.size() == photo_palette.size(), "Photo palette must match d
 
 } // namespace
 
-bool display_bmp(const char* path, SDCardManager& sd_card_manager, InkplateDisplay& display)
+bool display_bmp(
+    const char* path,
+    etl::string_view note,
+    SDCardManager& sd_card_manager,
+    InkplateDisplay& display)
 {
     if (!sd_card_manager.is_initialized())
     {
@@ -108,6 +112,11 @@ bool display_bmp(const char* path, SDCardManager& sd_card_manager, InkplateDispl
         path,
         static_cast<unsigned>(display_bmp_size),
         millis() - load_start_milliseconds);
+
+    if (!note.empty())
+    {
+        display.draw_note(note);
+    }
 
     const auto refresh_start_milliseconds = millis();
 

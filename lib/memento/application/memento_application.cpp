@@ -47,6 +47,9 @@ constexpr std::size_t clock_text_capacity = 24;
 constexpr std::uint32_t seconds_per_hour = 3600;
 constexpr std::uint32_t seconds_per_minute = 60;
 
+// Drawn over the photo when the hold starts, so the frame still shows a photo while it waits.
+constexpr char charge_note[] = "Please charge";
+
 struct RecordedProblem
 {
     FrameProblem problem;
@@ -62,6 +65,33 @@ RTC_DATA_ATTR constinit RecordedProblem recorded_problem{
     .wake_reason = WakeReason::PowerOn,
     .on_panel = FrameProblem::None,
 };
+
+BatteryHold saved_hold(const FrameState& state)
+{
+    if (state.low_battery_hold)
+    {
+        return BatteryHold::On;
+    }
+    return BatteryHold::Off;
+}
+
+void log_battery(etl::optional<std::uint8_t> battery_percent, BatteryHold hold)
+{
+    if (!battery_percent.has_value())
+    {
+        ESP_LOGI(tag, "battery: no reading, no hold (USB only?)");
+        return;
+    }
+
+    if (hold == BatteryHold::On)
+    {
+        ESP_LOGI(tag, "battery %u%%, hold on", static_cast<unsigned>(battery_percent.value()));
+    }
+    else
+    {
+        ESP_LOGI(tag, "battery %u%%, hold off", static_cast<unsigned>(battery_percent.value()));
+    }
+}
 
 void log_heap(const char* moment)
 {
@@ -313,9 +343,6 @@ void MementoApplication::run_cycle()
 {
     ESP_LOGD(tag, "cycle start");
 
-    // TODO: Apply calibrated battery hysteresis to the persisted low_battery_hold flag.
-    // While holding, show a charge message once and use a recheck interval without photo refresh.
-
     if (!sd_card_manager.is_initialized())
     {
         ESP_LOGE(tag, "cycle skipped: SD unavailable");
@@ -335,7 +362,19 @@ void MementoApplication::run_cycle()
 
     FrameState state = load_frame_state();
 
-    ESP_LOGI(tag, "battery hold policy disabled");
+    // Read before any refresh, which would pull the voltage down.
+    const etl::optional<std::uint8_t> battery_percent = battery_monitor.read_percent();
+    const BatteryHold hold = battery_hold_after(saved_hold(state), battery_percent);
+
+    log_battery(battery_percent, hold);
+
+    // The photo with the charge note is already on the panel; a refresh would only drain the
+    // battery further. Checked again after the normal interval.
+    if (saved_hold(state) == BatteryHold::On && hold == BatteryHold::On)
+    {
+        ESP_LOGI(tag, "cycle skipped: battery hold");
+        return;
+    }
 
     if (!image_directory.load())
     {
@@ -373,6 +412,14 @@ void MementoApplication::run_cycle()
     }
 
     FrameState candidate = state;
+    candidate.low_battery_hold = hold == BatteryHold::On;
+
+    etl::string_view note{};
+    if (hold == BatteryHold::On)
+    {
+        note = charge_note;
+    }
+
     const ImageEntry* entry = image_manager.get_next_image(candidate);
 
     if (!entry)
@@ -383,7 +430,7 @@ void MementoApplication::run_cycle()
 
     ESP_LOGI(tag, "selected photo %s", entry->id.c_str());
 
-    if (!image_manager.display_image(*entry))
+    if (!image_manager.display_image(*entry, note))
     {
         ESP_LOGE(
             tag,

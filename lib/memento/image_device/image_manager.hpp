@@ -4,6 +4,8 @@
 #include "image_entry.hpp"
 #include "memento_types.hpp"
 
+#include <etl/string_view.h>
+
 namespace memento
 {
 
@@ -22,8 +24,9 @@ public:
     // (current image id and shown images). Returns nullptr if no images available.
     const ImageEntry* get_next_image(FrameState& state);
 
-    // Loads the image format and refreshes through the hardware display wrapper.
-    [[nodiscard]] bool display_image(const ImageEntry& entry);
+    // Loads the image format and refreshes through the hardware display wrapper. A non-empty note
+    // is drawn along the bottom edge, over the photo.
+    [[nodiscard]] bool display_image(const ImageEntry& entry, etl::string_view note);
 
 private:
     ImageCollection& collection;

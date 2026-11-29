@@ -14,7 +14,7 @@ page that the frame serves itself (its own Wi-Fi network), so there is no app an
 | Board | Soldered Inkplate 6COLOR: ESP32 with PSRAM, 600 × 448 e-paper with 7 colors, no partial refresh |
 | Storage | microSD, FAT32 recommended (exFAT also works) |
 | Input | the board's wake button; a short and a long press are told apart by duration |
-| Power | Li-ion battery; the firmware only reads its voltage (uncalibrated) |
+| Power | single-cell LiPo; the firmware reads its voltage and turns it into a percentage (curve not yet calibrated) |
 | Stack | Arduino framework on PlatformIO (`espressif32@8.0.0`), InkplateLibrary 11.2.1, ETL, C++ gnu++20 |
 
 PlatformIO environments: `memento_app` (the firmware), `memento_poc` (a separate hardware bring-up
@@ -97,6 +97,15 @@ save the state. The state is saved only after the refresh succeeded; if the save
 logged, and a later cycle may repeat the photo. A picked photo counts as shown for the round and is
 used once: one that is gone is skipped, and one that fails to load is cleared and saved, so a broken
 file cannot fail every later wake.
+
+**Battery hold:** right after loading the state the cycle reads the battery percentage
+(`battery_curve`, in `hardware`) and decides the hold (`battery_hold_after` in `wake_policy`, pure
+and tested): it starts at 15% or below and ends at 30% or above, and a reading that is not a battery
+(USB power only) never holds. The cycle that starts the hold shows the next photo as usual with
+"Please charge" in a small label in the bottom-right corner and saves the flag, so the frame keeps a
+photo on the panel while it waits. While the hold lasts, cycles stop there without a refresh and sleep
+the normal interval; the first cycle above 30% shows a photo without the label and clears the flag.
+The portal is not held.
 
 **Portal:** check the card, remove stale upload files, list the images, arm the restart backstop,
 start the access point, DNS and web server, then loop: feed the watchdog, serve one DNS and one
@@ -185,7 +194,7 @@ also in `state_codec.hpp`.
 | 6 | 2 | reserved (zero) |
 | 8 | 4 | sequence number |
 | 12 | 4 | interval seconds (0 means the 6 h default) |
-| 16 | 1 | low-battery hold (stored for the not yet implemented battery policy) |
+| 16 | 1 | low-battery hold (1 while cycles stop refreshing) |
 | 17 | 1 | quiet hours start (local hour, 0 to 23) |
 | 18 | 1 | quiet hours end (equal to the start for none) |
 | 19 | 1 | reserved |
@@ -437,8 +446,8 @@ without a card). These checks are kept outside the repository.
 - Browsers keep thumbnails and previews for 30 days. A picture replaced under the same name (a tool
   re-run copied to the card, or an id deleted and reused) can show its old version in that browser
   for up to 30 days, unless the replacement has the same size as the old file, which is unlikely.
-- The battery voltage is read but not calibrated, the low-battery hold is not implemented (the state
-  record only reserves its flag), and the sleep current has not been measured.
+- The battery curve is a typical LiPo curve, not calibrated against this frame, and the sleep current
+  has not been measured.
 - A failed state save is only logged, so the user sees nothing: the photo is shown, but the progress
   is not kept and a later cycle may repeat it.
 - The state and the photos live on a FAT-family filesystem without a journal, so a power loss during

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <etl/span.h>
+#include <etl/string_view.h>
 
 #include <cstdint>
 
@@ -33,6 +34,10 @@ public:
     void refresh();
 
     [[nodiscard]] bool draw_pixel(int x, int y, DisplayColor color);
+
+    // Draws a short line on a small white label in the bottom-right corner; shown at the next
+    // refresh.
+    void draw_note(etl::string_view text);
 
     void show_diagnostic_pattern();
 
