@@ -46,11 +46,6 @@ static_assert(
         max_image_path_length,
     "caption temp path does not fit in ImagePath");
 
-[[nodiscard]] bool is_valid_image_id_character(char character)
-{
-    return (character >= 'a' && character <= 'z') || (character >= '0' && character <= '9');
-}
-
 [[nodiscard]] ImagePath make_path(
     etl::string_view directory,
     etl::string_view id,
@@ -95,7 +90,7 @@ bool is_valid_image_id(etl::string_view id)
 
     for (const char character : id)
     {
-        if (!is_valid_image_id_character(character))
+        if (!is_image_id_character(character))
         {
             return false;
         }

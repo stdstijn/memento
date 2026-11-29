@@ -17,6 +17,12 @@ inline constexpr std::size_t max_images = 1000;
 
 using ImageId = etl::string<max_image_id_length>;
 
+// Ids are lowercase letters and digits, so they are safe in paths, URLs and JSON.
+[[nodiscard]] constexpr bool is_image_id_character(char character)
+{
+    return (character >= 'a' && character <= 'z') || (character >= '0' && character <= '9');
+}
+
 // A POSIX TZ rule such as "STD-1DST,M3.5.0,M10.5.0/3", written by the portal page.
 inline constexpr std::size_t max_time_zone_rule_length = 47;
 
