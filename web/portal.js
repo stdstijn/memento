@@ -1,6 +1,10 @@
 const status = document.getElementById('status');
 const statusDetails = document.getElementById('status-details');
 const intervalButtons = document.querySelectorAll('#interval button');
+const quietButtons = document.querySelectorAll('#quiet button');
+const quietStart = document.getElementById('quiet-start');
+const quietEnd = document.getElementById('quiet-end');
+const quietHint = document.getElementById('quiet-hint');
 const clockDetails = document.getElementById('clock-details');
 const problem = document.getElementById('problem');
 const message = document.getElementById('message');
@@ -50,6 +54,10 @@ const MILLIVOLTS_PER_VOLT = 1000;
 const BAR_BLOCKS = 20;
 const HOUR_SECONDS = 60 * 60;
 const DAY_SECONDS = 24 * HOUR_SECONDS;
+const HOURS_PER_DAY = 24;
+// The quiet hours the dropdowns offer before any were saved.
+const DEFAULT_QUIET_START = 22;
+const DEFAULT_QUIET_END = 6;
 const MINUTE_SECONDS = 60;
 const MILLISECONDS_PER_SECOND = 1000;
 // A clock that was off by less than this many units is described in the next smaller unit.
@@ -200,6 +208,11 @@ function describeDetails(info) {
         const time = new Date(info.rtc_epoch * MILLISECONDS_PER_SECOND);
         parts.push('frame time ' + time.toLocaleTimeString('en-GB', { timeZone: 'UTC' }) + ' UTC');
     }
+    if (info.quiet) {
+        const quiet = info.quiet;
+        const hours = hourText(quiet.start) + '–' + hourText(quiet.end);
+        parts.push('quiet hours ' + hours + ' (' + quiet.rule + ')');
+    }
     parts.push(location.host);
 
     return parts.join(' · ');
@@ -272,6 +285,7 @@ function showStatus(info) {
     );
     statusDetails.textContent = describeDetails(info);
     markInterval(info.interval_seconds);
+    markQuietHours(info.quiet);
 
     const hasProblem = info.last_problem !== null;
     problem.hidden = !hasProblem;
@@ -306,6 +320,113 @@ async function setFrameInterval(seconds) {
     }
 
     showStatus(frameStatus);
+}
+
+// The hours the dropdowns show while quiet hours are off, so turning them on starts from these.
+let quietPick = { start: DEFAULT_QUIET_START, end: DEFAULT_QUIET_END };
+
+// "07:00" for an hour.
+function hourText(hour) {
+    return String(hour).padStart(2, '0') + ':00';
+}
+
+// The photo times the quiet hours give, as the frame schedules them: the first photo at the end
+// hour, then one every interval until a photo would fall inside the quiet hours.
+function describePhotoTimes(intervalSeconds, quiet) {
+    if (intervalSeconds % HOUR_SECONDS !== 0) {
+        return '';
+    }
+
+    const interval = intervalSeconds / HOUR_SECONDS;
+    if (!quiet) {
+        return 'New photos every ' + interval + ' h, day and night.';
+    }
+
+    const times = [];
+    let hour = quiet.end;
+    do {
+        times.push(String(hour).padStart(2, '0'));
+        hour = (hour + interval) % HOURS_PER_DAY;
+    } while (hour !== quiet.end && !isQuietHour(hour, quiet));
+
+    return 'New photos at ' + times.join(', ') + ' (with ' + interval + ' h).';
+}
+
+function isQuietHour(hour, quiet) {
+    if (quiet.start < quiet.end) {
+        return hour >= quiet.start && hour < quiet.end;
+    }
+
+    return hour >= quiet.start || hour < quiet.end;
+}
+
+// Shows the frame's quiet hours: Off or On, the hours in the dropdowns (dimmed while off) and the
+// photo times they give with the interval.
+function markQuietHours(quiet) {
+    if (quiet) {
+        quietPick = { start: quiet.start, end: quiet.end };
+    }
+
+    for (const button of quietButtons) {
+        button.classList.toggle('selected', (button.dataset.on === 'yes') === Boolean(quiet));
+        button.disabled = false;
+    }
+
+    quietStart.value = quietPick.start;
+    quietEnd.value = quietPick.end;
+    quietStart.disabled = !quiet;
+    quietEnd.disabled = !quiet;
+    quietHint.textContent = describePhotoTimes(frameStatus.interval_seconds, quiet);
+}
+
+// Saves quiet hours with this phone's time-zone rule (local_time.js), so the frame can tell its
+// UTC clock's local hour, or turns them off (null). The sleep after this portal already uses them.
+async function setQuietHours(hours) {
+    for (const control of [...quietButtons, quietStart, quietEnd]) {
+        control.disabled = true;
+    }
+
+    let body = 'off';
+    let quiet = null;
+    if (hours) {
+        const rule = phoneTimeZoneRule();
+        body = hours.start + ' ' + hours.end + ' ' + rule;
+        quiet = { start: hours.start, end: hours.end, rule };
+    }
+
+    try {
+        const response = await fetch('/api/quiet', { method: 'POST', body });
+        if (response.ok) {
+            frameStatus.quiet = quiet;
+            showToast(describeQuietHours(quiet));
+        } else {
+            showToast('The quiet hours could not be changed (' + response.status + ')');
+        }
+    } catch (error) {
+        showToast('The quiet hours could not be changed');
+    }
+
+    showStatus(frameStatus);
+}
+
+// A new hour in a dropdown saves at once; equal hours would mean none, so they are refused.
+function pickQuietHours() {
+    const hours = { start: Number(quietStart.value), end: Number(quietEnd.value) };
+    if (hours.start === hours.end) {
+        showToast('Pick two different hours');
+        showStatus(frameStatus);
+        return;
+    }
+
+    setQuietHours(hours);
+}
+
+function describeQuietHours(quiet) {
+    if (!quiet) {
+        return 'Quiet hours off';
+    }
+
+    return 'No new photos from ' + hourText(quiet.start) + ' until ' + hourText(quiet.end);
 }
 
 // A short message that hides itself, drawn just below the header or the top of the screen.
@@ -1050,6 +1171,24 @@ finishButton.addEventListener('click', finishSession);
 for (const button of intervalButtons) {
     button.addEventListener('click', () => setFrameInterval(Number(button.dataset.seconds)));
 }
+
+for (let hour = 0; hour < HOURS_PER_DAY; ++hour) {
+    quietStart.add(new Option(hourText(hour), hour));
+    quietEnd.add(new Option(hourText(hour), hour));
+}
+
+for (const button of quietButtons) {
+    button.addEventListener('click', () => {
+        if (button.dataset.on === 'yes') {
+            setQuietHours(quietPick);
+        } else {
+            setQuietHours(null);
+        }
+    });
+}
+
+quietStart.addEventListener('change', pickQuietHours);
+quietEnd.addEventListener('change', pickQuietHours);
 
 sheetNext.addEventListener('click', toggleNext);
 sheetCaption.addEventListener('click', startCaptionEdit);

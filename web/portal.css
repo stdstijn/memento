@@ -718,6 +718,50 @@ label.button {
     gap: 6px;
 }
 
+.setting-hint {
+    color: var(--ink-soft);
+    font-size: 0.75rem;
+}
+
+/* Two dropdowns side by side, each half the width with a small word above (the quiet hours). */
+.hour-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.hour-pair label {
+    display: grid;
+    gap: 4px;
+    color: var(--ink-soft);
+    font-size: 0.75rem;
+}
+
+/* A native dropdown drawn like a selected segment: paper inside a wall-toned edge, with a chevron.
+   Phones open their own picker (a wheel on an iPhone). */
+.hour-select {
+    width: 100%;
+    min-height: 36px;
+    padding: 0 30px 0 14px;
+    border: 3px solid var(--wall);
+    border-radius: 999px;
+    background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2326231f' stroke-width='1.6'/%3E%3C/svg%3E")
+            no-repeat right 12px center,
+        var(--app);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.hour-select:disabled {
+    opacity: 0.4;
+}
+
 /* min-width: 0 lets the slider shrink below its built-in width instead of widening the page. */
 input[type="range"] {
     flex: 1;

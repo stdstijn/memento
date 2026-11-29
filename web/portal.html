@@ -79,6 +79,18 @@
               <button data-seconds="86400" disabled>24 h</button>
             </div>
           </div>
+          <div class="setting">
+            <span class="stat-label">Quiet hours</span>
+            <div id="quiet" class="segmented wide">
+              <button data-on="no" disabled>Off</button>
+              <button data-on="yes" disabled>On</button>
+            </div>
+            <div class="hour-pair">
+              <label>from<select id="quiet-start" class="hour-select" disabled></select></label>
+              <label>until<select id="quiet-end" class="hour-select" disabled></select></label>
+            </div>
+            <span id="quiet-hint" class="setting-hint"></span>
+          </div>
         </div>
 
         <details class="card">
