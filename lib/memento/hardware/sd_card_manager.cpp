@@ -67,4 +67,58 @@ bool SDCardManager::is_initialized() const
     return initialized;
 }
 
+bool SDCardManager::ensure_directory(const char* path)
+{
+    SdFat& filesystem = get_filesystem();
+
+    if (filesystem.exists(path))
+    {
+        return true;
+    }
+    if (!filesystem.mkdir(path, true))
+    {
+        ESP_LOGE(tag, "cannot create %s", path);
+        return false;
+    }
+
+    ESP_LOGI(tag, "created %s", path);
+    return true;
+}
+
+bool SDCardManager::replace_file(const char* temp_path, const char* path)
+{
+    SdFat& filesystem = get_filesystem();
+
+    if (filesystem.exists(path) && !filesystem.remove(path))
+    {
+        ESP_LOGE(tag, "cannot replace %s", path);
+        return false;
+    }
+    if (!filesystem.rename(temp_path, path))
+    {
+        ESP_LOGE(tag, "cannot rename %s to %s", temp_path, path);
+        return false;
+    }
+
+    return true;
+}
+
+bool SDCardManager::remove_file_if_present(const char* path)
+{
+    SdFat& filesystem = get_filesystem();
+
+    if (!filesystem.exists(path))
+    {
+        return true;
+    }
+    if (!filesystem.remove(path))
+    {
+        ESP_LOGW(tag, "cannot remove %s", path);
+        return false;
+    }
+
+    ESP_LOGI(tag, "removed %s", path);
+    return true;
+}
+
 } // namespace memento

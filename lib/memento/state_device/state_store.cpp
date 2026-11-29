@@ -202,10 +202,8 @@ bool StateStore::write_slot(Slot slot, const FrameState& state)
 
     const char* path = slot_path(slot);
 
-    if (!sd_card_manager.get_filesystem().exists(memento_directory) &&
-        !sd_card_manager.get_filesystem().mkdir(memento_directory))
+    if (!sd_card_manager.ensure_directory(memento_directory))
     {
-        ESP_LOGE(tag, "cannot create %s directory", memento_directory);
         return false;
     }
 

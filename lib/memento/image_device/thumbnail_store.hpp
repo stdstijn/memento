@@ -57,7 +57,6 @@ public:
     void remove(etl::string_view id);
 
 private:
-    void remove_published_file(const ImagePath& path);
     // Published here means the closed temp file is valid and may be renamed.
     [[nodiscard]] Result validate_temp_file();
     void remove_temp_file();

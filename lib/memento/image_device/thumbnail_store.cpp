@@ -61,17 +61,9 @@ bool ThumbnailStore::begin_upload(etl::string_view id, Kind upload_kind)
         return false;
     }
 
-    SdFat& filesystem = sd_card_manager.get_filesystem();
-
-    // SdFat's mkdir fails on an existing directory, so it is only called when one is missing.
-    if (!filesystem.exists(thumbnail_directory_path))
+    if (!sd_card_manager.ensure_directory(thumbnail_directory_path))
     {
-        if (!filesystem.mkdir(thumbnail_directory_path, true))
-        {
-            ESP_LOGE(tag, "cannot create %s", thumbnail_directory_path);
-            return false;
-        }
-        ESP_LOGI(tag, "created %s", thumbnail_directory_path);
+        return false;
     }
 
     kind = upload_kind;
@@ -79,7 +71,7 @@ bool ThumbnailStore::begin_upload(etl::string_view id, Kind upload_kind)
     published_path = published_path_of(id, kind);
     received_bytes = 0;
 
-    file = filesystem.open(temp_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC);
+    file = sd_card_manager.get_filesystem().open(temp_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC);
     if (!file)
     {
         ESP_LOGE(tag, "cannot create %s", temp_path.c_str());
@@ -157,19 +149,8 @@ ThumbnailStore::Result ThumbnailStore::finish_upload()
         return validation;
     }
 
-    SdFat& filesystem = sd_card_manager.get_filesystem();
-
-    // SdFat's rename fails when the target exists, so an older thumbnail of this id goes first.
-    if (filesystem.exists(published_path.c_str()) && !filesystem.remove(published_path.c_str()))
+    if (!sd_card_manager.replace_file(temp_path.c_str(), published_path.c_str()))
     {
-        ESP_LOGE(tag, "cannot replace %s", published_path.c_str());
-        remove_temp_file();
-        return Result::StorageError;
-    }
-
-    if (!filesystem.rename(temp_path.c_str(), published_path.c_str()))
-    {
-        ESP_LOGE(tag, "cannot rename %s to %s", temp_path.c_str(), published_path.c_str());
         remove_temp_file();
         return Result::StorageError;
     }
@@ -201,26 +182,8 @@ void ThumbnailStore::remove(etl::string_view id)
         return;
     }
 
-    remove_published_file(thumbnail_path(id));
-    remove_published_file(preview_path(id));
-}
-
-void ThumbnailStore::remove_published_file(const ImagePath& path)
-{
-    SdFat& filesystem = sd_card_manager.get_filesystem();
-
-    if (!filesystem.exists(path.c_str()))
-    {
-        return;
-    }
-
-    if (!filesystem.remove(path.c_str()))
-    {
-        ESP_LOGW(tag, "cannot remove %s", path.c_str());
-        return;
-    }
-
-    ESP_LOGI(tag, "removed %s", path.c_str());
+    sd_card_manager.remove_file_if_present(thumbnail_path(id).c_str());
+    sd_card_manager.remove_file_if_present(preview_path(id).c_str());
 }
 
 ThumbnailStore::Result ThumbnailStore::validate_temp_file()

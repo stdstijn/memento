@@ -77,18 +77,12 @@ bool CaptionStore::write(etl::string_view id, etl::string_view caption)
         return false;
     }
 
-    SdFat& filesystem = sd_card_manager.get_filesystem();
-
-    // SdFat's mkdir fails on an existing directory, so it is only called when one is missing.
-    if (!filesystem.exists(caption_directory_path))
+    if (!sd_card_manager.ensure_directory(caption_directory_path))
     {
-        if (!filesystem.mkdir(caption_directory_path, true))
-        {
-            ESP_LOGE(tag, "cannot create %s", caption_directory_path);
-            return false;
-        }
-        ESP_LOGI(tag, "created %s", caption_directory_path);
+        return false;
     }
+
+    SdFat& filesystem = sd_card_manager.get_filesystem();
 
     const ImagePath temp_path = caption_temp_path(id);
     const ImagePath path = caption_path(id);
@@ -109,17 +103,8 @@ bool CaptionStore::write(etl::string_view id, etl::string_view caption)
         return false;
     }
 
-    // SdFat's rename fails when the target exists, so an older caption goes first.
-    if (filesystem.exists(path.c_str()) && !filesystem.remove(path.c_str()))
+    if (!sd_card_manager.replace_file(temp_path.c_str(), path.c_str()))
     {
-        ESP_LOGE(tag, "cannot replace %s", path.c_str());
-        filesystem.remove(temp_path.c_str());
-        return false;
-    }
-
-    if (!filesystem.rename(temp_path.c_str(), path.c_str()))
-    {
-        ESP_LOGE(tag, "cannot rename %s to %s", temp_path.c_str(), path.c_str());
         filesystem.remove(temp_path.c_str());
         return false;
     }
@@ -135,21 +120,7 @@ bool CaptionStore::remove(etl::string_view id)
         return false;
     }
 
-    SdFat& filesystem = sd_card_manager.get_filesystem();
-    const ImagePath path = caption_path(id);
-
-    if (!filesystem.exists(path.c_str()))
-    {
-        return true;
-    }
-    if (!filesystem.remove(path.c_str()))
-    {
-        ESP_LOGE(tag, "cannot remove %s", path.c_str());
-        return false;
-    }
-
-    ESP_LOGI(tag, "removed %s", path.c_str());
-    return true;
+    return sd_card_manager.remove_file_if_present(caption_path(id).c_str());
 }
 
 } // namespace memento
