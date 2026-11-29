@@ -1,6 +1,5 @@
-// The photo editor: convert, fit, fill, zoom (slider, pinch, wheel), drag, download and upload. It uses uploadFile,
-// addUploadRow, uploadPictures, showToast, load and the caption helpers from portal.js, which the
-// page loads first.
+// The photo editor: convert, fit, fill, zoom, drag, download and upload. It uses functions and
+// elements of portal.js, which the page loads first.
 
 const photoPicker = document.getElementById('photo-picker');
 const preview = document.getElementById('preview');
@@ -57,8 +56,8 @@ let convertedName = '';
 // millisecond after the previous one.
 let lastIdTime = 0;
 
-// A camera photo can have 50 megapixels; it is reduced once to the size the deepest zoom still
-// shows at full panel resolution, so that redrawing stays fast and the tab keeps its memory.
+// A camera photo can have 50 megapixels; it is reduced once to what the deepest zoom still shows
+// at full panel resolution, so redrawing stays fast and the tab keeps its memory.
 function workingCopy(bitmap) {
     const scale = Math.min(1, coverScale(bitmap.width, bitmap.height) * MAXIMUM_ZOOM);
     const copy = document.createElement('canvas');

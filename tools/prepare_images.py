@@ -10,8 +10,9 @@ The output goes to a new directory laid out like the SD card:
     OUTPUT/memento/thumbs/<id>.jpg
 
 Copy the images/ and thumbs/ folders to /memento/ on the card while the frame is off. The
-thumbnails are only for the portal's photo list; the frame works without them. The id of each photo is
-its file name, lowercased, with everything except a-z and 0-9 removed (IMG_1234.jpg -> img1234).
+thumbnails are only for the portal's photo list; the frame works without them. The id of each
+photo is its file name, lowercased, with everything except a-z and 0-9 removed (IMG_1234.jpg ->
+img1234).
 
 Examples:
 
@@ -94,12 +95,11 @@ def image_id_from_path(source: Path) -> str:
 def prepare_collection(
     sources: list[Path], output: Path, *, fixture: bool = False, numbered: int = 0
 ) -> list[str]:
-    """Write every source, plus optional fixtures, as display BMPs with a thumbnail each to a new
-    `output` directory.
+    """Write the sources and optional fixtures as display BMPs with thumbnails to a new `output`.
 
-    All ids are checked before anything is written. `output` must not exist yet, so originals
-    or a copied SD card are never overwritten; on any failure it is removed again. Returns the
-    sorted ids.
+    All ids are checked before anything is written. `output` must not exist yet, so originals or a
+    copied SD card are never overwritten; on any failure it is removed again. Returns the sorted
+    ids.
     """
     makers = {
         image_id: partial(make_fixture, text) for image_id, text in numbered_ids(numbered).items()

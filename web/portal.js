@@ -133,7 +133,6 @@ function describeInterval(seconds) {
     return 'every ' + Math.round(seconds / 60) + ' min';
 }
 
-// Returns the level name and how much of the battery meter is filled.
 function batteryLevel(millivolts) {
     if (millivolts >= BATTERY_FULL_MV) {
         return { name: 'Full', fill: 1 };
@@ -187,8 +186,7 @@ function describeCount(count) {
     return count + ' photos';
 }
 
-// One line like "Battery 4.05 V · card 28.6 GB free · network Memento · memento.home.arpa"; the
-// network is left out when the frame does not send it.
+// One line like "Battery 4.05 V · card 28.6 GB free · network Memento"; the network is optional.
 function describeDetails(info) {
     const parts = [
         'Battery ' + (info.battery_mv / MILLIVOLTS_PER_VOLT).toFixed(2) + ' V',
@@ -197,8 +195,7 @@ function describeDetails(info) {
     if (info.network) {
         parts.push('network ' + info.network);
     }
-    // The frame's clock in UTC, as it keeps it and as the serial log shows it; 'en-GB' gives the
-    // 24-hour form whatever the phone's language. The page set it just before (setFrameClock).
+    // UTC like the serial log; 'en-GB' gives 24-hour time whatever the phone's language.
     if (info.rtc_epoch !== null && info.rtc_epoch !== undefined) {
         const time = new Date(info.rtc_epoch * MILLISECONDS_PER_SECOND);
         parts.push('frame time ' + time.toLocaleTimeString('en-GB', { timeZone: 'UTC' }) + ' UTC');
@@ -238,8 +235,8 @@ function describeClock(answer) {
     return 'Clock: set from this phone (it was ' + drift + ' ahead)';
 }
 
-// Sent once when the page opens, before the list, so every portal open sets the frame's clock
-// and shows how far it had drifted since the last one. A failure only leaves the clock as it was.
+// Sent when the page opens, before the list, so each portal open sets the clock and shows its
+// drift. A failure leaves the clock as it was.
 async function setFrameClock() {
     const seconds = Math.floor(Date.now() / MILLISECONDS_PER_SECOND);
     try {
@@ -311,8 +308,7 @@ async function setFrameInterval(seconds) {
     showStatus(frameStatus);
 }
 
-// A short message at the top that hides itself: under the header while it shows, otherwise just
-// below the top of the screen (portal.css).
+// A short message that hides itself, drawn just below the header or the top of the screen.
 function showToast(text) {
     toast.style.setProperty('--toast-top', header.getBoundingClientRect().bottom + TOAST_GAP + 'px');
     toast.textContent = text;
@@ -341,8 +337,8 @@ function showCaptionCount(note, text) {
     note.textContent = bytes + ' / ' + CAPTION_MAX_BYTES;
 }
 
-// Resolves once the photo's caption is in `captions` (an empty string when it has none); rejects
-// when it could not be loaded. Each caption is asked for once per session.
+// Resolves once the caption is in `captions` ("" when it has none); rejects when it could not be
+// loaded. Asked once per session.
 async function loadCaption(id) {
     if (captions.has(id)) {
         return;
@@ -430,9 +426,8 @@ function describeAdded(id) {
     return 'Added ' + date.toLocaleDateString('en-GB', options);
 }
 
-// Resolves with the photo's preview, fetched before any waiting thumbnail and kept for the
-// session; null when it has none. A missing one is asked for again next time, as it may be
-// uploaded meanwhile.
+// Resolves with the photo's preview, or null when it has none. Kept for the session, except a
+// missing one, which may be uploaded meanwhile.
 async function loadPreview(id) {
     if (!previews.has(id)) {
         const image = await queuePicture('/previews/' + id + '.png', { first: true });
@@ -445,8 +440,7 @@ async function loadPreview(id) {
     return previews.get(id);
 }
 
-// Draws the photo's preview over the thumbnail once it is loaded, if the sheet still shows that
-// photo.
+// Draws the preview over the thumbnail, if the sheet still shows that photo.
 async function showPreview(id) {
     const preview = await loadPreview(id);
     if (preview && sheet.open && sheetId === id) {
@@ -609,9 +603,8 @@ async function confirmDelete() {
     await deletePhoto(sheetId);
 }
 
-// The photo on the panel is outlined in the gallery and shown above it; its id is in the status.
-// Hidden when that photo is not in the list (for example just deleted). Its preview is queued
-// here, before loadThumbnails queues the gallery.
+// Outlines the photo on the panel (its id is in the status) and shows it above the gallery;
+// hidden when it is not in the list. Its preview is queued before the gallery's thumbnails.
 function markCurrent(id) {
     onFrame.hidden = true;
     for (const item of list.children) {
@@ -744,8 +737,8 @@ async function runPictureQueue() {
     pictureQueueRunning = false;
 }
 
-// Drops the waiting pictures, for example those of an older list, which resolve with null, and
-// stops the tiles of that list from queueing more.
+// Drops the waiting pictures (they resolve with null) and stops an older list's tiles from
+// queueing more.
 function clearPictureQueue() {
     if (tileObserver) {
         tileObserver.disconnect();
@@ -861,8 +854,7 @@ function uploadFile(file, progress, result) {
     });
 }
 
-// Halves panel-sized pixels (ImageData of the dithered photo) to the thumbnail; resolves with the
-// JPEG, or null when the browser could not encode it.
+// Halves the dithered pixels to the thumbnail JPEG; null when the browser could not encode it.
 function makeThumbnail(pixels) {
     const half = averageHalf(pixels.data, pixels.width, pixels.height);
     const canvas = document.createElement('canvas');
@@ -889,8 +881,7 @@ async function makePreview(indices) {
     }
 }
 
-// The browser decodes a picked display BMP (panel-sized, the device checked it) and reads its
-// pixels back; null when it cannot read it.
+// Reads a picked display BMP back as pixels; null when the browser cannot decode it.
 async function pixelsFromFile(file) {
     try {
         const bitmap = await createImageBitmap(file);
@@ -935,8 +926,8 @@ async function uploadPicture(id, blob, picture, result) {
     }
 }
 
-// Makes both pictures from the photo's pixels (ImageData) and palette indices and uploads them
-// one after another; without them (a BMP the browser cannot read) both are reported as not made.
+// Makes and uploads both pictures, one after another; without pixels (a BMP the browser cannot
+// read) both are reported as not made.
 async function uploadPictures(id, pixels, indices, result) {
     let thumbnail = null;
     let preview = null;

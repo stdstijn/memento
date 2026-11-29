@@ -46,6 +46,15 @@ const BMP_PIXEL_DATA_SIZE = BMP_ROW_SIZE * PANEL_HEIGHT;
 const BMP_FILE_SIZE = BMP_HEADER_SIZE + BMP_PIXEL_DATA_SIZE;
 const BMP_PLANES = 1;
 const BMP_BITS_PER_PIXEL = 24;
+// Byte offsets of the header fields written by writeBmpHeader.
+const BMP_FILE_SIZE_OFFSET = 2;
+const BMP_PIXEL_DATA_OFFSET = 10;
+const BMP_INFO_HEADER_SIZE_OFFSET = 14;
+const BMP_WIDTH_OFFSET = 18;
+const BMP_HEIGHT_OFFSET = 22;
+const BMP_PLANES_OFFSET = 26;
+const BMP_BITS_PER_PIXEL_OFFSET = 28;
+const BMP_PIXEL_DATA_SIZE_OFFSET = 34;
 
 const ID_RADIX = 36;
 
@@ -244,14 +253,14 @@ function paintIndices(indices, palette, rgba) {
 function writeBmpHeader(view) {
     view.setUint8(0, 'B'.charCodeAt(0));
     view.setUint8(1, 'M'.charCodeAt(0));
-    view.setUint32(2, BMP_FILE_SIZE, true);
-    view.setUint32(10, BMP_HEADER_SIZE, true);
-    view.setUint32(14, BMP_INFO_HEADER_SIZE, true);
-    view.setInt32(18, PANEL_WIDTH, true);
-    view.setInt32(22, PANEL_HEIGHT, true);
-    view.setUint16(26, BMP_PLANES, true);
-    view.setUint16(28, BMP_BITS_PER_PIXEL, true);
-    view.setUint32(34, BMP_PIXEL_DATA_SIZE, true);
+    view.setUint32(BMP_FILE_SIZE_OFFSET, BMP_FILE_SIZE, true);
+    view.setUint32(BMP_PIXEL_DATA_OFFSET, BMP_HEADER_SIZE, true);
+    view.setUint32(BMP_INFO_HEADER_SIZE_OFFSET, BMP_INFO_HEADER_SIZE, true);
+    view.setInt32(BMP_WIDTH_OFFSET, PANEL_WIDTH, true);
+    view.setInt32(BMP_HEIGHT_OFFSET, PANEL_HEIGHT, true);
+    view.setUint16(BMP_PLANES_OFFSET, BMP_PLANES, true);
+    view.setUint16(BMP_BITS_PER_PIXEL_OFFSET, BMP_BITS_PER_PIXEL, true);
+    view.setUint32(BMP_PIXEL_DATA_SIZE_OFFSET, BMP_PIXEL_DATA_SIZE, true);
     // Reserved fields, compression, resolution and color counts stay zero.
 }
 
@@ -293,9 +302,9 @@ function photoIdFromFileName(fileName) {
     return match[1];
 }
 
-// Halves both sides by averaging each 2 x 2 block (`width` and `height` even), so a dither becomes
-// the colour it shows from a distance. Canvas scaling samples only some pixels, which turns the
-// dither into coloured noise, and differs between browsers. Returns opaque RGBA (ImageData layout).
+// Halves both sides by averaging 2 x 2 blocks (`width` and `height` even), so a dither keeps the
+// colour it shows from a distance. Canvas scaling samples only some pixels and differs between
+// browsers. Returns opaque RGBA (ImageData layout).
 function averageHalf(rgba, width, height) {
     const halfWidth = width / 2;
     const halfHeight = height / 2;
@@ -390,9 +399,8 @@ async function zlibCompress(bytes) {
     return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-// Resolves with the bytes of a PNG that shows `indices` (one per pixel, top row first) in the
-// colours of `palette`. The browser's own canvas PNG stores full colour and is about five times
-// larger for a dithered photo.
+// Resolves with a PNG of `indices` (one per pixel, top row first) in the colours of `palette`.
+// The browser's own canvas PNG is full colour and about five times larger for a dithered photo.
 async function encodePalettePng(indices, width, height, palette) {
     const header = new Uint8Array(PNG_IHDR_SIZE);
     const headerView = new DataView(header.buffer);
