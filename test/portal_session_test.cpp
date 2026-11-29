@@ -172,6 +172,25 @@ void test_portal_session_ends_on_finish_request()
             memento::FinishRequest::Requested) == memento::PortalExitReason::Button);
 }
 
+void test_portal_session_ends_on_show_photo_request()
+{
+    TEST_ASSERT_TRUE(
+        memento::portal_exit_reason(
+            session_start_milliseconds,
+            session_start_milliseconds,
+            session_start_milliseconds,
+            memento::ButtonAction::None,
+            memento::FinishRequest::ShowPhoto) == memento::PortalExitReason::Finished);
+
+    TEST_ASSERT_TRUE(
+        memento::portal_exit_reason(
+            session_start_milliseconds,
+            session_start_milliseconds,
+            session_start_milliseconds,
+            memento::ButtonAction::Long,
+            memento::FinishRequest::ShowPhoto) == memento::PortalExitReason::Button);
+}
+
 void test_portal_session_survives_millis_wrap()
 {
     constexpr std::uint32_t start_before_wrap = UINT32_MAX - 500;
@@ -212,5 +231,6 @@ void run_portal_session_tests()
     RUN_TEST(test_portal_session_ends_at_hard_cap);
     RUN_TEST(test_portal_session_ends_on_button);
     RUN_TEST(test_portal_session_ends_on_finish_request);
+    RUN_TEST(test_portal_session_ends_on_show_photo_request);
     RUN_TEST(test_portal_session_survives_millis_wrap);
 }

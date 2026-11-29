@@ -34,23 +34,26 @@ struct PortalExitReason
     ETL_END_ENUM_TYPE
 };
 
-// Whether the page asked to end the session (its Done button).
+// Whether the page asked to end the session: its Done button, or Show now, after which the frame
+// shows the picked photo before it sleeps.
 struct FinishRequest
 {
     enum enum_type
     {
         None,
         Requested,
+        ShowPhoto,
     };
 
     ETL_DECLARE_ENUM_TYPE(FinishRequest, std::uint8_t)
     ETL_ENUM_TYPE(None, "None")
     ETL_ENUM_TYPE(Requested, "Requested")
+    ETL_ENUM_TYPE(ShowPhoto, "ShowPhoto")
     ETL_END_ENUM_TYPE
 };
 
 // Decides whether the portal session ends. Times are `millis()` values; the math stays correct
-// across a `millis()` wrap. Any button action other than None ends the session, and so does a
+// across a `millis()` wrap. Any button action other than None ends the session, and so does any
 // finish request from the page; a press wins over a finish request, both win over the hard cap,
 // and the hard cap wins over idle.
 [[nodiscard]] PortalExitReason portal_exit_reason(

@@ -18,7 +18,7 @@ PortalExitReason portal_exit_reason(
     {
         return PortalExitReason::Button;
     }
-    if (finish == FinishRequest::Requested)
+    if (finish != FinishRequest::None)
     {
         return PortalExitReason::Finished;
     }
