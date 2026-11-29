@@ -33,6 +33,8 @@ const header = document.querySelector('header');
 const sleepSheet = document.getElementById('sleep-sheet');
 const sleepText = document.getElementById('sleep-text');
 const collectionCount = document.getElementById('collection-count');
+const collectionHeading = document.getElementById('collection-heading');
+const welcome = document.getElementById('welcome');
 const infoTab = document.querySelector('.tab[data-view="view-info"]');
 const finishButton = document.getElementById('finish');
 const finishedScreen = document.getElementById('finished');
@@ -290,7 +292,7 @@ function showStatus(info) {
     frameStatus = info;
     nextId = info.next;
     const battery = batteryLevel(info.battery_mv);
-    collectionCount.textContent = info.count + ' / ' + info.max;
+    collectionCount.textContent = describeCount(info.count);
 
     const batteryTile = statTile('Battery', battery.name, '');
     batteryTile.append(batteryMeter(battery));
@@ -494,15 +496,6 @@ async function saveCaption(id, caption) {
     return null;
 }
 
-// "Added 14 November · mx0xl68l", or the name alone when it gives no date.
-function describeName(id) {
-    const added = describeAdded(id);
-    if (added === '') {
-        return id;
-    }
-    return added + ' · ' + id;
-}
-
 // "Added 14 November", or the name when it gives no date (photos not added by this portal).
 function describeAddedOrName(id) {
     const added = describeAdded(id);
@@ -651,6 +644,7 @@ async function toggleNext() {
         showToast('Back to the shuffle');
     }
     frameStatus.next = nextId;
+    markNext();
 }
 
 // Show now ends the portal, so it asks first; it also says when it replaces another photo's pick.
@@ -768,6 +762,13 @@ async function confirmDelete() {
     await deletePhoto(sheetId);
 }
 
+// Outlines the Show next pick with a dashed line; none when nothing is picked.
+function markNext() {
+    for (const item of list.children) {
+        item.classList.toggle('next', item.dataset.id === nextId);
+    }
+}
+
 // Outlines the photo on the panel (its id is in the status) and shows it above the gallery;
 // hidden when it is not in the list. Its preview is queued before the gallery's thumbnails.
 function markCurrent(id) {
@@ -785,15 +786,15 @@ function markCurrent(id) {
     }
 }
 
-// The hero's lines: with a caption, the caption and then "Added … · name"; without one, the name
-// and then "Added …".
+// The hero's lines: with a caption, the caption and then "Added …" (or the name when it gives no
+// date); without one, the name and then "Added …".
 function showFrameName(id) {
     const caption = captions.get(id);
     const hasCaption = caption !== undefined && caption !== '';
     onFrameName.classList.toggle('caption-line', hasCaption);
     if (hasCaption) {
         onFrameName.textContent = caption;
-        onFrameAdded.textContent = describeName(id);
+        onFrameAdded.textContent = describeAddedOrName(id);
     } else {
         onFrameName.textContent = id;
         onFrameAdded.textContent = describeAdded(id);
@@ -837,9 +838,11 @@ function newestFirst(ids) {
 }
 
 function showList(ids) {
-    // The count is in the heading; the message only speaks up for an empty collection.
-    message.textContent = 'No photos yet. Add one in the Add tab.';
-    message.hidden = ids.length > 0;
+    // The count is in the heading; an empty collection gets the welcome instead of a heading.
+    const empty = ids.length === 0;
+    message.hidden = true;
+    welcome.hidden = !empty;
+    collectionHeading.hidden = empty;
     list.replaceChildren();
 
     for (const id of newestFirst(ids)) {
@@ -974,6 +977,7 @@ function load() {
         .then((info) => {
             showStatus(info);
             markCurrent(info.current);
+            markNext();
         })
         .catch((error) => {
             status.textContent = 'Status could not be loaded (' + error.message + ').';
@@ -1217,6 +1221,7 @@ quietStart.addEventListener('change', pickQuietHours);
 quietEnd.addEventListener('change', pickQuietHours);
 
 sheetNext.addEventListener('click', toggleNext);
+document.getElementById('welcome-add').addEventListener('click', () => showView('view-add'));
 sheetCaption.addEventListener('click', startCaptionEdit);
 sheetCaptionField.addEventListener('input', () => {
     fitCaptionField();

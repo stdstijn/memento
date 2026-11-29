@@ -22,7 +22,16 @@
             <span id="on-frame-added"></span>
           </figcaption>
         </figure>
-        <h2>Collection <small id="collection-count"></small></h2>
+        <div id="welcome" class="welcome" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 8"/></svg>
+          <strong>Welcome to your frame</strong>
+          <ul>
+            <li>A short press on its button shows the next photo.</li>
+            <li>Hold it for 3 seconds to come back to this page.</li>
+          </ul>
+          <button id="welcome-add">Add your first photo</button>
+        </div>
+        <h2 id="collection-heading">Collection <small id="collection-count"></small></h2>
         <p id="message">Loading photos…</p>
         <ul id="images"></ul>
       </section>

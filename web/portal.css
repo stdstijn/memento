@@ -343,6 +343,14 @@ label.button {
     border-radius: 4px;
 }
 
+/* The Show next pick: the same outline as the photo on the frame, dashed ("not yet"). */
+.tile.next {
+    z-index: 1;
+    outline: 2px dashed var(--ink);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
 .tile-button {
     display: block;
     width: 100%;
@@ -383,6 +391,39 @@ label.button {
     aspect-ratio: 600 / 448;
     background: var(--placeholder);
     image-rendering: pixelated;
+}
+
+/* An empty collection: a short welcome with the button tips and a way to start. */
+.welcome {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    padding: 34px 22px;
+    border-radius: 12px;
+    background: var(--wall);
+    text-align: center;
+}
+
+.welcome svg {
+    width: 40px;
+    height: 40px;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.4;
+}
+
+.welcome strong {
+    font-size: 1.1rem;
+}
+
+.welcome ul {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    color: var(--ink-soft);
+    font-size: 0.85rem;
+    list-style: none;
 }
 
 /* Photo sheet: slides up from the bottom */
