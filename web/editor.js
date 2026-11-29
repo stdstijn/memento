@@ -103,7 +103,7 @@ function nextPhotoId() {
     return photoId(lastIdTime);
 }
 
-// Named like an upload, so the downloaded file can go through "Add photos" unchanged.
+// Named like an uploaded photo, so the saved copy can go onto the card as it is.
 function offerDownload(indices) {
     const blob = new Blob([encodeDisplayBmp(indices)], { type: 'image/bmp' });
 

@@ -788,9 +788,16 @@ label.button {
     gap: 8px;
 }
 
-.setting-hint {
-    color: var(--ink-soft);
-    font-size: 0.78rem;
+/* One line under the settings that says what they add up to. */
+.schedule {
+    padding: 10px 14px;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    font-size: 0.85rem;
+}
+
+.schedule b {
+    font-weight: 600;
 }
 
 /* Two dropdowns side by side, each half the width with a small word above (the quiet hours). */
@@ -978,8 +985,7 @@ input[type="range"] {
 }
 
 .card p,
-.card input,
-.card .upload-rows {
+.card .facts {
     margin: 8px 0 0;
 }
 
@@ -987,28 +993,21 @@ input[type="range"] {
     color: var(--ink-soft);
 }
 
-/* Rows and the file button inside a wall-toned card stand out on paper. */
-.card .upload-rows li,
-.card input[type="file"]::file-selector-button {
-    background: var(--app);
+/* Details: a name and its value per row. */
+.facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 14px;
 }
 
-/* On those paper rows the empty blocks take the wall tone instead. */
-.card .upload-rows progress,
-.card .upload-rows progress::-webkit-progress-bar {
-    background: var(--wall);
+.facts dt {
+    color: var(--ink-soft);
 }
 
-input[type="file"]::file-selector-button {
-    min-height: 40px;
-    margin-right: 12px;
-    padding: 0 16px;
-    border: 0;
-    border-radius: 999px;
-    background: var(--wall);
-    color: var(--ink);
-    font: inherit;
-    font-weight: 600;
+.facts dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
 }
 
 /* Shown after Done, over the app. It opens like an e-ink refresh in two passes with short fades:

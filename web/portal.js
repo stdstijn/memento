@@ -4,13 +4,11 @@ const intervalButtons = document.querySelectorAll('#interval button');
 const quietButtons = document.querySelectorAll('#quiet button');
 const quietStart = document.getElementById('quiet-start');
 const quietEnd = document.getElementById('quiet-end');
-const quietHint = document.getElementById('quiet-hint');
-const clockDetails = document.getElementById('clock-details');
+const quietHours = document.getElementById('quiet-hours');
+const schedule = document.getElementById('schedule');
 const problem = document.getElementById('problem');
 const message = document.getElementById('message');
 const list = document.getElementById('images');
-const picker = document.getElementById('picker');
-const uploads = document.getElementById('uploads');
 const sheet = document.getElementById('photo-sheet');
 const sheetPicture = document.getElementById('sheet-picture');
 const sheetCaption = document.getElementById('sheet-caption');
@@ -111,6 +109,8 @@ const captions = new Map();
 let captionEditCancelled = false;
 // The last status from the frame, so a new interval can be shown without asking for it again.
 let frameStatus = null;
+// What setting the frame's clock found, for Details; empty until it answered.
+let clockText = '';
 // The photo picked to come next (from the status), or null.
 let nextId = null;
 
@@ -200,28 +200,44 @@ function describeCount(count) {
     return count + ' photos';
 }
 
-// One line like "Battery 4.05 V · card 28.6 GB free · network Memento"; the network is optional.
+// The Details facts as [name, value] rows; the clock, the frame time, quiet hours and the network
+// only when known.
 function describeDetails(info) {
-    const parts = [
-        'Battery ' + (info.battery_mv / MILLIVOLTS_PER_VOLT).toFixed(2) + ' V',
-        'card ' + describeFreeSpace(info.sd_free_bytes) + ' free',
+    const rows = [
+        ['Battery', (info.battery_mv / MILLIVOLTS_PER_VOLT).toFixed(2) + ' V'],
+        ['Card', describeFreeSpace(info.sd_free_bytes) + ' free · ' + info.count + ' of ' + info.max +
+            ' photos'],
     ];
-    if (info.network) {
-        parts.push('network ' + info.network);
+    if (clockText !== '') {
+        rows.push(['Clock', clockText]);
     }
     // UTC like the serial log; 'en-GB' gives 24-hour time whatever the phone's language.
     if (info.rtc_epoch !== null && info.rtc_epoch !== undefined) {
         const time = new Date(info.rtc_epoch * MILLISECONDS_PER_SECOND);
-        parts.push('frame time ' + time.toLocaleTimeString('en-GB', { timeZone: 'UTC' }) + ' UTC');
+        rows.push(['Frame time', time.toLocaleTimeString('en-GB', { timeZone: 'UTC' }) + ' UTC']);
     }
     if (info.quiet) {
         const quiet = info.quiet;
-        const hours = hourText(quiet.start) + '–' + hourText(quiet.end);
-        parts.push('quiet hours ' + hours + ' (' + quiet.rule + ')');
+        rows.push(['Quiet hours', hourText(quiet.start) + '–' + hourText(quiet.end) + ', ' + quiet.rule]);
     }
-    parts.push(location.host);
+    let network = location.host;
+    if (info.network) {
+        network = info.network + ' · ' + location.host;
+    }
+    rows.push(['Network', network]);
 
-    return parts.join(' · ');
+    return rows;
+}
+
+function showDetails(info) {
+    statusDetails.replaceChildren();
+    for (const [name, value] of describeDetails(info)) {
+        const term = document.createElement('dt');
+        term.textContent = name;
+        const detail = document.createElement('dd');
+        detail.textContent = value;
+        statusDetails.append(term, detail);
+    }
 }
 
 // "3 s", "5 min" or "4 h": how far the frame's clock was off.
@@ -240,33 +256,33 @@ function describeDrift(seconds) {
 // clock minus the phone, so negative is behind).
 function describeClock(answer) {
     if (!answer.was_set) {
-        return 'Clock: set from this phone (it was not set)';
+        return 'Set from this phone (it was not set)';
     }
     if (answer.offset_seconds === 0) {
-        return 'Clock: set from this phone (it was right)';
+        return 'Set from this phone (it was right)';
     }
 
     const drift = describeDrift(Math.abs(answer.offset_seconds));
     if (answer.offset_seconds < 0) {
-        return 'Clock: set from this phone (it was ' + drift + ' behind)';
+        return 'Set from this phone (it was ' + drift + ' behind)';
     }
 
-    return 'Clock: set from this phone (it was ' + drift + ' ahead)';
+    return 'Set from this phone (it was ' + drift + ' ahead)';
 }
 
-// Sent when the page opens, before the list, so each portal open sets the clock and shows its
-// drift. A failure leaves the clock as it was.
+// Sent when the page opens, before the list, so each portal open sets the clock; its drift shows
+// in Details once the status is in. A failure leaves the clock as it was.
 async function setFrameClock() {
     const seconds = Math.floor(Date.now() / MILLISECONDS_PER_SECOND);
     try {
         const response = await fetch('/api/time', { method: 'POST', body: String(seconds) });
         if (!response.ok) {
-            clockDetails.textContent = 'Clock: not set (' + response.status + ')';
+            clockText = 'Not set (' + response.status + ')';
             return;
         }
-        clockDetails.textContent = describeClock(await response.json());
+        clockText = describeClock(await response.json());
     } catch (error) {
-        clockDetails.textContent = 'Clock: not set (' + error.message + ')';
+        clockText = 'Not set (' + error.message + ')';
     }
 }
 
@@ -279,15 +295,11 @@ function showStatus(info) {
     const batteryTile = statTile('Battery', battery.name, '');
     batteryTile.append(batteryMeter(battery));
 
-    const room = 'room for ' + (info.max - info.count) + ' more';
-    const interval = 'new ' + describeInterval(info.interval_seconds);
     status.replaceChildren(
-        statTile('Photos', String(info.count), room),
-        statTile('This round', info.shown + ' / ' + info.count, interval),
         batteryTile,
-        statTile('Card', describeFreeSpace(info.sd_free_bytes), 'free')
+        statTile('This round', info.shown + ' of ' + info.count, 'photos shown')
     );
-    statusDetails.textContent = describeDetails(info);
+    showDetails(info);
     markInterval(info.interval_seconds);
     markQuietHours(info.quiet);
 
@@ -335,38 +347,19 @@ function hourText(hour) {
     return String(hour).padStart(2, '0') + ':00';
 }
 
-// The photo times the quiet hours give, as the frame schedules them: the first photo at the end
-// hour, then one every interval until a photo would fall inside the quiet hours.
-function describePhotoTimes(intervalSeconds, quiet) {
-    if (intervalSeconds % HOUR_SECONDS !== 0) {
-        return '';
-    }
-
-    const interval = intervalSeconds / HOUR_SECONDS;
+// What the interval and quiet hours add up to, like "A new photo every 6 h, none from 22:00 to
+// 06:00." The frame counts the interval from its last wake, so no clock times are promised.
+function describeSchedule(intervalSeconds, quiet) {
+    const every = 'A new photo ' + describeInterval(intervalSeconds);
     if (!quiet) {
-        return 'New photos every ' + interval + ' h, day and night.';
+        return every + ', day and night.';
     }
 
-    const times = [];
-    let hour = quiet.end;
-    do {
-        times.push(String(hour).padStart(2, '0'));
-        hour = (hour + interval) % HOURS_PER_DAY;
-    } while (hour !== quiet.end && !isQuietHour(hour, quiet));
-
-    return 'New photos at ' + times.join(', ') + ' (with ' + interval + ' h).';
+    return every + ', none from ' + hourText(quiet.start) + ' to ' + hourText(quiet.end) + '.';
 }
 
-function isQuietHour(hour, quiet) {
-    if (quiet.start < quiet.end) {
-        return hour >= quiet.start && hour < quiet.end;
-    }
-
-    return hour >= quiet.start || hour < quiet.end;
-}
-
-// Shows the frame's quiet hours: Off or On, the hours in the dropdowns (dimmed while off) and the
-// photo times they give with the interval.
+// Shows the frame's quiet hours: Off or On, the hours in the dropdowns (hidden while off) and the
+// schedule they give with the interval.
 function markQuietHours(quiet) {
     if (quiet) {
         quietPick = { start: quiet.start, end: quiet.end };
@@ -379,9 +372,10 @@ function markQuietHours(quiet) {
 
     quietStart.value = quietPick.start;
     quietEnd.value = quietPick.end;
-    quietStart.disabled = !quiet;
-    quietEnd.disabled = !quiet;
-    quietHint.textContent = describePhotoTimes(frameStatus.interval_seconds, quiet);
+    quietStart.disabled = false;
+    quietEnd.disabled = false;
+    quietHours.hidden = !quiet;
+    schedule.textContent = describeSchedule(frameStatus.interval_seconds, quiet);
 }
 
 // Saves quiet hours with this phone's time-zone rule (local_time.js), so the frame can tell its
@@ -1052,22 +1046,6 @@ async function makePreview(indices) {
     }
 }
 
-// Reads a picked display BMP back as pixels; null when the browser cannot decode it.
-async function pixelsFromFile(file) {
-    try {
-        const bitmap = await createImageBitmap(file);
-        const canvas = document.createElement('canvas');
-        canvas.width = PANEL_WIDTH;
-        canvas.height = PANEL_HEIGHT;
-        const context = canvas.getContext('2d');
-        context.drawImage(bitmap, 0, 0);
-        bitmap.close();
-        return context.getImageData(0, 0, PANEL_WIDTH, PANEL_HEIGHT);
-    } catch (error) {
-        return null;
-    }
-}
-
 // Sent after the photo as its own request; `picture` is THUMBNAIL_UPLOAD or PREVIEW_UPLOAD. One
 // that fails leaves the photo without that picture.
 async function uploadPicture(id, blob, picture, result) {
@@ -1097,15 +1075,10 @@ async function uploadPicture(id, blob, picture, result) {
     }
 }
 
-// Makes and uploads both pictures, one after another; without pixels (a BMP the browser cannot
-// read) both are reported as not made.
+// Makes and uploads both pictures, one after another.
 async function uploadPictures(id, pixels, indices, result) {
-    let thumbnail = null;
-    let preview = null;
-    if (pixels && indices) {
-        thumbnail = await makeThumbnail(pixels);
-        preview = await makePreview(indices);
-    }
+    const thumbnail = await makeThumbnail(pixels);
+    const preview = await makePreview(indices);
 
     await uploadPicture(id, thumbnail, THUMBNAIL_UPLOAD, result);
     await uploadPicture(id, preview, PREVIEW_UPLOAD, result);
@@ -1128,35 +1101,6 @@ function addUploadRow(rows, label) {
     rows.appendChild(item);
 
     return { progress, result };
-}
-
-// The device serves one request at a time, so the files go one after another.
-async function uploadPicked() {
-    const files = Array.from(picker.files);
-    picker.disabled = true;
-    uploads.replaceChildren();
-
-    const rows = files.map((file) => addUploadRow(uploads, file.name));
-
-    for (let index = 0; index < files.length; ++index) {
-        const file = files[index];
-        const row = rows[index];
-        const uploaded = await uploadFile(file, row.progress, row.result);
-        const id = photoIdFromFileName(file.name);
-
-        if (uploaded && id) {
-            const pixels = await pixelsFromFile(file);
-            let indices = null;
-            if (pixels) {
-                indices = devicePaletteIndices(pixels.data);
-            }
-            await uploadPictures(id, pixels, indices, row.result);
-        }
-    }
-
-    picker.value = '';
-    picker.disabled = false;
-    await load();
 }
 
 // The tab bar shows one view at a time; the hidden views keep their state.
@@ -1312,5 +1256,4 @@ sheet.addEventListener('click', (event) => {
     }
 });
 
-picker.addEventListener('change', uploadPicked);
 setFrameClock().then(load);

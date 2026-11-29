@@ -65,6 +65,7 @@
       <section class="view" id="view-info" hidden>
         <p id="problem" class="banner" hidden></p>
 
+        <h2>Status</h2>
         <div id="status" class="stats">Loading status…</div>
 
         <h2>Settings</h2>
@@ -84,14 +85,15 @@
               <button data-on="no" disabled>Off</button>
               <button data-on="yes" disabled>On</button>
             </div>
-            <div class="hour-pair">
-              <label>from<select id="quiet-start" class="hour-select" disabled></select></label>
-              <label>until<select id="quiet-end" class="hour-select" disabled></select></label>
+            <div id="quiet-hours" class="hour-pair" hidden>
+              <label>from<select id="quiet-start" class="hour-select"></select></label>
+              <label>until<select id="quiet-end" class="hour-select"></select></label>
             </div>
-            <span id="quiet-hint" class="setting-hint"></span>
           </div>
+          <p id="schedule" class="schedule"></p>
         </div>
 
+        <h2>Help</h2>
         <details class="card">
           <summary>How the frame works</summary>
           <p>A short press on the frame's button shows the next photo. Hold it for 3 seconds to open
@@ -104,14 +106,7 @@
 
         <details class="card">
           <summary>Details</summary>
-          <p id="status-details"></p>
-          <p id="clock-details"></p>
-          <p>Add photos that are already prepared for the panel: 24-bit BMP files of exactly
-            600 × 448 pixels that use only the panel's seven colours (black, white, green, blue,
-            red, yellow and orange). The file name, up to 16 lowercase letters and digits, becomes
-            the photo's name.</p>
-          <input type="file" id="picker" accept=".bmp" multiple>
-          <ul id="uploads" class="upload-rows"></ul>
+          <dl id="status-details" class="facts"></dl>
         </details>
       </section>
     </main>
