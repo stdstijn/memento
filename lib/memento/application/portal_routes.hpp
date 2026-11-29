@@ -1,6 +1,7 @@
 #pragma once
 
 #include "battery_monitor.hpp"
+#include "caption_store.hpp"
 #include "captive_portal.hpp"
 #include "error_policy.hpp"
 #include "image_collection.hpp"
@@ -62,6 +63,14 @@ private:
     // Clears the picked photo (DELETE /api/next), so the next cycle draws from the shuffle.
     void clear_next_image();
 
+    // Sends the photo's caption as UTF-8 text (GET /captions/<id>.txt), or 404 when the photo
+    // or its caption is missing.
+    void serve_caption();
+
+    // Saves the photo's caption (POST /api/captions/<id>, the caption as plain UTF-8 text); an
+    // empty body removes it. A caption that breaks the rule in caption_text.hpp is 400.
+    void save_caption();
+
     // Sends the sorted ids as a JSON array in chunks, so the list needs no buffer of its own.
     void serve_image_list();
 
@@ -83,7 +92,7 @@ private:
     // Removes the file first, then updates and saves the state. A failure before the file is gone
     // leaves both untouched; a failed save leaves a fingerprint mismatch, so the next wake resets
     // the round once instead of showing a missing photo. The thumbnail and preview go too, best
-    // effort.
+    // effort, and so does its caption.
     void delete_image();
 
     // Counts the free clusters and logs how long that took; nullopt when the card reports an error.
@@ -101,6 +110,7 @@ private:
 
     UploadRoute upload_route;
     ThumbnailStore thumbnail_store;
+    CaptionStore caption_store;
     ThumbnailRoute thumbnail_route;
     ThumbnailRoute preview_route;
 

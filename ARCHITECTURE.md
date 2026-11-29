@@ -153,11 +153,13 @@ Everything lives under `/memento/` on the card. There is no manifest or database
 | `thumbs/<id>.jpg` | optional thumbnail of a photo for the portal's list; not part of the collection |
 | `thumbs/<id>.png` | optional preview of a photo for the portal's photo sheet; not part of the collection |
 | `thumbs/<id>.tmp` | a thumbnail or preview upload in progress; never served, overwritten by the next upload of that id |
+| `captions/<id>.txt` | optional caption of a photo (one line of UTF-8); not part of the collection |
+| `captions/<id>.tmp` | a caption being saved; never served, overwritten by the next save of that id |
 | `state_a.bin`, `state_b.bin` | the two slots of the state record |
 | `wifi.txt` | optional portal network name and password |
 
-Other files are ignored. A blank card works; the image folder is created, and the thumbnail folder at
-the first thumbnail upload. Deleting both state files only resets the shuffle progress.
+Other files are ignored. A blank card works; the image folder is created, the thumbnail folder at
+the first thumbnail upload and the caption folder at the first caption. Deleting both state files only resets the shuffle progress.
 
 ### 3.1 Photos
 
@@ -232,6 +234,19 @@ file makes the portal use the firmware defaults and logs why. The password is ne
   One left behind by a photo deleted on a PC is never served (the photo must exist) and is replaced
   when the id is used again.
 
+### 3.5 Captions
+
+- **What:** one short line per photo, written by the user in the portal. The file holds only the
+  caption's bytes: 1 to 100 bytes of valid UTF-8, no control characters (so no line break) and no
+  space at either end (`caption_text.cpp`). A file that breaks this, for example edited on a PC, is
+  treated as no caption.
+- **Own folder,** not `thumbs/`, because a caption cannot be made again; `thumbs/` can be deleted.
+- **Path** derived from the id. Not part of the collection fingerprint or the state record, and the
+  wake-time listing does not read the folder.
+- **Saving** writes `<id>.tmp` and renames it over the old caption, so a power loss leaves the old
+  caption, the new one, or (between removing the old file and the rename) none, never half a line.
+- **Lifetime:** like a thumbnail; deleting a photo in the portal removes its caption, best effort.
+
 ## 4. The portal
 
 A Wi-Fi access point, a DNS server and a small web server that run only during a portal session.
@@ -258,6 +273,8 @@ The page and its scripts are embedded in the firmware; photo conversion happens 
 | `GET /thumbs/<id>.jpg` | the photo's thumbnail; 404 when the photo or its thumbnail is missing; cached for 30 days (below) |
 | `GET /previews/<id>.png` | the photo's preview; 404 when the photo or its preview is missing; cached for 30 days (below) |
 | `DELETE /api/images/<id>` | removes a photo and updates the state |
+| `GET /captions/<id>.txt` | the photo's caption as `text/plain; charset=utf-8`, sent with `no-store`; 404 when the photo or its caption is missing |
+| `POST /api/captions/<id>` | saves the photo's caption (plain UTF-8 text; 400 when it breaks the caption rule, 404 when the photo is missing); an empty body removes it; answers `saved` or `removed` |
 | `POST /api/images` | uploads one display BMP (multipart) |
 | `POST /api/thumbs/<id>` | uploads the thumbnail of an existing photo (multipart, replaces an older one) |
 | `POST /api/previews/<id>` | uploads the preview of an existing photo (multipart, replaces an older one) |

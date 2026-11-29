@@ -1,5 +1,6 @@
 #pragma once
 
+#include <etl/string.h>
 #include <etl/string_view.h>
 
 #include <cstddef>
@@ -9,6 +10,8 @@ namespace memento
 
 // A caption is one short line of UTF-8 text; its byte limit bounds the file and the buffers.
 inline constexpr std::size_t max_caption_bytes = 100;
+
+using CaptionText = etl::string<max_caption_bytes>;
 
 // Whether the text may be stored as a photo's caption: 1 to max_caption_bytes bytes of valid
 // UTF-8 (no overlong forms, surrogates or code points past U+10FFFF), no control characters

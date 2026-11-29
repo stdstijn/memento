@@ -1,5 +1,6 @@
 #include "portal_routes.hpp"
 
+#include "caption_text.hpp"
 #include "collection_state.hpp"
 #include "epoch_text.hpp"
 #include "image_entry.hpp"
@@ -32,6 +33,7 @@ constexpr int http_not_found = 404;
 constexpr int http_internal_error = 500;
 constexpr char json_content_type[] = "application/json";
 constexpr char text_content_type[] = "text/plain";
+constexpr char caption_content_type[] = "text/plain; charset=utf-8";
 constexpr char bmp_content_type[] = "image/bmp";
 constexpr char jpeg_content_type[] = "image/jpeg";
 constexpr char png_content_type[] = "image/png";
@@ -101,6 +103,7 @@ PortalRoutes::PortalRoutes(
       earlier_problem(earlier_problem),
       upload_route(captive_portal, image_collection, state_store, sd_card_manager, power_manager),
       thumbnail_store(sd_card_manager),
+      caption_store(sd_card_manager),
       thumbnail_route(
           captive_portal,
           image_collection,
@@ -131,6 +134,8 @@ void PortalRoutes::register_routes()
         UriBraces("/previews/{}.png"),
         HTTP_GET,
         [this]() { serve_thumbnail_file(ThumbnailStore::Kind::Preview); });
+    captive_portal.on(UriBraces("/captions/{}.txt"), HTTP_GET, [this]() { serve_caption(); });
+    captive_portal.on(UriBraces("/api/captions/{}"), HTTP_POST, [this]() { save_caption(); });
     captive_portal.on("/api/finish", HTTP_POST, [this]() { finish_session(); });
     captive_portal.on("/api/time", HTTP_POST, [this]() { set_clock(); });
     captive_portal.on("/api/interval", HTTP_POST, [this]() { set_interval(); });
@@ -309,6 +314,96 @@ void PortalRoutes::clear_next_image()
     server.send(http_ok, text_content_type, "cleared");
 
     ESP_LOGI(tag, "next photo cleared");
+}
+
+void PortalRoutes::serve_caption()
+{
+    WebServer& server = captive_portal.web_server();
+    const String id_argument = server.pathArg(0);
+    const etl::string_view id(id_argument.c_str(), id_argument.length());
+
+    if (!is_valid_image_id(id))
+    {
+        server.send(http_bad_request, text_content_type, "invalid photo id");
+        return;
+    }
+    if (!image_collection.contains(id))
+    {
+        server.send(http_not_found, text_content_type, "photo not found");
+        return;
+    }
+
+    const etl::optional<CaptionText> caption = caption_store.read(id);
+    if (!caption)
+    {
+        server.send(http_not_found, text_content_type, "no caption");
+        return;
+    }
+
+    // A caption can change, so a cached copy would show an old one.
+    server.sendHeader(cache_control_header, no_store);
+    server.send(http_ok, caption_content_type, caption->c_str());
+
+    ESP_LOGI(tag, "served caption of %s", id_argument.c_str());
+}
+
+void PortalRoutes::save_caption()
+{
+    WebServer& server = captive_portal.web_server();
+    const String id_argument = server.pathArg(0);
+    const etl::string_view id(id_argument.c_str(), id_argument.length());
+
+    if (!is_valid_image_id(id))
+    {
+        ESP_LOGW(tag, "caption not saved: invalid id");
+        server.send(http_bad_request, text_content_type, "invalid photo id");
+        return;
+    }
+    if (!image_collection.contains(id))
+    {
+        ESP_LOGW(tag, "caption not saved: %s not found", id_argument.c_str());
+        server.send(http_not_found, text_content_type, "photo not found");
+        return;
+    }
+
+    const String body = server.arg(plain_body_argument);
+
+    // The library's String stops at a zero byte, so a shorter body than was sent held one.
+    if (static_cast<int>(body.length()) != server.clientContentLength())
+    {
+        ESP_LOGW(tag, "caption of %s not saved: the body held a zero byte", id_argument.c_str());
+        server.send(http_bad_request, text_content_type, "not a valid caption");
+        return;
+    }
+
+    if (body.isEmpty())
+    {
+        if (!caption_store.remove(id))
+        {
+            server.send(http_internal_error, text_content_type, "caption not removed");
+            return;
+        }
+        server.sendHeader(cache_control_header, no_store);
+        server.send(http_ok, text_content_type, "removed");
+        return;
+    }
+
+    const etl::string_view caption(body.c_str(), body.length());
+    if (!is_valid_caption(caption))
+    {
+        ESP_LOGW(tag, "caption of %s not saved: not a valid caption", id_argument.c_str());
+        server.send(http_bad_request, text_content_type, "not a valid caption");
+        return;
+    }
+
+    if (!caption_store.write(id, caption))
+    {
+        server.send(http_internal_error, text_content_type, "caption not saved");
+        return;
+    }
+
+    server.sendHeader(cache_control_header, no_store);
+    server.send(http_ok, text_content_type, "saved");
 }
 
 void PortalRoutes::serve_image_list()
@@ -624,6 +719,7 @@ void PortalRoutes::delete_image()
         return;
     }
     thumbnail_store.remove(id);
+    caption_store.remove(id);
 
     ImageStore image_store(image_collection);
     if (!image_store.delete_image(id, state))

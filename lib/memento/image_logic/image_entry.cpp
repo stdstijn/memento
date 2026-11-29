@@ -14,6 +14,8 @@ constexpr etl::string_view upload_temp_extension{".tmp"};
 constexpr etl::string_view thumbnail_directory{"/memento/thumbs/"};
 constexpr etl::string_view thumbnail_extension{".jpg"};
 constexpr etl::string_view preview_extension{".png"};
+constexpr etl::string_view caption_directory{"/memento/captions/"};
+constexpr etl::string_view caption_extension{".txt"};
 
 static_assert(
     display_image_directory.size() + max_image_id_length + display_image_extension.size() <=
@@ -35,6 +37,14 @@ static_assert(
     thumbnail_directory.size() + max_image_id_length + upload_temp_extension.size() <=
         max_image_path_length,
     "thumbnail temp path does not fit in ImagePath");
+static_assert(
+    caption_directory.size() + max_image_id_length + caption_extension.size() <=
+        max_image_path_length,
+    "caption path does not fit in ImagePath");
+static_assert(
+    caption_directory.size() + max_image_id_length + upload_temp_extension.size() <=
+        max_image_path_length,
+    "caption temp path does not fit in ImagePath");
 
 [[nodiscard]] bool is_valid_image_id_character(char character)
 {
@@ -127,6 +137,16 @@ ImagePath preview_path(etl::string_view id)
 ImagePath thumbnail_temp_path(etl::string_view id)
 {
     return make_path(thumbnail_directory, id, upload_temp_extension);
+}
+
+ImagePath caption_path(etl::string_view id)
+{
+    return make_path(caption_directory, id, caption_extension);
+}
+
+ImagePath caption_temp_path(etl::string_view id)
+{
+    return make_path(caption_directory, id, upload_temp_extension);
 }
 
 etl::optional<ImageId> image_id_from_thumbnail_file_name(etl::string_view file_name)

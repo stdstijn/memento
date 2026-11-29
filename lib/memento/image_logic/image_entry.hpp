@@ -48,6 +48,13 @@ struct ImageEntry
 // A thumbnail or preview upload is written here first and renamed to its path once it is valid.
 [[nodiscard]] ImagePath thumbnail_temp_path(etl::string_view id);
 
+// A photo's caption is kept in its own directory, because unlike the thumbnails it cannot be made
+// again; the path is derived from the id.
+[[nodiscard]] ImagePath caption_path(etl::string_view id);
+
+// A caption is written here first and renamed to its path once it is complete.
+[[nodiscard]] ImagePath caption_temp_path(etl::string_view id);
+
 // Returns the id of a thumbnail file name ("<id>.jpg"), or nullopt for any other name.
 [[nodiscard]] etl::optional<ImageId> image_id_from_thumbnail_file_name(etl::string_view file_name);
 

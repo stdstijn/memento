@@ -11,6 +11,7 @@ void test_image_paths_are_derived_from_ids();
 void test_display_file_names_map_to_ids();
 void test_upload_temp_file_names_map_to_ids();
 void test_thumbnail_paths_are_derived_from_ids();
+void test_caption_paths_are_derived_from_ids();
 void test_thumbnail_file_names_map_to_ids();
 
 void test_image_id_validation_covers_boundaries_and_invalid_characters()
@@ -100,6 +101,14 @@ void test_thumbnail_paths_are_derived_from_ids()
         memento::thumbnail_temp_path("abc01").c_str());
 }
 
+void test_caption_paths_are_derived_from_ids()
+{
+    TEST_ASSERT_EQUAL_STRING("/memento/captions/abc01.txt", memento::caption_path("abc01").c_str());
+    TEST_ASSERT_EQUAL_STRING(
+        "/memento/captions/abc01.tmp",
+        memento::caption_temp_path("abc01").c_str());
+}
+
 void test_thumbnail_file_names_map_to_ids()
 {
     const auto id = memento::image_id_from_thumbnail_file_name("holiday01.jpg");
@@ -120,5 +129,6 @@ void run_image_entry_tests()
     RUN_TEST(test_display_file_names_map_to_ids);
     RUN_TEST(test_upload_temp_file_names_map_to_ids);
     RUN_TEST(test_thumbnail_paths_are_derived_from_ids);
+    RUN_TEST(test_caption_paths_are_derived_from_ids);
     RUN_TEST(test_thumbnail_file_names_map_to_ids);
 }

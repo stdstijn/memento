@@ -27,11 +27,11 @@ template <std::size_t Size> etl::string_view bytes_of(const char (&text)[Size])
 
 void test_caption_text_accepts_plain_and_international_text()
 {
-    TEST_ASSERT_TRUE(is_valid_caption("Texel, summer 2019"));
+    TEST_ASSERT_TRUE(is_valid_caption("Japan, spring 2025"));
     TEST_ASSERT_TRUE(is_valid_caption("x"));
     // é (2 bytes), € (3 bytes), a heart with its variation selector (3 + 3) and 😀 (4 bytes).
     TEST_ASSERT_TRUE(is_valid_caption("Café à Zürich, 5 €"));
-    TEST_ASSERT_TRUE(is_valid_caption("For Oma \u2764\uFE0F"));
+    TEST_ASSERT_TRUE(is_valid_caption("Lief \u2764\uFE0F"));
     TEST_ASSERT_TRUE(is_valid_caption("Birthday \U0001F600"));
     TEST_ASSERT_TRUE(is_valid_caption("Spaces  inside   are fine"));
 }
