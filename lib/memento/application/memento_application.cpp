@@ -738,6 +738,14 @@ WifiCredentials MementoApplication::load_wifi_credentials()
     if (button_manager.is_pressed())
     {
         ESP_LOGI(tag, "button held; waiting for release before sleep");
+
+        // What is left of the cycle's time may be shorter than the wait, and a trip there would
+        // reset the chip instead of sleeping. A failed feed logs itself; the wait is bounded anyway.
+        if (cycle_watchdog_armed)
+        {
+            static_cast<void>(power_manager.feed_watchdog());
+        }
+
         button_released = button_manager.wait_for_release(sleep_release_timeout_miliseconds);
     }
 
