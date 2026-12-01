@@ -770,16 +770,6 @@ WifiCredentials MementoApplication::load_wifi_credentials()
         ESP_LOGE(tag, "wake configuration failed; entering sleep with available sources");
     }
 
-    if (cycle_watchdog_armed)
-    {
-        if (!power_manager.disarm_watchdog())
-        {
-            ESP_LOGE(tag, "cycle watchdog could not be disarmed");
-        }
-
-        cycle_watchdog_armed = false;
-    }
-
     ESP_LOGI(tag, "entering deep sleep; requested timer interval=%u s", interval_seconds);
 
     power_manager.enter_deep_sleep();

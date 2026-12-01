@@ -104,11 +104,6 @@ void show_pattern_under_watchdog()
     }
 
     display.show_diagnostic_pattern();
-
-    if (!power_manager.disarm_watchdog())
-    {
-        ESP_LOGE(tag, "watchdog remained active");
-    }
 }
 
 [[noreturn]] void go_to_sleep()

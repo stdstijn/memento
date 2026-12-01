@@ -194,20 +194,6 @@ bool PowerManager::arm_restart_backstop(std::uint32_t timeout_miliseconds)
     return true;
 }
 
-bool PowerManager::disarm_watchdog()
-{
-    const esp_err_t result = esp_task_wdt_delete(nullptr);
-    if (result != ESP_OK)
-    {
-        ESP_LOGE(tag, "watchdog unsubscribe failed: %d", result);
-        return false;
-    }
-
-    ESP_LOGD(tag, "task watchdog disarmed");
-
-    return true;
-}
-
 [[noreturn]] void PowerManager::enter_deep_sleep()
 {
     esp_deep_sleep_start();
