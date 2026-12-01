@@ -358,25 +358,35 @@ void PortalRoutes::show_image()
     ESP_LOGI(tag, "show photo requested: %s", body.c_str());
 }
 
-// Saves an existing photo as the Show next pick; on failure it answers the request itself.
-bool PortalRoutes::save_next_image(etl::string_view id)
+// Answers 400 for an id that cannot name a photo and 404 for one that is not in the collection, and
+// logs it as `action`. True when it answered, so the caller returns.
+bool PortalRoutes::reject_unknown_photo(etl::string_view id, const char* action)
 {
     WebServer& server = captive_portal.web_server();
 
     if (!is_valid_image_id(id))
     {
-        ESP_LOGW(tag, "next photo not picked: invalid id");
+        ESP_LOGW(tag, "%s: invalid id", action);
         server.send(http_bad_request, text_content_type, "invalid photo id");
-        return false;
+        return true;
     }
     if (!image_collection.contains(id))
     {
-        ESP_LOGW(
-            tag,
-            "next photo not picked: %.*s not found",
-            static_cast<int>(id.size()),
-            id.data());
+        ESP_LOGW(tag, "%s: %.*s not found", action, static_cast<int>(id.size()), id.data());
         server.send(http_not_found, text_content_type, "photo not found");
+        return true;
+    }
+
+    return false;
+}
+
+// Saves an existing photo as the Show next pick; on failure it answers the request itself.
+bool PortalRoutes::save_next_image(etl::string_view id)
+{
+    WebServer& server = captive_portal.web_server();
+
+    if (reject_unknown_photo(id, "next photo not picked"))
+    {
         return false;
     }
 
@@ -419,14 +429,8 @@ void PortalRoutes::serve_caption()
     const String id_argument = server.pathArg(0);
     const etl::string_view id(id_argument.c_str(), id_argument.length());
 
-    if (!is_valid_image_id(id))
+    if (reject_unknown_photo(id, "caption request rejected"))
     {
-        server.send(http_bad_request, text_content_type, "invalid photo id");
-        return;
-    }
-    if (!image_collection.contains(id))
-    {
-        server.send(http_not_found, text_content_type, "photo not found");
         return;
     }
 
@@ -450,16 +454,8 @@ void PortalRoutes::save_caption()
     const String id_argument = server.pathArg(0);
     const etl::string_view id(id_argument.c_str(), id_argument.length());
 
-    if (!is_valid_image_id(id))
+    if (reject_unknown_photo(id, "caption not saved"))
     {
-        ESP_LOGW(tag, "caption not saved: invalid id");
-        server.send(http_bad_request, text_content_type, "invalid photo id");
-        return;
-    }
-    if (!image_collection.contains(id))
-    {
-        ESP_LOGW(tag, "caption not saved: %s not found", id_argument.c_str());
-        server.send(http_not_found, text_content_type, "photo not found");
         return;
     }
 
@@ -683,16 +679,8 @@ void PortalRoutes::serve_image_file()
     const String id_argument = server.pathArg(0);
     const etl::string_view id(id_argument.c_str(), id_argument.length());
 
-    if (!is_valid_image_id(id))
+    if (reject_unknown_photo(id, "photo request rejected"))
     {
-        ESP_LOGW(tag, "photo request rejected: invalid id");
-        server.send(http_bad_request, text_content_type, "invalid photo id");
-        return;
-    }
-    if (!image_collection.contains(id))
-    {
-        ESP_LOGW(tag, "photo request rejected: %s not found", id_argument.c_str());
-        server.send(http_not_found, text_content_type, "photo not found");
         return;
     }
 
@@ -714,17 +702,9 @@ void PortalRoutes::serve_thumbnail_file(ThumbnailStore::Kind kind)
     const String id_argument = server.pathArg(0);
     const etl::string_view id(id_argument.c_str(), id_argument.length());
 
-    if (!is_valid_image_id(id))
-    {
-        ESP_LOGW(tag, "thumbnail request rejected: invalid id");
-        server.send(http_bad_request, text_content_type, "invalid photo id");
-        return;
-    }
     // A thumbnail left behind by a photo deleted on a PC is not served.
-    if (!image_collection.contains(id))
+    if (reject_unknown_photo(id, "thumbnail request rejected"))
     {
-        ESP_LOGW(tag, "thumbnail request rejected: photo %s not found", id_argument.c_str());
-        server.send(http_not_found, text_content_type, "photo not found");
         return;
     }
 
@@ -832,16 +812,8 @@ void PortalRoutes::delete_image()
     const String id_argument = server.pathArg(0);
     const etl::string_view id(id_argument.c_str(), id_argument.length());
 
-    if (!is_valid_image_id(id))
+    if (reject_unknown_photo(id, "delete rejected"))
     {
-        ESP_LOGW(tag, "delete rejected: invalid id");
-        server.send(http_bad_request, text_content_type, "invalid photo id");
-        return;
-    }
-    if (!image_collection.contains(id))
-    {
-        ESP_LOGW(tag, "delete rejected: %s not found", id_argument.c_str());
-        server.send(http_not_found, text_content_type, "photo not found");
         return;
     }
 

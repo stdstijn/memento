@@ -66,6 +66,8 @@ private:
     void show_image();
     [[nodiscard]] bool save_next_image(etl::string_view id);
 
+    [[nodiscard]] bool reject_unknown_photo(etl::string_view id, const char* action);
+
     // Sends the photo's caption as UTF-8 text (GET /captions/<id>.txt), or 404 when the photo
     // or its caption is missing.
     void serve_caption();
