@@ -150,17 +150,18 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
     return etl::crc32{encoded.begin(), encoded.begin() + checksum_offset}.value();
 }
 
+// The bitset keeps bit i in byte i / 8 under mask 1 << (i % 8), which is the layout on the card
+// (see state_codec.hpp), so its buffer is copied as it is.
+static_assert(sizeof(ShownImages::element_type) == 1, "the card stores the bitset byte by byte");
+static_assert(
+    ShownImages::span_type::extent == max_images / 8,
+    "the bitset buffer and the shown_images field differ in size");
+
 [[nodiscard]] StoredShownImages pack_bits(const ShownImages& shown)
 {
     StoredShownImages bytes{};
 
-    for (std::size_t index = 0; index < max_images; ++index)
-    {
-        if (shown.test(index))
-        {
-            bytes[index / 8] |= static_cast<std::uint8_t>(1U << (index % 8));
-        }
-    }
+    etl::copy(shown.span().begin(), shown.span().end(), bytes.begin());
 
     return bytes;
 }
@@ -169,10 +170,7 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
 {
     ShownImages shown;
 
-    for (std::size_t index = 0; index < max_images; ++index)
-    {
-        shown.set(index, ((bytes[index / 8] >> (index % 8)) & 1U) != 0);
-    }
+    etl::copy(bytes.begin(), bytes.end(), shown.span().begin());
 
     return shown;
 }
