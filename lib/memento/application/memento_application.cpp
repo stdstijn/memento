@@ -741,7 +741,20 @@ WifiCredentials MementoApplication::load_wifi_credentials()
         button_released = button_manager.wait_for_release(sleep_release_timeout_miliseconds);
     }
 
-    const bool configured = power_manager.configure_wake_sources(interval_seconds, button_released);
+    bool configured = power_manager.configure_wake_sources(interval_seconds, button_released);
+
+    // A failed timer returns before the button is set, which would leave nothing to wake the frame.
+    if (!configured)
+    {
+        ESP_LOGE(
+            tag,
+            "wake configuration failed for %u s; retrying with the default %u s",
+            interval_seconds,
+            default_interval_seconds);
+
+        configured =
+            power_manager.configure_wake_sources(default_interval_seconds, button_released);
+    }
 
     if (!configured)
     {
