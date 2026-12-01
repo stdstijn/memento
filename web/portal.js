@@ -632,8 +632,10 @@ function openSheet(item) {
 async function toggleNext() {
     const id = sheetId;
     const picking = id !== nextId;
+
     sheetNext.disabled = true;
     sheet.close();
+
     try {
         let response;
         if (picking) {
@@ -658,10 +660,12 @@ async function toggleNext() {
         nextId = null;
         showToast('Back to the shuffle');
     }
+
     // Without a status the page never loaded one, but the pick itself still went through.
     if (frameStatus) {
         frameStatus.next = nextId;
     }
+    
     markNext();
 }
 
@@ -1228,6 +1232,14 @@ function sleepAfterPortalSeconds(now, intervalSeconds, quiet) {
     return intervalSeconds + ((quiet.end * HOUR_SECONDS + DAY_SECONDS - wake) % DAY_SECONDS);
 }
 
+// Whole calendar days from one local date to another; going through UTC keeps a daylight-saving
+// change from making a day 23 or 25 hours long.
+function calendarDaysBetween(from, to) {
+    const fromDay = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
+    const toDay = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
+    return Math.round((toDay - fromDay) / (DAY_SECONDS * MILLISECONDS_PER_SECOND));
+}
+
 // When the next photo comes if this page closes now: "in about 6 hours", or the end of the quiet
 // hours as a clock time ("tomorrow at 06:00"); empty before the status is in.
 function describeNextPhoto() {
@@ -1240,10 +1252,14 @@ function describeNextPhoto() {
     if (seconds !== frameStatus.interval_seconds) {
         const wake = new Date(now.getTime() + seconds * MILLISECONDS_PER_SECOND);
         const clock = hourText(wake.getHours());
-        if (wake.getDate() === now.getDate()) {
+        const days = calendarDaysBetween(now, wake);
+        if (days === 0) {
             return 'at ' + clock;
         }
-        return 'tomorrow at ' + clock;
+        if (days === 1) {
+            return 'tomorrow at ' + clock;
+        }
+        return 'on ' + wake.toLocaleDateString('en-GB', { weekday: 'long' }) + ' at ' + clock;
     }
 
     const hours = Math.round(seconds / HOUR_SECONDS);
