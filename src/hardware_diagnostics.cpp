@@ -10,6 +10,7 @@
 
 #include <Arduino.h>
 #include <Inkplate.h>
+#include <etl/error_handler.h>
 
 #include <cstdint>
 
@@ -31,6 +32,16 @@ memento::PowerManager power_manager;
 memento::ButtonManager button_manager;
 memento::RTCManager rtc_clock(inkplate);
 memento::BatteryMonitor battery_monitor(inkplate);
+
+void log_etl_error(const etl::exception& error)
+{
+    ESP_LOGE(
+        "ETL",
+        "%s (%s:%d)",
+        error.what(),
+        error.file_name(),
+        static_cast<int>(error.line_number()));
+}
 
 void log_wake(memento::WakeReason wake_reason)
 {
@@ -124,6 +135,8 @@ void show_pattern_under_watchdog()
 void setup()
 {
     Serial.begin(serial_baud);
+
+    etl::error_handler::set_callback<log_etl_error>();
 
     button_manager.initialize();
 

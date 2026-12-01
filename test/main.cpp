@@ -1,5 +1,33 @@
 #include <unity.h>
 
+#include <etl/error_handler.h>
+
+#include <cstddef>
+#include <cstdio>
+
+namespace
+{
+
+constexpr std::size_t etl_error_message_size = 160;
+
+// A failed ETL check (overflow, bad index) would otherwise pass silently; it fails the running test.
+void fail_on_etl_error(const etl::exception& error)
+{
+    static char message[etl_error_message_size];
+
+    std::snprintf(
+        message,
+        sizeof(message),
+        "ETL error: %s (%s:%d)",
+        error.what(),
+        error.file_name(),
+        static_cast<int>(error.line_number()));
+
+    TEST_FAIL_MESSAGE(message);
+}
+
+} // namespace
+
 void setUp(void)
 {
 }
@@ -31,6 +59,8 @@ void run_battery_curve_tests();
 
 int main()
 {
+    etl::error_handler::set_callback<fail_on_etl_error>();
+
     UNITY_BEGIN();
     run_state_codec_tests();
     run_shuffle_bag_tests();
