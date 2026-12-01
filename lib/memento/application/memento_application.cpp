@@ -412,6 +412,13 @@ void MementoApplication::run_cycle()
         record_problem(FrameProblem::CardUnreadable);
         return;
     }
+
+    // The card just listed fine, so an earlier "unreadable" no longer holds.
+    if (recorded_problem.problem == FrameProblem::CardUnreadable)
+    {
+        clear_recorded_problem();
+    }
+
     if (image_collection.count() == 0)
     {
         ESP_LOGW(tag, "cycle skipped: no images");
@@ -535,9 +542,11 @@ void MementoApplication::run_portal()
         return;
     }
 
-    // A portal that did start answers the earlier "could not start", so it must not show up in it.
+    // A portal that did start answers the earlier "could not start", and its card listed fine, so
+    // neither may show up in the earlier problem.
     if (recorded_problem.problem == FrameProblem::PortalNoCard ||
-        recorded_problem.problem == FrameProblem::PortalNoWifi)
+        recorded_problem.problem == FrameProblem::PortalNoWifi ||
+        recorded_problem.problem == FrameProblem::CardUnreadable)
     {
         clear_recorded_problem();
     }
