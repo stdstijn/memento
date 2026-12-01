@@ -72,7 +72,9 @@ struct RecordedProblem
     FrameProblem on_panel;
 };
 
-// constinit keeps the value from being set again on every boot: it is initialized at power-on only.
+// RTC_DATA_ATTR keeps the value through deep sleep, not through a power loss, and probably not
+// through a chip reset either (esp_attr.h contrasts it with RTC_NOINIT_ATTR). constinit only makes
+// the initial value a compile-time constant.
 RTC_DATA_ATTR constinit RecordedProblem recorded_problem{
     .problem = FrameProblem::None,
     .wake_reason = WakeReason::PowerOn,

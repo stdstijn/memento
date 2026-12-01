@@ -40,7 +40,7 @@ public:
 
     void register_routes();
 
-    // Requested once the page's Done button was answered; the session loop then ends.
+    // Requested once the page's Done button or Show now was answered; the session loop then ends.
     [[nodiscard]] FinishRequest finish_request() const;
 
 private:

@@ -45,7 +45,7 @@ using ShownImages = etl::bitset<max_images>;
 
 struct FrameState
 {
-    // The photo currently onb display.
+    // The photo currently on display.
     ImageId current_image_id;
     // The photo the next cycle shows instead of drawing one; empty when none was picked.
     ImageId next_image_id;

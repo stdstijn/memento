@@ -11,6 +11,9 @@
 namespace memento
 {
 
+// Compares the collection's fingerprint with the saved one. When they differ, the shuffle round
+// starts again, the current id is cleared if that photo is gone, and the fingerprint is saved in
+// `state`. True when it changed anything.
 [[nodiscard]] bool reconcile_collection(FrameState& state, const ImageCollection& collection);
 
 // Takes the photo picked in the portal: returns its index and marks it shown, so the shuffle does

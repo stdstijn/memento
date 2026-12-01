@@ -41,7 +41,8 @@ constexpr int note_corner_margin_pixel = 8;
 } // namespace
 
 InkplateDisplay::InkplateDisplay(Inkplate& inkplate)
-    : inkplate(inkplate)
+    : inkplate(inkplate),
+      initialized(false)
 {
 }
 

@@ -108,9 +108,11 @@ bool display_bmp(
 
     ESP_LOGI(
         tag,
-        "loaded %s (%u bytes, 600x448) in %lu ms; no dithering",
+        "loaded %s (%u bytes, %ux%u) in %lu ms; no dithering",
         path,
         static_cast<unsigned>(display_bmp_size),
+        static_cast<unsigned>(photo_width_px),
+        static_cast<unsigned>(photo_height_px),
         millis() - load_start_milliseconds);
 
     if (note[0] != '\0')

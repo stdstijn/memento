@@ -11,10 +11,18 @@ void ImageCollection::clear()
     entries.clear();
 }
 
+namespace
+{
+
+// Keeps the fingerprint of an empty collection away from the state's default of 0.
+constexpr std::uint8_t fingerprint_seed = 1;
+
+} // namespace
+
 std::uint32_t ImageCollection::fingerprint() const
 {
     etl::crc32 crc;
-    crc.add(std::uint8_t{1});
+    crc.add(fingerprint_seed);
 
     for (const auto& entry : entries)
     {

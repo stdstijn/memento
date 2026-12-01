@@ -57,7 +57,7 @@ private:
     WebServer server;
     etl::string<wifi_ssid_max_length> network;
 
-    std::uint32_t last_request_at_milliseconds = 0;
+    std::uint32_t last_request_at_milliseconds;
 };
 
 } // namespace memento

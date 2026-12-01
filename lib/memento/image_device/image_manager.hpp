@@ -20,7 +20,7 @@ public:
 
     // Draws the next image from the shuffle bag and records it in `state`
     // (current image id and shown images). Returns nullptr if no images available.
-    const ImageEntry* get_next_image(FrameState& state);
+    [[nodiscard]] const ImageEntry* get_next_image(FrameState& state);
 
     // Loads the image format and refreshes through the hardware display wrapper. A note other than
     // "" is drawn over the photo (InkplateDisplay::draw_note).

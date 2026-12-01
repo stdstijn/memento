@@ -59,15 +59,15 @@ void log_wake(memento::WakeReason wake_reason)
 void log_battery_and_clock()
 {
     const std::uint32_t voltage_mv = battery_monitor.read_voltage_mv();
-    ESP_LOGI(tag, "battery=%u mV (percentage not calibrated)", voltage_mv);
+    ESP_LOGI(tag, "battery=%u mV", voltage_mv);
 
     if (rtc_clock.is_set())
     {
-        ESP_LOGI(tag, "external RTC epoch=%u (not used for interval wake)", rtc_clock.get_epoch());
+        ESP_LOGI(tag, "external RTC epoch=%u", rtc_clock.get_epoch());
     }
     else
     {
-        ESP_LOGW(tag, "external RTC unset; portal time sync deferred");
+        ESP_LOGW(tag, "external RTC unset");
     }
 }
 

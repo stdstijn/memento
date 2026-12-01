@@ -45,7 +45,7 @@ public:
 
 private:
     Inkplate& inkplate;
-    bool initialized = false;
+    bool initialized;
 };
 
 } // namespace memento

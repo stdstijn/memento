@@ -85,7 +85,8 @@ constexpr etl::array embedded_files{
 
 CaptivePortal::CaptivePortal()
     : server(http_port),
-      network()
+      network(),
+      last_request_at_milliseconds(0)
 {
 }
 

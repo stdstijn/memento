@@ -59,8 +59,9 @@ constexpr std::size_t image_send_chunk_size = 1436;
 
 // {"start":23,"end":23,"rule":""} around the longest rule, and the terminator.
 constexpr std::size_t quiet_text_capacity = 32 + max_time_zone_rule_length;
-// Six numbers of at most 20 digits each, the problem line, two photo ids, the RTC time and their
-// names. Room for the network name below plus the other fields, and the quiet hours.
+// The status JSON: numbers of at most 20 digits, two photo ids, the problem line, the RTC time, the
+// quiet hours and the network name. Room for the largest of each; a new field may need a bump, and
+// a status that does not fit is answered with 500.
 constexpr std::size_t status_capacity = 512 + quiet_text_capacity;
 constexpr std::size_t network_text_capacity =
     wifi_ssid_max_length * json_longest_escape_length + json_quotes_length;
@@ -536,6 +537,7 @@ void PortalRoutes::serve_image_list()
 
 void PortalRoutes::serve_status()
 {
+    WebServer& server = captive_portal.web_server();
     FrameState state = state_store.load();
     // The return value only says whether the round was reset, which the shown count already shows.
     static_cast<void>(reconcile_collection(state, image_collection));
@@ -660,15 +662,12 @@ void PortalRoutes::serve_status()
     if (length < 0 || static_cast<std::size_t>(length) >= sizeof(status))
     {
         ESP_LOGE(tag, "status does not fit %u bytes", static_cast<unsigned>(sizeof(status)));
-        captive_portal.web_server().send(
-            http_internal_error,
-            text_content_type,
-            "status too large");
+        server.send(http_internal_error, text_content_type, "status too large");
         return;
     }
 
-    captive_portal.web_server().sendHeader(cache_control_header, no_store);
-    captive_portal.web_server().send(http_ok, json_content_type, status);
+    server.sendHeader(cache_control_header, no_store);
+    server.send(http_ok, json_content_type, status);
 
     ESP_LOGI(tag, "served status: %s", status);
 }
@@ -714,7 +713,13 @@ void PortalRoutes::serve_thumbnail_file(ThumbnailStore::Kind kind)
     if (!file)
     {
         ESP_LOGD(tag, "no %s", path.c_str());
-        server.send(http_not_found, text_content_type, "thumbnail not found");
+
+        const char* message = "thumbnail not found";
+        if (kind == ThumbnailStore::Kind::Preview)
+        {
+            message = "preview not found";
+        }
+        server.send(http_not_found, text_content_type, message);
         return;
     }
 
