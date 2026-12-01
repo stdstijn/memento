@@ -4,7 +4,7 @@
 // ---- Elements ----
 
 const photoPicker = document.getElementById('photo-picker');
-const preview = document.getElementById('preview');
+const previewCanvas = document.getElementById('preview');
 const download = document.getElementById('download');
 const uploadConvertedButton = document.getElementById('upload-converted');
 const convertedUploads = document.getElementById('converted-uploads');
@@ -78,7 +78,7 @@ function workingCopy(bitmap) {
 }
 
 function drawPhoto() {
-    const context = preview.getContext('2d');
+    const context = previewCanvas.getContext('2d');
     context.fillStyle = BACKGROUND_COLOR;
     context.fillRect(0, 0, PANEL_WIDTH, PANEL_HEIGHT);
     context.imageSmoothingQuality = 'high';
@@ -97,10 +97,10 @@ function drawPhoto() {
 function showDragHint() {
     if (photo.draggable) {
         dragHint.textContent = 'Drag to move, pinch to zoom, hold to see the original.';
-        preview.style.cursor = 'grab';
+        previewCanvas.style.cursor = 'grab';
     } else {
         dragHint.textContent = 'Pinch to zoom in, hold to see the original.';
-        preview.style.cursor = '';
+        previewCanvas.style.cursor = '';
     }
 }
 
@@ -114,7 +114,7 @@ function convertPhoto() {
 
     const ditherStart = performance.now();
     const indices = ditherToIndices(pixels.data, PANEL_WIDTH, PANEL_HEIGHT);
-    const ditherMs = Math.round(performance.now() - ditherStart);
+    const ditherMilliseconds = Math.round(performance.now() - ditherStart);
 
     paintIndices(indices, MATCH_PALETTE, pixels.data);
     context.putImageData(pixels, 0, 0);
@@ -127,8 +127,8 @@ function convertPhoto() {
     // In the browser console only: phones may be slow with big photos.
     console.log(
         photo.name + ' (' + photo.sourceSize + '): ' +
-        'decoded in ' + photo.decodeMs + ' ms, ' +
-        'dithered in ' + ditherMs + ' ms.');
+        'decoded in ' + photo.decodeMilliseconds + ' ms, ' +
+        'dithered in ' + ditherMilliseconds + ' ms.');
 }
 
 // While the zoom moves, the preview shows the undithered photo; the old conversion no longer
@@ -177,14 +177,14 @@ async function previewPicked() {
         showToast('This photo could not be read');
         return;
     }
-    const decodeMs = Math.round(performance.now() - decodeStart);
+    const decodeMilliseconds = Math.round(performance.now() - decodeStart);
 
     const image = workingCopy(bitmap);
     photo = {
         image,
         name: file.name,
         sourceSize: bitmap.width + 'x' + bitmap.height,
-        decodeMs,
+        decodeMilliseconds,
         minimumZoom: minimumZoom(image.width, image.height),
         zoom: 1,
         centerX: image.width / 2,
@@ -366,7 +366,7 @@ function pointerStarted(event) {
     }
 
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    preview.setPointerCapture(event.pointerId);
+    previewCanvas.setPointerCapture(event.pointerId);
 
     if (pointers.size === 1) {
         holdStart = { x: event.clientX, y: event.clientY };
@@ -397,14 +397,14 @@ function showOriginal() {
 function hideOriginal() {
     showingOriginal = false;
     if (!ditherPending && convertedPixels) {
-        preview.getContext('2d').putImageData(convertedPixels, 0, 0);
+        previewCanvas.getContext('2d').putImageData(convertedPixels, 0, 0);
         showDragHint();
     }
 }
 
 // The preview may be shown smaller than its 600 pixels, so pointer distances are rescaled.
 function dragBy(last, event) {
-    const panelPixelsPerCssPixel = PANEL_WIDTH / preview.getBoundingClientRect().width;
+    const panelPixelsPerCssPixel = PANEL_WIDTH / previewCanvas.getBoundingClientRect().width;
     const deltaX = (event.clientX - last.x) * panelPixelsPerCssPixel;
     const deltaY = (event.clientY - last.y) * panelPixelsPerCssPixel;
 
@@ -466,9 +466,9 @@ zoomSlider.addEventListener('change', zoomReleased);
 zoomSlider.addEventListener('pointerup', zoomReleased);
 zoomSlider.max = MAXIMUM_ZOOM;
 
-preview.addEventListener('pointerdown', pointerStarted);
-preview.addEventListener('pointermove', pointerMoved);
-preview.addEventListener('pointerup', pointerEnded);
-preview.addEventListener('pointercancel', pointerEnded);
-preview.addEventListener('wheel', wheelZoomed, { passive: false });
-preview.addEventListener('contextmenu', (event) => event.preventDefault());
+previewCanvas.addEventListener('pointerdown', pointerStarted);
+previewCanvas.addEventListener('pointermove', pointerMoved);
+previewCanvas.addEventListener('pointerup', pointerEnded);
+previewCanvas.addEventListener('pointercancel', pointerEnded);
+previewCanvas.addEventListener('wheel', wheelZoomed, { passive: false });
+previewCanvas.addEventListener('contextmenu', (event) => event.preventDefault());

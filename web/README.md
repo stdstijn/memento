@@ -18,7 +18,7 @@ the device only validates and stores them.
 | `local_time_test.js` | tests of `local_time.js` |
 
 The files are plain scripts, no bundler and no dependencies. They share globals: the page loads
-`convert.js`, `portal.js`, `editor.js` and `local_time.js` in that order, and a file may use
+`convert.js`, `local_time.js`, `portal.js` and `editor.js` in that order, and a file may use
 another file's functions and elements only when it calls them, never while it loads. Top-level
 names must therefore be unique across the four files: a name declared twice stops the later file
 from loading at all ("Identifier '…' has already been declared"), which `node --check` cannot see.

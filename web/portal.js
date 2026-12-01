@@ -3,9 +3,9 @@
 const header = document.querySelector('header');
 const toast = document.getElementById('toast');
 const infoTab = document.querySelector('.tab[data-view="view-info"]');
-const status = document.getElementById('status');
+const statusTiles = document.getElementById('status');
 const statusDetails = document.getElementById('status-details');
-const problem = document.getElementById('problem');
+const problemBanner = document.getElementById('problem');
 
 const intervalButtons = document.querySelectorAll('#interval button');
 const quietButtons = document.querySelectorAll('#quiet button');
@@ -52,11 +52,8 @@ const finishedWait = document.getElementById('finished-wait');
 
 // ---- Shared constants and state ----
 
-const MILLISECONDS_PER_SECOND = 1000;
-const MINUTE_SECONDS = 60;
-const HOUR_SECONDS = 60 * 60;
-const DAY_SECONDS = 24 * HOUR_SECONDS;
-const DAY_MILLISECONDS = 24 * 60 * 60 * 1000;
+// The time units (MILLISECONDS_PER_SECOND, SECONDS_PER_HOUR, DAY_MILLISECONDS and so on) are in
+// local_time.js.
 
 // The photo the sheet shows, and the timer that hides the toast.
 let sheetId = null;
@@ -79,19 +76,37 @@ function getJson(url) {
     });
 }
 
+// Sends a change of a setting to the frame; resolves with true once it is stored. A failure shows
+// its toast here, so callers only handle the success.
+async function sendSetting(route, request, subject) {
+    try {
+        const response = await fetch(route, request);
+        if (response.ok) {
+            return true;
+        }
+
+        showToast('The ' + subject + ' could not be changed (' + response.status + ')');
+    } catch (error) {
+        console.warn('Not saved (' + subject + '):', error);
+        showToast('The ' + subject + ' could not be changed');
+    }
+
+    return false;
+}
+
 function describeInterval(seconds) {
-    if (seconds % DAY_SECONDS === 0) {
-        const days = seconds / DAY_SECONDS;
+    if (seconds % SECONDS_PER_DAY === 0) {
+        const days = seconds / SECONDS_PER_DAY;
         if (days === 1) {
             return 'every day';
         }
         return 'every ' + days + ' days';
     }
-    if (seconds % HOUR_SECONDS === 0) {
-        return 'every ' + seconds / HOUR_SECONDS + ' h';
+    if (seconds % SECONDS_PER_HOUR === 0) {
+        return 'every ' + seconds / SECONDS_PER_HOUR + ' h';
     }
 
-    return 'every ' + Math.round(seconds / 60) + ' min';
+    return 'every ' + Math.round(seconds / SECONDS_PER_MINUTE) + ' min';
 }
 
 function describeCount(count) {
@@ -121,6 +136,7 @@ function showToast(text) {
 const BATTERY_FULL_PERCENT = 70;
 const PERCENT_PER_WHOLE = 100;
 const MILLIVOLTS_PER_VOLT = 1000;
+const BYTES_PER_GIGABYTE = 1e9;
 // A clock that was off by less than this many units is described in the next smaller unit.
 const DRIFT_UNIT_LIMIT = 2;
 // What setting the frame's clock found, for Details; empty until it answered.
@@ -131,7 +147,7 @@ function describeFreeSpace(bytes) {
         return 'unknown';
     }
 
-    return (bytes / 1e9).toFixed(1) + ' GB';
+    return (bytes / BYTES_PER_GIGABYTE).toFixed(1) + ' GB';
 }
 
 // The frame sends a null percentage without a battery (USB power only), and holds its refreshes
@@ -156,7 +172,7 @@ function batteryLevel(percent, hold) {
 // A bar under the battery level; red when the battery is low (portal.css).
 function batteryMeter(battery) {
     const level = document.createElement('i');
-    level.style.width = battery.fill * 100 + '%';
+    level.style.width = battery.fill * PERCENT_PER_WHOLE + '%';
 
     const meter = document.createElement('span');
     meter.className = 'meter battery-' + battery.name.toLowerCase();
@@ -229,14 +245,14 @@ function showDetails(info) {
 
 // "3 s", "5 min" or "4 h": how far the frame's clock was off.
 function describeDrift(seconds) {
-    if (seconds < DRIFT_UNIT_LIMIT * MINUTE_SECONDS) {
+    if (seconds < DRIFT_UNIT_LIMIT * SECONDS_PER_MINUTE) {
         return seconds + ' s';
     }
-    if (seconds < DRIFT_UNIT_LIMIT * HOUR_SECONDS) {
-        return Math.round(seconds / MINUTE_SECONDS) + ' min';
+    if (seconds < DRIFT_UNIT_LIMIT * SECONDS_PER_HOUR) {
+        return Math.round(seconds / SECONDS_PER_MINUTE) + ' min';
     }
 
-    return Math.round(seconds / HOUR_SECONDS) + ' h';
+    return Math.round(seconds / SECONDS_PER_HOUR) + ' h';
 }
 
 // The frame's answer to POST /api/time: whether its clock was set, whether it had lost its time
@@ -285,7 +301,7 @@ function showStatus(info) {
     const batteryTile = statTile('Battery', battery.name, battery.detail);
     batteryTile.append(batteryMeter(battery));
 
-    status.replaceChildren(
+    statusTiles.replaceChildren(
         batteryTile,
         statTile('This round', info.shown + ' of ' + info.count, 'photos shown')
     );
@@ -294,8 +310,8 @@ function showStatus(info) {
     markQuietHours(info.quiet);
 
     const hasProblem = info.last_problem !== null;
-    problem.hidden = !hasProblem;
-    problem.textContent = 'Last problem: ' + info.last_problem;
+    problemBanner.hidden = !hasProblem;
+    problemBanner.textContent = 'Last problem: ' + info.last_problem;
     // A low battery also puts the dot on the Frame tab, now that the header no longer shows it.
     infoTab.classList.toggle('alert', hasProblem || battery.name === 'Low');
 }
@@ -324,17 +340,11 @@ async function setFrameInterval(seconds) {
     for (const button of intervalButtons) {
         button.disabled = true;
     }
-    try {
-        const response = await fetch('/api/interval', { method: 'POST', body: String(seconds) });
-        if (response.ok) {
-            frameStatus.interval_seconds = seconds;
-            showToast('A new photo ' + describeInterval(seconds));
-        } else {
-            showToast('The interval could not be changed (' + response.status + ')');
-        }
-    } catch (error) {
-        console.warn('Interval not saved:', error);
-        showToast('The interval could not be changed');
+
+    const request = { method: 'POST', body: String(seconds) };
+    if (await sendSetting('/api/interval', request, 'interval')) {
+        frameStatus.interval_seconds = seconds;
+        showToast('A new photo ' + describeInterval(seconds));
     }
 
     showStatus(frameStatus);
@@ -391,17 +401,9 @@ async function setQuietHours(hours) {
         quiet = { start: hours.start, end: hours.end, rule };
     }
 
-    try {
-        const response = await fetch('/api/quiet', { method: 'POST', body });
-        if (response.ok) {
-            frameStatus.quiet = quiet;
-            showToast(describeQuietHours(quiet));
-        } else {
-            showToast('The quiet hours could not be changed (' + response.status + ')');
-        }
-    } catch (error) {
-        console.warn('Quiet hours not saved:', error);
-        showToast('The quiet hours could not be changed');
+    if (await sendSetting('/api/quiet', { method: 'POST', body }, 'quiet hours')) {
+        frameStatus.quiet = quiet;
+        showToast(describeQuietHours(quiet));
     }
 
     showStatus(frameStatus);
@@ -492,9 +494,7 @@ async function saveCaption(id, caption) {
     }
 
     captions.set(id, caption);
-    if (id === onFrame.dataset.id) {
-        showFrameName(id);
-    }
+
     return null;
 }
 
@@ -778,20 +778,11 @@ async function toggleNext() {
     sheetNext.disabled = true;
     sheet.close();
 
-    try {
-        let response;
-        if (picking) {
-            response = await fetch('/api/next', { method: 'POST', body: id });
-        } else {
-            response = await fetch('/api/next', { method: 'DELETE' });
-        }
-        if (!response.ok) {
-            showToast('The next photo could not be changed (' + response.status + ')');
-            return;
-        }
-    } catch (error) {
-        console.warn('Show next not changed:', error);
-        showToast('The next photo could not be changed');
+    let request = { method: 'DELETE' };
+    if (picking) {
+        request = { method: 'POST', body: id };
+    }
+    if (!(await sendSetting('/api/next', request, 'next photo'))) {
         return;
     }
 
@@ -807,7 +798,7 @@ async function toggleNext() {
     if (frameStatus) {
         frameStatus.next = nextId;
     }
-    
+
     markNext();
 }
 
@@ -915,6 +906,9 @@ async function finishCaptionEdit() {
     sheetCaptionField.hidden = true;
     sheetCaptionNote.textContent = 'Saving…';
     const problem = await saveCaption(id, caption);
+    if (problem === null) {
+        showFrameNameIfCurrent(id);
+    }
     await showSheetCaption(id);
     if (problem && sheetId === id) {
         sheetCaptionNote.textContent = 'Not saved (' + problem + ')';
@@ -984,6 +978,12 @@ async function showFrameCaption(id) {
         console.warn('Caption of the photo on the frame not loaded:', error);
         return;
     }
+
+    showFrameNameIfCurrent(id);
+}
+
+// Redraws the hero's lines when `id` is the photo it shows.
+function showFrameNameIfCurrent(id) {
     if (onFrame.dataset.id === id) {
         showFrameName(id);
     }
@@ -1018,7 +1018,7 @@ function load() {
             markNext();
         })
         .catch((error) => {
-            status.textContent = 'Status could not be loaded (' + error.message + ').';
+            statusTiles.textContent = 'Status could not be loaded (' + error.message + ').';
         })
         .then(loadThumbnails);
 }
@@ -1055,7 +1055,8 @@ function uploadFile(file, progress, result) {
         request.upload.addEventListener('progress', (event) => {
             if (event.lengthComputable) {
                 progress.value = Math.floor((event.loaded / event.total) * BAR_BLOCKS) / BAR_BLOCKS;
-                result.textContent = 'Adding… ' + Math.round(progress.value * 100) + '%';
+                const percent = Math.round(progress.value * PERCENT_PER_WHOLE);
+                result.textContent = 'Adding… ' + percent + '%';
             }
         });
 
@@ -1142,7 +1143,6 @@ async function uploadPicture(id, blob, picture, result) {
             result.append('; ' + picture.name + ' failed (' + response.status + '): ' + text);
             return;
         }
-
     } catch (error) {
         result.append('; ' + picture.name + ' failed: ' + error.message);
     }
@@ -1251,6 +1251,31 @@ async function finishSession() {
     showFinishedScreen(onFramePicture, title, "Hold the frame's button for 3 seconds to come back here.");
 }
 
+// "at 06:00", "tomorrow at 06:00" or "on Friday at 06:00": the clock time the frame wakes at.
+function describeWakeTime(now, wake) {
+    const clock = hourText(wake.getHours());
+    const days = calendarDaysBetween(now, wake);
+
+    if (days === 0) {
+        return 'at ' + clock;
+    }
+    if (days === 1) {
+        return 'tomorrow at ' + clock;
+    }
+
+    return 'on ' + wake.toLocaleDateString('en-GB', { weekday: 'long' }) + ' at ' + clock;
+}
+
+// "in about 6 hours".
+function describeWakeIn(seconds) {
+    const hours = Math.round(seconds / SECONDS_PER_HOUR);
+    if (hours === 1) {
+        return 'in about 1 hour';
+    }
+
+    return 'in about ' + hours + ' hours';
+}
+
 // When the next photo comes if this page closes now: "in about 6 hours", or the end of the quiet
 // hours as a clock time ("tomorrow at 06:00"); empty before the status is in.
 function describeNextPhoto() {
@@ -1260,37 +1285,31 @@ function describeNextPhoto() {
 
     const now = new Date();
     const seconds = sleepAfterPortalSeconds(now, frameStatus.interval_seconds, frameStatus.quiet);
-    if (seconds !== frameStatus.interval_seconds) {
-        const wake = new Date(now.getTime() + seconds * MILLISECONDS_PER_SECOND);
-        const clock = hourText(wake.getHours());
-        const days = calendarDaysBetween(now, wake);
-        if (days === 0) {
-            return 'at ' + clock;
-        }
-        if (days === 1) {
-            return 'tomorrow at ' + clock;
-        }
-        return 'on ' + wake.toLocaleDateString('en-GB', { weekday: 'long' }) + ' at ' + clock;
+    if (seconds === frameStatus.interval_seconds) {
+        return describeWakeIn(seconds);
     }
 
-    const hours = Math.round(seconds / HOUR_SECONDS);
-    if (hours === 1) {
-        return 'in about 1 hour';
-    }
-    return 'in about ' + hours + ' hours';
+    return describeWakeTime(now, new Date(now.getTime() + seconds * MILLISECONDS_PER_SECOND));
 }
 
-// Says which photo stays on the frame (its caption when it has one) and when the next one comes.
-function openSleepSheet() {
+// Which photo stays on the frame: its caption when it has one.
+function describeKeptPhoto() {
     const caption = captions.get(onFrame.dataset.id);
-    let text = 'It keeps showing the photo it shows now.';
     if (!onFrame.hidden && caption) {
-        text = 'It keeps showing “' + caption + '”.';
+        return 'It keeps showing “' + caption + '”.';
     }
+
+    return 'It keeps showing the photo it shows now.';
+}
+
+// Says which photo stays on the frame and when the next one comes.
+function openSleepSheet() {
+    let text = describeKeptPhoto();
     const next = describeNextPhoto();
     if (next !== '') {
         text += ' The next photo comes ' + next + '.';
     }
+
     sleepText.textContent = text;
     finishButton.disabled = false;
     sleepSheet.showModal();

@@ -5,19 +5,19 @@
 // ---- Constants ----
 
 // Milliseconds
-const MINUTE_MS = 60 * 1000;
-const DAY_MS = 24 * 60 * MINUTE_MS;
-const MS_PER_SECOND = 1000;
-
-// Calendar
-const MINUTES_PER_HOUR = 60;
-const DAYS_PER_WEEK = 7;
-const LAST_WEEK = 5;
+const MINUTE_MILLISECONDS = 60 * 1000;
+const DAY_MILLISECONDS = 24 * 60 * MINUTE_MILLISECONDS;
+const MILLISECONDS_PER_SECOND = 1000;
 
 // Seconds
 const SECONDS_PER_MINUTE = 60;
 const SECONDS_PER_HOUR = 60 * SECONDS_PER_MINUTE;
 const SECONDS_PER_DAY = 24 * SECONDS_PER_HOUR;
+
+// Calendar
+const MINUTES_PER_HOUR = 60;
+const DAYS_PER_WEEK = 7;
+const LAST_WEEK = 5;
 
 // ---- POSIX rule text ----
 
@@ -52,7 +52,7 @@ function changeMoment(before, after, offsetAt) {
     let low = before;
     let high = after;
 
-    while (high - low > MINUTE_MS) {
+    while (high - low > MINUTE_MILLISECONDS) {
         const middle = low + Math.floor((high - low) / 2);
 
         if (offsetAt(middle) === target) {
@@ -62,7 +62,7 @@ function changeMoment(before, after, offsetAt) {
         }
     }
 
-    return Math.floor(high / MINUTE_MS) * MINUTE_MS;
+    return Math.floor(high / MINUTE_MILLISECONDS) * MINUTE_MILLISECONDS;
 }
 
 // Every offset change in the year, each as {moment, from, to}.
@@ -71,7 +71,7 @@ function offsetChanges(year, offsetAt) {
     const end = Date.UTC(year + 1, 0, 1);
     let previous = Date.UTC(year, 0, 1);
 
-    for (let moment = previous + DAY_MS; moment <= end; moment += DAY_MS) {
+    for (let moment = previous + DAY_MILLISECONDS; moment <= end; moment += DAY_MILLISECONDS) {
         const from = offsetAt(previous);
         const to = offsetAt(moment);
 
@@ -90,7 +90,7 @@ function offsetChanges(year, offsetAt) {
 // "M3.5.0/2": the month, the week of the month (5 for the last) and the weekday of a change, and
 // its local time on the clock that was valid until then.
 function changeRule(change) {
-    const local = new Date(change.moment + change.from * MINUTE_MS);
+    const local = new Date(change.moment + change.from * MINUTE_MILLISECONDS);
     const month = local.getUTCMonth() + 1;
     const day = local.getUTCDate();
     const daysInMonth = new Date(Date.UTC(local.getUTCFullYear(), month, 0)).getUTCDate();
@@ -170,7 +170,7 @@ function calendarDaysBetween(from, to) {
     const fromDay = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
     const toDay = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
 
-    return Math.round((toDay - fromDay) / (SECONDS_PER_DAY * MS_PER_SECOND));
+    return Math.round((toDay - fromDay) / (SECONDS_PER_DAY * MILLISECONDS_PER_SECOND));
 }
 
 // Browsers load this as a plain script; Node's tests load it as a module.
