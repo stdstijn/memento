@@ -5,8 +5,6 @@
 #include <Arduino.h>
 #include <Inkplate.h>
 
-#include <cmath>
-
 namespace memento
 {
 
@@ -15,7 +13,6 @@ namespace
 
 constexpr char tag[] = "Battery";
 
-constexpr double minimum_voltage = 0.0;
 constexpr double maximum_voltage = 5.0;
 constexpr double milivolts_per_volt = 1000.0;
 constexpr double rounding_offset = 0.5;
@@ -70,7 +67,9 @@ std::uint32_t BatteryMonitor::read_once_mv() const
 {
     const double voltage = inkplate.readBattery();
 
-    if (!std::isfinite(voltage) || voltage < minimum_voltage || voltage > maximum_voltage)
+    // The library returns the ADC reading doubled, so it is always finite and never negative; only
+    // a value past what a LiPo can reach says the reading is faulty.
+    if (voltage > maximum_voltage)
     {
         ESP_LOGE(tag, "invalid voltage reading: %.3f V", voltage);
         return 0;

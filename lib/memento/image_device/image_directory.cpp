@@ -24,7 +24,16 @@ constexpr std::size_t file_name_buffer_size = 64;
 
 using FileNameBuffer = etl::array<char, file_name_buffer_size>;
 
-void add_if_image(FsFile& entry, ImageCollection& collection)
+// What a walk of the images directory skipped, logged once afterwards: a card with many foreign or
+// surplus files would otherwise print a line each on every wake.
+struct Skipped
+{
+    std::size_t ignored;
+    std::size_t dropped;
+    FileNameBuffer first_ignored;
+};
+
+void add_if_image(FsFile& entry, ImageCollection& collection, Skipped& skipped)
 {
     if (entry.isDir())
     {
@@ -39,7 +48,11 @@ void add_if_image(FsFile& entry, ImageCollection& collection)
 
     if (!id)
     {
-        ESP_LOGW(tag, "ignoring file: %s", name.data());
+        if (skipped.ignored == 0)
+        {
+            skipped.first_ignored = name;
+        }
+        ++skipped.ignored;
         return;
     }
 
@@ -48,11 +61,7 @@ void add_if_image(FsFile& entry, ImageCollection& collection)
 
     if (!collection.insert_sorted(image))
     {
-        ESP_LOGW(
-            tag,
-            "more than %u images; keeping the first %u by id",
-            static_cast<unsigned>(max_images),
-            static_cast<unsigned>(max_images));
+        ++skipped.dropped;
     }
 }
 
@@ -60,6 +69,7 @@ void add_if_image(FsFile& entry, ImageCollection& collection)
 {
     FsFile entry;
     std::size_t visited = 0;
+    Skipped skipped{};
 
     while (entry.openNext(&directory, O_RDONLY))
     {
@@ -75,8 +85,26 @@ void add_if_image(FsFile& entry, ImageCollection& collection)
             return false;
         }
 
-        add_if_image(entry, collection);
+        add_if_image(entry, collection, skipped);
         entry.close();
+    }
+
+    if (skipped.ignored > 0)
+    {
+        ESP_LOGW(
+            tag,
+            "ignored %u files that are not <id>.bmp, the first is %s",
+            static_cast<unsigned>(skipped.ignored),
+            skipped.first_ignored.data());
+    }
+    if (skipped.dropped > 0)
+    {
+        ESP_LOGW(
+            tag,
+            "more than %u images; kept the first %u by id and left out %u",
+            static_cast<unsigned>(max_images),
+            static_cast<unsigned>(max_images),
+            static_cast<unsigned>(skipped.dropped));
     }
 
     // openNext also returns false at the end of the directory; only an error flag means failure.
