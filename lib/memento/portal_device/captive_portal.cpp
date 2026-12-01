@@ -2,6 +2,8 @@
 
 #include <WiFi.h>
 
+#include <etl/array.h>
+
 #include <cstddef>
 
 // The page, its stylesheet and its scripts are embedded by board_build.embed_files in
@@ -56,6 +58,29 @@ void send_embedded(WebServer& server, const char* content_type, const char* star
     server.send_P(http_ok, content_type, start, static_cast<std::size_t>(end - start));
 }
 
+// The files the portal serves from flash, with the name its log line uses.
+struct EmbeddedFile
+{
+    const char* uri;
+    const char* content_type;
+    const char* start;
+    const char* end;
+    const char* log_name;
+};
+
+constexpr etl::array embedded_files{
+    EmbeddedFile{"/", "text/html", portal_html_start, portal_html_end, "page"},
+    EmbeddedFile{"/portal.css", "text/css", portal_css_start, portal_css_end, "stylesheet"},
+    EmbeddedFile{"/portal.js", "text/javascript", portal_js_start, portal_js_end, "script"},
+    EmbeddedFile{"/convert.js", "text/javascript", convert_js_start, convert_js_end, "converter"},
+    EmbeddedFile{"/editor.js", "text/javascript", editor_js_start, editor_js_end, "editor"},
+    EmbeddedFile{"/local_time.js",
+        "text/javascript",
+        local_time_js_start,
+        local_time_js_end,
+        "local time"},
+};
+
 } // namespace
 
 CaptivePortal::CaptivePortal()
@@ -88,12 +113,17 @@ bool CaptivePortal::start(const char* ssid, const char* password)
         return false;
     }
 
-    on("/", HTTP_GET, [this]() { serve_page(); });
-    on("/portal.css", HTTP_GET, [this]() { serve_stylesheet(); });
-    on("/portal.js", HTTP_GET, [this]() { serve_script(); });
-    on("/convert.js", HTTP_GET, [this]() { serve_converter(); });
-    on("/editor.js", HTTP_GET, [this]() { serve_editor(); });
-    on("/local_time.js", HTTP_GET, [this]() { serve_local_time(); });
+    for (const EmbeddedFile& file : embedded_files)
+    {
+        on(file.uri,
+            HTTP_GET,
+            [this, &file]()
+            {
+                send_embedded(server, file.content_type, file.start, file.end);
+
+                ESP_LOGI(tag, "served %s", file.log_name);
+            });
+    }
 
     server.onNotFound([this]() { redirect_to_page(); });
 
@@ -178,48 +208,6 @@ void CaptivePortal::stop()
     }
 
     ESP_LOGI(tag, "Wi-Fi off");
-}
-
-void CaptivePortal::serve_page()
-{
-    send_embedded(server, "text/html", portal_html_start, portal_html_end);
-
-    ESP_LOGI(tag, "served page");
-}
-
-void CaptivePortal::serve_stylesheet()
-{
-    send_embedded(server, "text/css", portal_css_start, portal_css_end);
-
-    ESP_LOGI(tag, "served stylesheet");
-}
-
-void CaptivePortal::serve_script()
-{
-    send_embedded(server, "text/javascript", portal_js_start, portal_js_end);
-
-    ESP_LOGI(tag, "served script");
-}
-
-void CaptivePortal::serve_converter()
-{
-    send_embedded(server, "text/javascript", convert_js_start, convert_js_end);
-
-    ESP_LOGI(tag, "served converter");
-}
-
-void CaptivePortal::serve_editor()
-{
-    send_embedded(server, "text/javascript", editor_js_start, editor_js_end);
-
-    ESP_LOGI(tag, "served editor");
-}
-
-void CaptivePortal::serve_local_time()
-{
-    send_embedded(server, "text/javascript", local_time_js_start, local_time_js_end);
-
-    ESP_LOGI(tag, "served local time");
 }
 
 void CaptivePortal::redirect_to_page()
