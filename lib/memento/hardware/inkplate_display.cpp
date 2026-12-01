@@ -47,16 +47,16 @@ InkplateDisplay::InkplateDisplay(Inkplate& inkplate)
 
 bool InkplateDisplay::initialize()
 {
-    inkplate.begin();
-
-    // begin() returns nothing; a failed framebuffer allocation leaves these unset.
-    initialized = inkplate.EPDDriver::_beginDone != 0 && inkplate.DMemory4Bit != nullptr;
-
-    if (!initialized)
+    // begin() ignores a failed framebuffer allocation and then writes through the null pointer,
+    // which would panic on every wake, so look for the PSRAM that holds it first.
+    if (!psramFound())
     {
-        ESP_LOGE(tag, "initialization failed: framebuffer unavailable");
+        ESP_LOGE(tag, "initialization failed: no PSRAM for the framebuffer");
         return false;
     }
+
+    inkplate.begin();
+    initialized = true;
 
     ESP_LOGD(tag, "initialized");
 
