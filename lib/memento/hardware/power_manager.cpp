@@ -76,13 +76,6 @@ bool PowerManager::configure_wake_sources(std::uint32_t interval_seconds, bool b
     const std::uint64_t microseconds =
         static_cast<std::uint64_t>(interval_seconds) * microseconds_per_second;
 
-    const esp_err_t disable_result = esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
-    if (disable_result != ESP_OK)
-    {
-        ESP_LOGE(tag, "cannot clear previous wake sources: %d", disable_result);
-        return false;
-    }
-
     const esp_err_t timer_result = esp_sleep_enable_timer_wakeup(microseconds);
     if (timer_result != ESP_OK)
     {
