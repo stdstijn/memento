@@ -58,34 +58,6 @@ void RTCManager::set_epoch(std::uint32_t epoch)
     ESP_LOGI(tag, "RTC epoch set to %u", epoch);
 }
 
-bool RTCManager::set_alarm_epoch(std::uint32_t epoch)
-{
-    if (!is_set())
-    {
-        ESP_LOGE(tag, "clock unset; cannot set alarm");
-        return false;
-    }
-
-    const std::uint32_t current_epoch = get_epoch();
-    if (epoch <= current_epoch)
-    {
-        ESP_LOGE(tag, "alarm epoch %u is not later than current epoch %u", epoch, current_epoch);
-        return false;
-    }
-
-    inkplate.rtc.clearAlarmFlag();
-    inkplate.rtc.setAlarmEpoch(epoch, RTC_ALARM_MATCH_DHHMMSS);
-
-    ESP_LOGD(tag, "RTC alarm requested for epoch %u", epoch);
-
-    return true;
-}
-
-void RTCManager::clear_alarm_flag()
-{
-    inkplate.rtc.clearAlarmFlag();
-}
-
 bool RTCManager::oscillator_stopped() const
 {
     i2cStart();
