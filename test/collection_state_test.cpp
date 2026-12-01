@@ -208,12 +208,79 @@ void test_collection_deleting_the_picked_photo_clears_the_pick()
     TEST_ASSERT_EQUAL_STRING("current", state.current_image_id.c_str());
 }
 
+void test_selection_takes_the_portal_pick_once_and_records_it()
+{
+    memento::ImageCollection collection;
+    fill(collection, {"first", "second", "third"});
+    memento::FrameState state;
+    state.next_image_id = "second";
+    etl::random_xorshift random(1234);
+
+    const auto selected = memento::select_next_image(state, collection, random);
+    TEST_ASSERT_TRUE(selected.has_value());
+    TEST_ASSERT_EQUAL_UINT32(1, *selected);
+    TEST_ASSERT_EQUAL_STRING("second", state.current_image_id.c_str());
+    TEST_ASSERT_TRUE(state.next_image_id.empty());
+    TEST_ASSERT_EQUAL_UINT32(1, state.shown_images.count());
+}
+
+void test_selection_draws_every_photo_once_per_round_and_records_the_current()
+{
+    memento::ImageCollection collection;
+    fill(collection, {"first", "second", "third"});
+    memento::FrameState state;
+    etl::random_xorshift random(4321);
+
+    bool drawn[3] = {false, false, false};
+    for (int step = 0; step < 3; ++step)
+    {
+        const auto selected = memento::select_next_image(state, collection, random);
+        TEST_ASSERT_TRUE(selected.has_value());
+        TEST_ASSERT_FALSE(drawn[*selected]);
+        drawn[*selected] = true;
+        TEST_ASSERT_EQUAL_STRING(
+            collection.list()[*selected].id.c_str(),
+            state.current_image_id.c_str());
+    }
+
+    TEST_ASSERT_EQUAL_UINT32(3, state.shown_images.count());
+}
+
+void test_selection_draws_when_the_pick_is_gone()
+{
+    memento::ImageCollection collection;
+    fill(collection, {"first", "second"});
+    memento::FrameState state;
+    state.next_image_id = "removed";
+    etl::random_xorshift random(99);
+
+    const auto selected = memento::select_next_image(state, collection, random);
+    TEST_ASSERT_TRUE(selected.has_value());
+    TEST_ASSERT_TRUE(state.next_image_id.empty());
+    TEST_ASSERT_EQUAL_UINT32(1, state.shown_images.count());
+}
+
+void test_selection_of_an_empty_collection_is_nothing()
+{
+    memento::ImageCollection collection;
+    memento::FrameState state;
+    state.next_image_id = "anything";
+    etl::random_xorshift random(7);
+
+    TEST_ASSERT_FALSE(memento::select_next_image(state, collection, random).has_value());
+    TEST_ASSERT_TRUE(state.current_image_id.empty());
+}
+
 void run_collection_state_tests()
 {
     RUN_TEST(test_collection_fingerprint_follows_ordered_ids);
     RUN_TEST(test_collection_change_resets_only_collection_progress);
     RUN_TEST(test_collection_takes_the_picked_photo_once);
     RUN_TEST(test_collection_drops_a_picked_photo_that_is_gone);
+    RUN_TEST(test_selection_takes_the_portal_pick_once_and_records_it);
+    RUN_TEST(test_selection_draws_every_photo_once_per_round_and_records_the_current);
+    RUN_TEST(test_selection_draws_when_the_pick_is_gone);
+    RUN_TEST(test_selection_of_an_empty_collection_is_nothing);
     RUN_TEST(test_collection_adds_photos_and_refuses_duplicates_and_a_full_collection);
     RUN_TEST(test_collection_add_keeps_sorted_order_and_shuffle_round);
     RUN_TEST(test_collection_deletion_preserves_collection_and_frame_state);

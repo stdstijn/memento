@@ -140,23 +140,6 @@ void log_clock(RTCManager& rtc_manager)
     ESP_LOGI(tag, "RTC time %s", text.data());
 }
 
-// The local time of day in seconds, by the POSIX rule. TZ is set only for this conversion: the
-// Inkplate library's RTC epoch functions convert through it, so everywhere else it stays unset and
-// the RTC keeps UTC.
-std::uint32_t local_second_of_day(std::time_t utc, const TimeZoneRule& rule)
-{
-    setenv("TZ", rule.c_str(), 1);
-    tzset();
-    std::tm local{};
-    localtime_r(&utc, &local);
-    unsetenv("TZ");
-    tzset();
-
-    return static_cast<std::uint32_t>(local.tm_hour) * seconds_per_hour +
-           static_cast<std::uint32_t>(local.tm_min) * seconds_per_minute +
-           static_cast<std::uint32_t>(local.tm_sec);
-}
-
 // The saved interval, stretched past the quiet hours when it would end inside them. Without quiet
 // hours, a rule or a set RTC the interval stays as it is.
 std::uint32_t sleep_seconds_for(const FrameState& state, RTCManager& rtc_manager)

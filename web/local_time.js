@@ -7,6 +7,10 @@ const DAY_MS = 24 * 60 * MINUTE_MS;
 const MINUTES_PER_HOUR = 60;
 const DAYS_PER_WEEK = 7;
 const LAST_WEEK = 5;
+const MS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+const SECONDS_PER_HOUR = 60 * SECONDS_PER_MINUTE;
+const SECONDS_PER_DAY = 24 * SECONDS_PER_HOUR;
 
 // "-1", "5", "-5:45": POSIX counts hours west of UTC, so the sign is the opposite of the offset.
 function posixOffset(eastMinutes) {
@@ -116,11 +120,50 @@ function phoneTimeZoneRule() {
     return timeZoneRule(new Date().getFullYear(), offsetAt);
 }
 
+function isQuietSecond(secondOfDay, quiet) {
+    const start = quiet.start * SECONDS_PER_HOUR;
+    const end = quiet.end * SECONDS_PER_HOUR;
+    if (start <= end) {
+        return secondOfDay >= start && secondOfDay < end;
+    }
+
+    return secondOfDay >= start || secondOfDay < end;
+}
+
+// How long the frame sleeps once this page closes at `now`: one interval, stretched to the end of
+// the quiet hours when it would wake inside them, as quiet_sleep_seconds (quiet_hours.cpp) does.
+// The phone's time stands in for the frame's clock, which this page set when it opened.
+function sleepAfterPortalSeconds(now, intervalSeconds, quiet) {
+    if (!quiet) {
+        return intervalSeconds;
+    }
+
+    const secondOfDay =
+        now.getHours() * SECONDS_PER_HOUR + now.getMinutes() * SECONDS_PER_MINUTE + now.getSeconds();
+    const wake = (secondOfDay + intervalSeconds) % SECONDS_PER_DAY;
+    if (!isQuietSecond(wake, quiet)) {
+        return intervalSeconds;
+    }
+
+    return intervalSeconds + ((quiet.end * SECONDS_PER_HOUR + SECONDS_PER_DAY - wake) % SECONDS_PER_DAY);
+}
+
+// Whole calendar days from one local date to another; going through UTC keeps a daylight-saving
+// change from making a day 23 or 25 hours long.
+function calendarDaysBetween(from, to) {
+    const fromDay = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
+    const toDay = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
+    return Math.round((toDay - fromDay) / (SECONDS_PER_DAY * MS_PER_SECOND));
+}
+
 // Browsers load this as a plain script; Node's tests load it as a module.
 if (typeof module !== 'undefined') {
     module.exports = {
         posixOffset,
         timeZoneRule,
         phoneTimeZoneRule,
+        isQuietSecond,
+        sleepAfterPortalSeconds,
+        calendarDaysBetween,
     };
 }

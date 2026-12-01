@@ -1,6 +1,9 @@
 #pragma once
 
+#include "memento_types.hpp"
+
 #include <cstdint>
+#include <ctime>
 
 namespace memento
 {
@@ -12,6 +15,11 @@ struct QuietHours
     std::uint8_t start_hour;
     std::uint8_t end_hour;
 };
+
+// The local time of day in seconds since midnight at the UTC instant `utc`, by the POSIX TZ rule.
+// TZ is set only for this conversion: the Inkplate library's RTC epoch functions convert through
+// it, so everywhere else it stays unset and the RTC keeps UTC.
+[[nodiscard]] std::uint32_t local_second_of_day(std::time_t utc, const TimeZoneRule& rule);
 
 // How long to sleep so the next wake is not inside the quiet hours: the interval, stretched to
 // the end of the quiet hours when it would end inside them. It works on local wall-clock time,

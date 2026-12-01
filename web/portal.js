@@ -1214,42 +1214,6 @@ async function finishSession() {
     showFinishedScreen(onFramePicture, title, "Hold the frame's button for 3 seconds to come back here.");
 }
 
-function isQuietSecond(secondOfDay, quiet) {
-    const start = quiet.start * HOUR_SECONDS;
-    const end = quiet.end * HOUR_SECONDS;
-    if (start <= end) {
-        return secondOfDay >= start && secondOfDay < end;
-    }
-
-    return secondOfDay >= start || secondOfDay < end;
-}
-
-// How long the frame sleeps once this page closes at `now`: one interval, stretched to the end of
-// the quiet hours when it would wake inside them, as quiet_sleep_seconds (quiet_hours.cpp) does.
-// The phone's time stands in for the frame's clock, which this page set when it opened.
-function sleepAfterPortalSeconds(now, intervalSeconds, quiet) {
-    if (!quiet) {
-        return intervalSeconds;
-    }
-
-    const secondOfDay =
-        now.getHours() * HOUR_SECONDS + now.getMinutes() * MINUTE_SECONDS + now.getSeconds();
-    const wake = (secondOfDay + intervalSeconds) % DAY_SECONDS;
-    if (!isQuietSecond(wake, quiet)) {
-        return intervalSeconds;
-    }
-
-    return intervalSeconds + ((quiet.end * HOUR_SECONDS + DAY_SECONDS - wake) % DAY_SECONDS);
-}
-
-// Whole calendar days from one local date to another; going through UTC keeps a daylight-saving
-// change from making a day 23 or 25 hours long.
-function calendarDaysBetween(from, to) {
-    const fromDay = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
-    const toDay = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
-    return Math.round((toDay - fromDay) / (DAY_SECONDS * MILLISECONDS_PER_SECOND));
-}
-
 // When the next photo comes if this page closes now: "in about 6 hours", or the end of the quiet
 // hours as a clock time ("tomorrow at 06:00"); empty before the status is in.
 function describeNextPhoto() {

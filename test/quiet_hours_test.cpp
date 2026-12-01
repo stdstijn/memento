@@ -3,7 +3,10 @@
 #include <unity.h>
 
 #include <cstdint>
+#include <cstdlib>
+#include <ctime>
 
+using memento::local_second_of_day;
 using memento::quiet_sleep_seconds;
 using memento::QuietHours;
 
@@ -23,6 +26,9 @@ void test_quiet_hours_include_their_start_and_exclude_their_end();
 void test_quiet_hours_work_without_wrapping_past_midnight();
 void test_quiet_hours_stretch_a_whole_day_interval();
 void test_quiet_hours_with_equal_hours_are_empty();
+void test_local_time_follows_the_rule_through_the_year();
+void test_local_time_follows_the_daylight_saving_change();
+void test_local_time_handles_other_rules_and_leaves_tz_unset();
 
 void test_quiet_hours_keep_an_interval_that_ends_outside_them()
 {
@@ -75,6 +81,50 @@ void test_quiet_hours_with_equal_hours_are_empty()
     TEST_ASSERT_EQUAL_UINT32(6 * hour, quiet_sleep_seconds(1 * hour, 6 * hour, empty));
 }
 
+// 2026-01-15 and 2026-07-15 at 12:00 UTC.
+constexpr std::time_t winter_noon_utc = 1768478400;
+constexpr std::time_t summer_noon_utc = 1784116800;
+// The last second before, and the first second of, the central European spring-forward at 01:00 UTC
+// on 2026-03-29.
+constexpr std::time_t before_spring_forward_utc = 1774745999;
+constexpr std::time_t at_spring_forward_utc = 1774746000;
+
+void test_local_time_follows_the_rule_through_the_year()
+{
+    const memento::TimeZoneRule amsterdam("CET-1CEST,M3.5.0,M10.5.0/3");
+    const memento::TimeZoneRule new_york("EST5EDT,M3.2.0,M11.1.0");
+
+    TEST_ASSERT_EQUAL_UINT32(13 * hour, local_second_of_day(winter_noon_utc, amsterdam));
+    TEST_ASSERT_EQUAL_UINT32(14 * hour, local_second_of_day(summer_noon_utc, amsterdam));
+    TEST_ASSERT_EQUAL_UINT32(7 * hour, local_second_of_day(winter_noon_utc, new_york));
+    TEST_ASSERT_EQUAL_UINT32(8 * hour, local_second_of_day(summer_noon_utc, new_york));
+}
+
+void test_local_time_follows_the_daylight_saving_change()
+{
+    const memento::TimeZoneRule amsterdam("CET-1CEST,M3.5.0,M10.5.0/3");
+
+    TEST_ASSERT_EQUAL_UINT32(
+        1 * hour + 59 * minute + 59,
+        local_second_of_day(before_spring_forward_utc, amsterdam));
+    TEST_ASSERT_EQUAL_UINT32(3 * hour, local_second_of_day(at_spring_forward_utc, amsterdam));
+}
+
+void test_local_time_handles_other_rules_and_leaves_tz_unset()
+{
+    unsetenv("TZ");
+
+    TEST_ASSERT_EQUAL_UINT32(
+        17 * hour + 45 * minute,
+        local_second_of_day(winter_noon_utc, memento::TimeZoneRule("<+0545>-5:45")));
+    TEST_ASSERT_EQUAL_UINT32(
+        12 * hour,
+        local_second_of_day(winter_noon_utc, memento::TimeZoneRule("UTC0")));
+
+    // The RTC keeps UTC everywhere else, so the conversion must not leave its rule behind.
+    TEST_ASSERT_NULL(getenv("TZ"));
+}
+
 void run_quiet_hours_tests()
 {
     RUN_TEST(test_quiet_hours_keep_an_interval_that_ends_outside_them);
@@ -84,4 +134,7 @@ void run_quiet_hours_tests()
     RUN_TEST(test_quiet_hours_work_without_wrapping_past_midnight);
     RUN_TEST(test_quiet_hours_stretch_a_whole_day_interval);
     RUN_TEST(test_quiet_hours_with_equal_hours_are_empty);
+    RUN_TEST(test_local_time_follows_the_rule_through_the_year);
+    RUN_TEST(test_local_time_follows_the_daylight_saving_change);
+    RUN_TEST(test_local_time_handles_other_rules_and_leaves_tz_unset);
 }

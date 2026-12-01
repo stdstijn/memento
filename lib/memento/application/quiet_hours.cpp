@@ -1,11 +1,14 @@
 #include "quiet_hours.hpp"
 
+#include <cstdlib>
+
 namespace memento
 {
 
 namespace
 {
 
+constexpr std::uint32_t seconds_per_minute = 60;
 constexpr std::uint32_t seconds_per_hour = 3600;
 constexpr std::uint32_t seconds_per_day = 86400;
 
@@ -23,6 +26,20 @@ bool is_quiet(std::uint32_t second_of_day, QuietHours quiet)
 }
 
 } // namespace
+
+std::uint32_t local_second_of_day(std::time_t utc, const TimeZoneRule& rule)
+{
+    setenv("TZ", rule.c_str(), 1);
+    tzset();
+    std::tm local{};
+    localtime_r(&utc, &local);
+    unsetenv("TZ");
+    tzset();
+
+    return static_cast<std::uint32_t>(local.tm_hour) * seconds_per_hour +
+           static_cast<std::uint32_t>(local.tm_min) * seconds_per_minute +
+           static_cast<std::uint32_t>(local.tm_sec);
+}
 
 std::uint32_t quiet_sleep_seconds(
     std::uint32_t local_second_of_day,

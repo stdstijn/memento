@@ -2,7 +2,13 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-const { posixOffset, timeZoneRule, phoneTimeZoneRule } = require('./local_time.js');
+const {
+    posixOffset,
+    timeZoneRule,
+    phoneTimeZoneRule,
+    sleepAfterPortalSeconds,
+    calendarDaysBetween,
+} = require('./local_time.js');
 
 const YEAR = 2026;
 
@@ -85,4 +91,41 @@ test('a made-up zone with odd switch times is read exactly', () => {
 
 test('the phone rule uses the current zone', () => {
     assert.match(phoneTimeZoneRule(), /^STD/);
+});
+
+const HOUR = 3600;
+const NIGHT = { start: 22, end: 6 };
+
+// Dates are built from local parts, so these hold in whatever zone the machine runs in.
+function at(day, hour, minute) {
+    return new Date(2026, 11, day, hour, minute, 0);
+}
+
+test('without quiet hours the sleep is the interval', () => {
+    assert.strictEqual(sleepAfterPortalSeconds(at(1, 23, 0), 6 * HOUR, null), 6 * HOUR);
+});
+
+test('an interval that ends outside the quiet hours is kept', () => {
+    assert.strictEqual(sleepAfterPortalSeconds(at(1, 12, 0), 6 * HOUR, NIGHT), 6 * HOUR);
+});
+
+test('an interval that ends inside the quiet hours is stretched to their end', () => {
+    // 20:00 + 3 h = 23:00, which is quiet, so the wake moves to 06:00: 10 h in all.
+    assert.strictEqual(sleepAfterPortalSeconds(at(1, 20, 0), 3 * HOUR, NIGHT), 10 * HOUR);
+});
+
+test('a whole-day interval in the quiet band sleeps two calendar days', () => {
+    // 23:00 + 24 h = 23:00 the next day, quiet, so 06:00 the day after: 31 h.
+    const now = at(1, 23, 0);
+    const seconds = sleepAfterPortalSeconds(now, 24 * HOUR, NIGHT);
+
+    assert.strictEqual(seconds, 31 * HOUR);
+    assert.strictEqual(calendarDaysBetween(now, new Date(now.getTime() + seconds * 1000)), 2);
+});
+
+test('calendar days count dates, not 24-hour spans', () => {
+    assert.strictEqual(calendarDaysBetween(at(1, 8, 0), at(1, 23, 59)), 0);
+    assert.strictEqual(calendarDaysBetween(at(1, 23, 59), at(2, 0, 1)), 1);
+    assert.strictEqual(calendarDaysBetween(at(1, 0, 0), at(3, 0, 0)), 2);
+    assert.strictEqual(calendarDaysBetween(at(30, 12, 0), new Date(2027, 0, 2, 12, 0, 0)), 3);
 });

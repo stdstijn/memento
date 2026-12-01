@@ -43,6 +43,37 @@ etl::optional<std::size_t> take_next_image(FrameState& state, const ImageCollect
     return index;
 }
 
+etl::optional<std::size_t> select_next_image(
+    FrameState& state,
+    const ImageCollection& collection,
+    etl::random_xorshift& random)
+{
+    if (collection.count() == 0)
+    {
+        return etl::nullopt;
+    }
+
+    etl::optional<std::size_t> next_index = take_next_image(state, collection);
+
+    if (!next_index)
+    {
+        next_index = draw_from_shuffle_bag(
+            state.shown_images,
+            collection.count(),
+            collection.index_of(state.current_image_id),
+            random);
+    }
+
+    if (!next_index)
+    {
+        return etl::nullopt;
+    }
+
+    state.current_image_id = collection.list()[*next_index].id;
+
+    return next_index;
+}
+
 bool add_image(FrameState& state, ImageCollection& collection, etl::string_view id)
 {
     // A duplicate would shift the shuffle bag, and a sorted insert into a full collection drops the

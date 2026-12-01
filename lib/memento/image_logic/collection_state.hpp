@@ -4,6 +4,7 @@
 #include "memento_types.hpp"
 
 #include <etl/optional.h>
+#include <etl/random.h>
 #include <etl/string_view.h>
 
 #include <cstddef>
@@ -22,6 +23,14 @@ namespace memento
 [[nodiscard]] etl::optional<std::size_t> take_next_image(
     FrameState& state,
     const ImageCollection& collection);
+
+// Chooses the photo to show next and records it as the current one in `state`: the photo picked in
+// the portal if it still exists, else a random draw from the shuffle bag. Returns its index in the
+// collection, or nothing when the collection is empty or the bag gave none.
+[[nodiscard]] etl::optional<std::size_t> select_next_image(
+    FrameState& state,
+    const ImageCollection& collection,
+    etl::random_xorshift& random);
 
 // Registers a new photo in sorted position and keeps `state` consistent: it joins the current
 // shuffle round unshown and the stored fingerprint follows, so the next wake keeps the round. The
