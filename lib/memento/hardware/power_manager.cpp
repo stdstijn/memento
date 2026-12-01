@@ -17,7 +17,6 @@ constexpr char tag[] = "Power";
 
 constexpr std::uint64_t microseconds_per_second = 1000000ULL;
 constexpr std::uint32_t milliseconds_per_second = 1000;
-constexpr std::uint32_t minimum_watchdog_timeout_ms = milliseconds_per_second;
 constexpr std::uint64_t microseconds_per_millisecond = 1000ULL;
 // The framework starts the task watchdog watching the idle task on core 0; keep that watch.
 constexpr std::uint32_t watchdog_idle_core_mask = 1U << 0;
@@ -106,20 +105,8 @@ bool PowerManager::configure_wake_sources(std::uint32_t interval_seconds, bool b
 
 bool PowerManager::arm_watchdog(std::uint32_t timeout_miliseconds)
 {
-    if (timeout_miliseconds < minimum_watchdog_timeout_ms)
-    {
-        ESP_LOGE(
-            tag,
-            "watchdog timeout must be at least %u milliseconds",
-            minimum_watchdog_timeout_ms);
-        return false;
-    }
-
-    const std::uint32_t seconds =
-        (timeout_miliseconds + milliseconds_per_second - 1) / milliseconds_per_second;
-
     esp_task_wdt_config_t config = {};
-    config.timeout_ms = seconds * milliseconds_per_second;
+    config.timeout_ms = timeout_miliseconds;
     config.idle_core_mask = watchdog_idle_core_mask;
     config.trigger_panic = true;
 
@@ -138,7 +125,7 @@ bool PowerManager::arm_watchdog(std::uint32_t timeout_miliseconds)
         return false;
     }
 
-    ESP_LOGI(tag, "task watchdog armed for %u s", seconds);
+    ESP_LOGI(tag, "task watchdog armed for %u s", timeout_miliseconds / milliseconds_per_second);
 
     return true;
 }
