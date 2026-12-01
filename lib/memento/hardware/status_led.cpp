@@ -18,15 +18,15 @@ constexpr std::uint8_t pwm_resolution_bits = 8;
 constexpr std::uint64_t microseconds_per_millisecond = 1000;
 
 // A breath's fade ends this long before the timer starts the next one, so the pin is free again.
-constexpr std::uint32_t fade_margin_miliseconds = 100;
+constexpr std::uint32_t fade_margin_milliseconds = 100;
 
 // esp_timer_stop does not wait for a callback already running on the other core; one takes far
 // less than this.
-constexpr std::uint32_t callback_settle_miliseconds = 2;
+constexpr std::uint32_t callback_settle_milliseconds = 2;
 
 // Bounds the wait for fades to end, in case an end is never reported; no effect fades longer.
-constexpr std::uint32_t longest_fade_miliseconds = 5000;
-constexpr std::uint32_t fade_poll_miliseconds = 1;
+constexpr std::uint32_t longest_fade_milliseconds = 5000;
+constexpr std::uint32_t fade_poll_milliseconds = 1;
 
 constexpr etl::array led_pins{status_led_red_pin, status_led_green_pin, status_led_blue_pin};
 
@@ -42,7 +42,7 @@ StatusLed::StatusLed()
       initialized(false),
       repeat(Repeat::None),
       repeat_color(led_dark),
-      half_period_miliseconds(0),
+      half_period_milliseconds(0),
       lit(false),
       running_fades(0)
 {
@@ -89,7 +89,7 @@ void StatusLed::show(LedColor color)
     write(color);
 }
 
-void StatusLed::fade_out(LedColor color, std::uint32_t fade_miliseconds)
+void StatusLed::fade_out(LedColor color, std::uint32_t fade_milliseconds)
 {
     if (!initialized)
     {
@@ -98,17 +98,17 @@ void StatusLed::fade_out(LedColor color, std::uint32_t fade_miliseconds)
 
     stop_repeat();
     wait_for_fade();
-    fade(color, led_dark, fade_miliseconds);
+    fade(color, led_dark, fade_milliseconds);
 }
 
-void StatusLed::breathe(LedColor color, std::uint32_t period_miliseconds)
+void StatusLed::breathe(LedColor color, std::uint32_t period_milliseconds)
 {
-    start_repeat(Repeat::Breathe, color, period_miliseconds);
+    start_repeat(Repeat::Breathe, color, period_milliseconds);
 }
 
-void StatusLed::blink(LedColor color, std::uint32_t period_miliseconds)
+void StatusLed::blink(LedColor color, std::uint32_t period_milliseconds)
 {
-    start_repeat(Repeat::Blink, color, period_miliseconds);
+    start_repeat(Repeat::Blink, color, period_milliseconds);
 }
 
 void StatusLed::turn_off()
@@ -147,7 +147,7 @@ void StatusLed::on_half_period(void* argument)
 
     if (led.repeat == Repeat::Breathe)
     {
-        led.fade(from, to, led.half_period_miliseconds - fade_margin_miliseconds);
+        led.fade(from, to, led.half_period_milliseconds - fade_margin_milliseconds);
     }
     else
     {
@@ -155,7 +155,7 @@ void StatusLed::on_half_period(void* argument)
     }
 }
 
-void StatusLed::start_repeat(Repeat new_repeat, LedColor color, std::uint32_t period_miliseconds)
+void StatusLed::start_repeat(Repeat new_repeat, LedColor color, std::uint32_t period_milliseconds)
 {
     if (!initialized)
     {
@@ -168,7 +168,7 @@ void StatusLed::start_repeat(Repeat new_repeat, LedColor color, std::uint32_t pe
 
     repeat = new_repeat;
     repeat_color = color;
-    half_period_miliseconds = period_miliseconds / 2;
+    half_period_milliseconds = period_milliseconds / 2;
     lit = false;
 
     // The first half lights at once, so the effect starts without a led_dark pause.
@@ -176,7 +176,7 @@ void StatusLed::start_repeat(Repeat new_repeat, LedColor color, std::uint32_t pe
 
     const esp_err_t result = esp_timer_start_periodic(
         timer,
-        static_cast<std::uint64_t>(half_period_miliseconds) * microseconds_per_millisecond);
+        static_cast<std::uint64_t>(half_period_milliseconds) * microseconds_per_millisecond);
     if (result != ESP_OK)
     {
         ESP_LOGE(tag, "timer start failed: %d", result);
@@ -192,7 +192,7 @@ void StatusLed::stop_repeat()
 
     // Fails harmlessly when the timer is not running.
     esp_timer_stop(timer);
-    delay(callback_settle_miliseconds);
+    delay(callback_settle_milliseconds);
     repeat = Repeat::None;
 }
 
@@ -206,7 +206,7 @@ void StatusLed::write(LedColor color)
     }
 }
 
-void StatusLed::fade(LedColor from, LedColor to, std::uint32_t fade_miliseconds)
+void StatusLed::fade(LedColor from, LedColor to, std::uint32_t fade_milliseconds)
 {
     const etl::array from_levels = levels_of(from);
     const etl::array to_levels = levels_of(to);
@@ -224,7 +224,7 @@ void StatusLed::fade(LedColor from, LedColor to, std::uint32_t fade_miliseconds)
                 led_pins[index],
                 from_levels[index],
                 to_levels[index],
-                static_cast<int>(fade_miliseconds),
+                static_cast<int>(fade_milliseconds),
                 &StatusLed::on_fade_end,
                 this))
         {
@@ -242,17 +242,17 @@ void IRAM_ATTR StatusLed::on_fade_end(void* argument)
 
 void StatusLed::wait_for_fade()
 {
-    const std::uint32_t start_miliseconds = millis();
+    const std::uint32_t start_milliseconds = millis();
 
     while (running_fades > 0)
     {
-        if (millis() - start_miliseconds > longest_fade_miliseconds)
+        if (millis() - start_milliseconds > longest_fade_milliseconds)
         {
             ESP_LOGW(tag, "fade end not reported; continuing");
             running_fades = 0;
             return;
         }
-        delay(fade_poll_miliseconds);
+        delay(fade_poll_milliseconds);
     }
 }
 

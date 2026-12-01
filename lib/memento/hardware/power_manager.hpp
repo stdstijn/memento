@@ -29,13 +29,13 @@ public:
         ButtonWake button_wake);
 
     // Enables the hardware watchdog with timeout
-    [[nodiscard]] bool arm_watchdog(std::uint32_t timeout_miliseconds);
+    [[nodiscard]] bool arm_watchdog(std::uint32_t timeout_milliseconds);
 
     // Restarts the watchdog timeout; false when the watchdog is not armed
     [[nodiscard]] bool feed_watchdog();
 
     // Restarts the chip once the timeout passes; never disarmed, deep sleep ends it
-    [[nodiscard]] bool arm_restart_backstop(std::uint32_t timeout_miliseconds);
+    [[nodiscard]] bool arm_restart_backstop(std::uint32_t timeout_milliseconds);
 
     // Enters deep sleep (no return from this call)
     [[noreturn]] void enter_deep_sleep();

@@ -21,14 +21,14 @@ namespace
 
 constexpr char tag[] = "App";
 
-constexpr std::uint32_t cycle_watchdog_timeout_miliseconds = 120000;
+constexpr std::uint32_t cycle_watchdog_timeout_milliseconds = 120000;
 
 // The long press is reported after 2.5 s while the button is still held.
-constexpr std::uint32_t portal_release_timeout_miliseconds = 10000;
+constexpr std::uint32_t portal_release_timeout_milliseconds = 10000;
 
 // A button held while going to sleep would wake the chip at once, so sleep waits this long for
 // the release; a button held longer (stuck) leaves only the timer wake.
-constexpr std::uint32_t sleep_release_timeout_miliseconds = 60000;
+constexpr std::uint32_t sleep_release_timeout_milliseconds = 60000;
 
 constexpr char portal_ssid[] = "Memento";
 constexpr char portal_password[] = "memoment";
@@ -38,7 +38,7 @@ constexpr char wifi_file_path[] = "/memento/wifi.txt";
 // larger file is invalid and is not read.
 constexpr std::size_t wifi_file_max_bytes = 128;
 
-constexpr std::uint32_t portal_loop_delay_miliseconds = 10;
+constexpr std::uint32_t portal_loop_delay_milliseconds = 10;
 
 // "2026-11-28 21:40:12 UTC" and the terminator.
 constexpr std::size_t clock_text_capacity = 24;
@@ -55,10 +55,10 @@ constexpr LedColor short_press_color{0, 64, 0};
 constexpr LedColor portal_color{0, 0, 64};
 constexpr LedColor problem_color{64, 0, 0};
 constexpr LedColor hold_color{64, 24, 0};
-constexpr std::uint32_t short_press_fade_miliseconds = 1000;
-constexpr std::uint32_t portal_breath_miliseconds = 4000;
-constexpr std::uint32_t problem_blink_miliseconds = 1000;
-constexpr std::uint32_t hold_fade_miliseconds = 2000;
+constexpr std::uint32_t short_press_fade_milliseconds = 1000;
+constexpr std::uint32_t portal_breath_milliseconds = 4000;
+constexpr std::uint32_t problem_blink_milliseconds = 1000;
+constexpr std::uint32_t hold_fade_milliseconds = 2000;
 
 // Drawn over the photo when the hold starts, so the frame still shows a photo while it waits.
 constexpr char charge_note[] = "Please charge";
@@ -243,7 +243,7 @@ void MementoApplication::setup()
         }
         else
         {
-            status_led.fade_out(short_press_color, short_press_fade_miliseconds);
+            status_led.fade_out(short_press_color, short_press_fade_milliseconds);
         }
     }
 
@@ -274,14 +274,14 @@ void MementoApplication::setup()
     {
         ESP_LOGI(tag, "portal: waiting for release");
 
-        if (!button_manager.wait_for_release(portal_release_timeout_miliseconds))
+        if (!button_manager.wait_for_release(portal_release_timeout_milliseconds))
         {
             ESP_LOGW(tag, "portal skipped: button still held");
             application_mode = ApplicationMode::SleepOnly;
         }
     }
 
-    cycle_watchdog_armed = power_manager.arm_watchdog(cycle_watchdog_timeout_miliseconds);
+    cycle_watchdog_armed = power_manager.arm_watchdog(cycle_watchdog_timeout_milliseconds);
 
     if (!cycle_watchdog_armed)
     {
@@ -382,11 +382,11 @@ void MementoApplication::run_cycle()
 
 #ifdef MEMENTO_WATCHDOG_TEST
     // Test-only build: hang before any SD write so the cycle watchdog must reset the chip.
-    constexpr std::uint32_t watchdog_test_delay_miliseconds = 1000;
+    constexpr std::uint32_t watchdog_test_delay_milliseconds = 1000;
     ESP_LOGW(tag, "watchdog test: hanging until the watchdog resets the chip");
     while (true)
     {
-        delay(watchdog_test_delay_miliseconds);
+        delay(watchdog_test_delay_milliseconds);
     }
 #endif
 
@@ -566,9 +566,9 @@ void MementoApplication::run_portal()
 
     portal_routes.register_routes();
     log_heap("portal started");
-    status_led.breathe(portal_color, portal_breath_miliseconds);
+    status_led.breathe(portal_color, portal_breath_milliseconds);
 
-    const std::uint32_t session_start_miliseconds = millis();
+    const std::uint32_t session_start_milliseconds = millis();
     PortalExitReason exit_reason = PortalExitReason::None;
 
     while (exit_reason == PortalExitReason::None)
@@ -580,7 +580,7 @@ void MementoApplication::run_portal()
         }
 
         captive_portal.handle();
-        delay(portal_loop_delay_miliseconds);
+        delay(portal_loop_delay_milliseconds);
 
         // Any press ends the session; sampling it waits for a debounced release.
         ButtonAction button = ButtonAction::None;
@@ -591,7 +591,7 @@ void MementoApplication::run_portal()
 
         exit_reason = portal_exit_reason(
             millis(),
-            session_start_miliseconds,
+            session_start_milliseconds,
             captive_portal.last_request_milliseconds(),
             button,
             portal_routes.finish_request());
@@ -675,7 +675,7 @@ void MementoApplication::signal_battery_hold()
 {
     if (wake_reason == WakeReason::Button)
     {
-        status_led.fade_out(hold_color, hold_fade_miliseconds);
+        status_led.fade_out(hold_color, hold_fade_milliseconds);
     }
 }
 
@@ -695,7 +695,7 @@ void MementoApplication::show_problem()
     ESP_LOGI(tag, "showing problem %s on the panel", problem.c_str());
 
     // Blinks through the refresh, which takes about 30 s, until the frame sleeps.
-    status_led.blink(problem_color, problem_blink_miliseconds);
+    status_led.blink(problem_color, problem_blink_milliseconds);
     display.show_message(problem_lines(problem));
     recorded_problem.on_panel = problem;
 }
@@ -769,7 +769,7 @@ WifiCredentials MementoApplication::load_wifi_credentials()
             static_cast<void>(power_manager.feed_watchdog());
         }
 
-        if (!button_manager.wait_for_release(sleep_release_timeout_miliseconds))
+        if (!button_manager.wait_for_release(sleep_release_timeout_milliseconds))
         {
             button_wake = ButtonWake::TimerOnly;
         }

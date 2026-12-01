@@ -7,9 +7,9 @@ namespace
 
 using memento::battery_percent;
 
-std::uint8_t percent_of(std::uint32_t milivolt)
+std::uint8_t percent_of(std::uint32_t millivolt)
 {
-    const etl::optional<std::uint8_t> percent = battery_percent(milivolt);
+    const etl::optional<std::uint8_t> percent = battery_percent(millivolt);
     TEST_ASSERT_TRUE(percent.has_value());
     return percent.value();
 }
@@ -56,9 +56,9 @@ void test_battery_percent_never_falls_as_the_voltage_rises()
 {
     std::uint8_t previous = 0;
 
-    for (std::uint32_t milivolt = 3000; milivolt <= 4300; milivolt += 5)
+    for (std::uint32_t millivolt = 3000; millivolt <= 4300; millivolt += 5)
     {
-        const std::uint8_t percent = percent_of(milivolt);
+        const std::uint8_t percent = percent_of(millivolt);
         TEST_ASSERT_TRUE(percent >= previous);
         previous = percent;
     }

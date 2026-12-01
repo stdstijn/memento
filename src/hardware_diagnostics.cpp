@@ -22,7 +22,7 @@ constexpr char tag[] = "POC";
 constexpr unsigned long serial_baud = 115200;
 
 constexpr std::uint32_t diagnostic_interval_seconds = 60;
-constexpr std::uint32_t diagnostic_watchdog_timeout_miliseconds = 120000;
+constexpr std::uint32_t diagnostic_watchdog_timeout_milliseconds = 120000;
 
 Inkplate inkplate;
 
@@ -96,7 +96,7 @@ void log_sd_root()
 void show_pattern_under_watchdog()
 {
     // A panel refresh takes about 30 s; the watchdog catches a refresh that never returns.
-    if (!power_manager.arm_watchdog(diagnostic_watchdog_timeout_miliseconds))
+    if (!power_manager.arm_watchdog(diagnostic_watchdog_timeout_milliseconds))
     {
         ESP_LOGW(tag, "display refresh without dedicated task watchdog");
         display.show_diagnostic_pattern();

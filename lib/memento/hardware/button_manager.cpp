@@ -11,9 +11,9 @@ namespace
 
 constexpr char tag[] = "Button";
 
-constexpr std::uint32_t debounce_miliseconds = 50;
-constexpr std::uint32_t long_press_threshold_miliseconds = 2500;
-constexpr std::uint32_t sample_interval_miliseconds = 10;
+constexpr std::uint32_t debounce_milliseconds = 50;
+constexpr std::uint32_t long_press_threshold_milliseconds = 2500;
+constexpr std::uint32_t sample_interval_milliseconds = 10;
 
 } // namespace
 
@@ -38,52 +38,52 @@ std::uint32_t ButtonManager::sample_press_duration()
         return 0;
     }
 
-    const std::uint32_t press_start_miliseconds = millis();
-    const etl::optional<std::uint32_t> release_start_miliseconds =
-        wait_for_debounced_release(press_start_miliseconds, long_press_threshold_miliseconds);
+    const std::uint32_t press_start_milliseconds = millis();
+    const etl::optional<std::uint32_t> release_start_milliseconds =
+        wait_for_debounced_release(press_start_milliseconds, long_press_threshold_milliseconds);
 
-    if (!release_start_miliseconds)
+    if (!release_start_milliseconds)
     {
-        return long_press_threshold_miliseconds;
+        return long_press_threshold_milliseconds;
     }
 
-    return *release_start_miliseconds - press_start_miliseconds;
+    return *release_start_milliseconds - press_start_milliseconds;
 }
 
-bool ButtonManager::wait_for_release(std::uint32_t timeout_miliseconds)
+bool ButtonManager::wait_for_release(std::uint32_t timeout_milliseconds)
 {
-    return wait_for_debounced_release(millis(), timeout_miliseconds).has_value();
+    return wait_for_debounced_release(millis(), timeout_milliseconds).has_value();
 }
 
-ButtonAction ButtonManager::classify_press(std::uint32_t duration_miliseconds) const
+ButtonAction ButtonManager::classify_press(std::uint32_t duration_milliseconds) const
 {
     ButtonAction action = ButtonAction::Short;
 
-    if (duration_miliseconds >= long_press_threshold_miliseconds)
+    if (duration_milliseconds >= long_press_threshold_milliseconds)
     {
         action = ButtonAction::Long;
     }
 
-    ESP_LOGI(tag, "pressed %u ms -> %s", duration_miliseconds, action.c_str());
+    ESP_LOGI(tag, "pressed %u ms -> %s", duration_milliseconds, action.c_str());
 
     return action;
 }
 
 etl::optional<std::uint32_t> ButtonManager::wait_for_debounced_release(
-    std::uint32_t start_miliseconds,
-    std::uint32_t timeout_miliseconds) const
+    std::uint32_t start_milliseconds,
+    std::uint32_t timeout_milliseconds) const
 {
-    std::uint32_t release_start_miliseconds = 0;
+    std::uint32_t release_start_milliseconds = 0;
 
     bool release_pending = false;
 
     while (true)
     {
-        const std::uint32_t now_miliseconds = millis();
+        const std::uint32_t now_milliseconds = millis();
 
         if (is_pressed())
         {
-            if (now_miliseconds - start_miliseconds >= timeout_miliseconds)
+            if (now_milliseconds - start_milliseconds >= timeout_milliseconds)
             {
                 return etl::nullopt;
             }
@@ -94,17 +94,17 @@ etl::optional<std::uint32_t> ButtonManager::wait_for_debounced_release(
         else if (!release_pending)
         {
             // Start timing a possible release.
-            release_start_miliseconds = now_miliseconds;
+            release_start_milliseconds = now_milliseconds;
 
             release_pending = true;
         }
-        else if (now_miliseconds - release_start_miliseconds >= debounce_miliseconds)
+        else if (now_milliseconds - release_start_milliseconds >= debounce_milliseconds)
         {
             // The release stayed stable long enough to count.
-            return release_start_miliseconds;
+            return release_start_milliseconds;
         }
 
-        delay(sample_interval_miliseconds);
+        delay(sample_interval_milliseconds);
     }
 }
 

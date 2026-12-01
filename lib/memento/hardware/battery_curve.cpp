@@ -10,7 +10,7 @@ namespace
 
 struct DischargePoint
 {
-    std::uint32_t milivolt;
+    std::uint32_t millivolt;
     std::uint8_t percent;
 };
 
@@ -38,7 +38,7 @@ constexpr bool rises_strictly()
     for (std::size_t index = 1; index < discharge_curve.size(); ++index)
     {
         const bool voltage_rises =
-            discharge_curve[index].milivolt > discharge_curve[index - 1].milivolt;
+            discharge_curve[index].millivolt > discharge_curve[index - 1].millivolt;
         const bool percent_rises =
             discharge_curve[index].percent > discharge_curve[index - 1].percent;
 
@@ -53,35 +53,35 @@ constexpr bool rises_strictly()
 static_assert(rises_strictly(), "discharge_curve must rise strictly in voltage and percent");
 
 // A cell's protection cuts off well above this, so a lower reading is not a battery.
-constexpr std::uint32_t lowest_battery_milivolt = 2500;
+constexpr std::uint32_t lowest_battery_millivolt = 2500;
 
-std::uint8_t interpolate(DischargePoint low, DischargePoint high, std::uint32_t milivolt)
+std::uint8_t interpolate(DischargePoint low, DischargePoint high, std::uint32_t millivolt)
 {
-    const std::uint32_t span_milivolt = high.milivolt - low.milivolt;
+    const std::uint32_t span_millivolt = high.millivolt - low.millivolt;
     const std::uint32_t span_percent = high.percent - low.percent;
 
     return static_cast<std::uint8_t>(
-        low.percent + (milivolt - low.milivolt) * span_percent / span_milivolt);
+        low.percent + (millivolt - low.millivolt) * span_percent / span_millivolt);
 }
 
 } // namespace
 
-etl::optional<std::uint8_t> battery_percent(std::uint32_t milivolt)
+etl::optional<std::uint8_t> battery_percent(std::uint32_t millivolt)
 {
-    if (milivolt < lowest_battery_milivolt)
+    if (millivolt < lowest_battery_millivolt)
     {
         return etl::nullopt;
     }
-    if (milivolt <= discharge_curve.front().milivolt)
+    if (millivolt <= discharge_curve.front().millivolt)
     {
         return discharge_curve.front().percent;
     }
 
     for (std::size_t index = 1; index < discharge_curve.size(); ++index)
     {
-        if (milivolt < discharge_curve[index].milivolt)
+        if (millivolt < discharge_curve[index].millivolt)
         {
-            return interpolate(discharge_curve[index - 1], discharge_curve[index], milivolt);
+            return interpolate(discharge_curve[index - 1], discharge_curve[index], millivolt);
         }
     }
 

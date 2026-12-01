@@ -52,7 +52,9 @@ void add_if_image(FsFile& entry, ImageCollection& collection, Skipped& skipped)
         {
             skipped.first_ignored = name;
         }
+
         ++skipped.ignored;
+
         return;
     }
 

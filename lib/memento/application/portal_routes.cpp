@@ -614,8 +614,8 @@ void PortalRoutes::serve_status()
 
     // Read once so the two values agree. Wi-Fi is on, so this reads a little lower than the cycle's
     // reading, which decides the hold.
-    const std::uint32_t battery_milivolt = battery_monitor.read_voltage_mv();
-    const etl::optional<std::uint8_t> percent = battery_percent(battery_milivolt);
+    const std::uint32_t battery_millivolt = battery_monitor.read_voltage_mv();
+    const etl::optional<std::uint8_t> percent = battery_percent(battery_millivolt);
 
     // The page shows the percentage; Details keeps the voltage for calibration.
     char battery_percent_text[battery_percent_text_capacity] = "null";
@@ -653,7 +653,7 @@ void PortalRoutes::serve_status()
         static_cast<unsigned>(state.interval_seconds),
         quiet_text,
         rtc_epoch_text,
-        static_cast<unsigned>(battery_milivolt),
+        static_cast<unsigned>(battery_millivolt),
         battery_percent_text,
         battery_hold_text,
         free_bytes_text,

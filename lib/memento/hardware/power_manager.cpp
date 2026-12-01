@@ -103,10 +103,10 @@ bool PowerManager::configure_wake_sources(std::uint32_t interval_seconds, Button
     return true;
 }
 
-bool PowerManager::arm_watchdog(std::uint32_t timeout_miliseconds)
+bool PowerManager::arm_watchdog(std::uint32_t timeout_milliseconds)
 {
     esp_task_wdt_config_t config = {};
-    config.timeout_ms = timeout_miliseconds;
+    config.timeout_ms = timeout_milliseconds;
     config.idle_core_mask = watchdog_idle_core_mask;
     config.trigger_panic = true;
 
@@ -125,7 +125,7 @@ bool PowerManager::arm_watchdog(std::uint32_t timeout_miliseconds)
         return false;
     }
 
-    ESP_LOGI(tag, "task watchdog armed for %u s", timeout_miliseconds / milliseconds_per_second);
+    ESP_LOGI(tag, "task watchdog armed for %u s", timeout_milliseconds / milliseconds_per_second);
 
     return true;
 }
@@ -142,7 +142,7 @@ bool PowerManager::feed_watchdog()
     return true;
 }
 
-bool PowerManager::arm_restart_backstop(std::uint32_t timeout_miliseconds)
+bool PowerManager::arm_restart_backstop(std::uint32_t timeout_milliseconds)
 {
     esp_timer_create_args_t timer_arguments{};
     timer_arguments.callback = &restart_from_backstop;
@@ -159,7 +159,7 @@ bool PowerManager::arm_restart_backstop(std::uint32_t timeout_miliseconds)
     }
 
     const std::uint64_t microseconds =
-        static_cast<std::uint64_t>(timeout_miliseconds) * microseconds_per_millisecond;
+        static_cast<std::uint64_t>(timeout_milliseconds) * microseconds_per_millisecond;
 
     const esp_err_t start_result = esp_timer_start_once(timer, microseconds);
     if (start_result != ESP_OK)
@@ -169,7 +169,10 @@ bool PowerManager::arm_restart_backstop(std::uint32_t timeout_miliseconds)
         return false;
     }
 
-    ESP_LOGI(tag, "restart backstop armed for %u s", timeout_miliseconds / milliseconds_per_second);
+    ESP_LOGI(
+        tag,
+        "restart backstop armed for %u s",
+        timeout_milliseconds / milliseconds_per_second);
 
     return true;
 }

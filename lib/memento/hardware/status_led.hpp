@@ -31,9 +31,9 @@ public:
     [[nodiscard]] bool initialize();
 
     void show(LedColor color);
-    void fade_out(LedColor color, std::uint32_t fade_miliseconds);
-    void breathe(LedColor color, std::uint32_t period_miliseconds);
-    void blink(LedColor color, std::uint32_t period_miliseconds);
+    void fade_out(LedColor color, std::uint32_t fade_milliseconds);
+    void breathe(LedColor color, std::uint32_t period_milliseconds);
+    void blink(LedColor color, std::uint32_t period_milliseconds);
 
     // Darkens the LED and releases its pins, so it draws nothing in deep sleep. The ESP32 cannot
     // stop a running fade, so this first waits until LEDC reports its end.
@@ -50,17 +50,17 @@ private:
     static void on_half_period(void* argument);
     static void on_fade_end(void* argument);
 
-    void start_repeat(Repeat repeat, LedColor color, std::uint32_t period_miliseconds);
+    void start_repeat(Repeat repeat, LedColor color, std::uint32_t period_milliseconds);
     void stop_repeat();
     void write(LedColor color);
-    void fade(LedColor from, LedColor to, std::uint32_t fade_miliseconds);
+    void fade(LedColor from, LedColor to, std::uint32_t fade_milliseconds);
     void wait_for_fade();
 
     esp_timer_handle_t timer;
     bool initialized;
     Repeat repeat;
     LedColor repeat_color;
-    std::uint32_t half_period_miliseconds;
+    std::uint32_t half_period_milliseconds;
     bool lit;
     // Channels whose fade has not reported its end yet.
     std::atomic<std::uint32_t> running_fades;
