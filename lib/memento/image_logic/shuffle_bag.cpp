@@ -6,26 +6,6 @@
 namespace memento
 {
 
-namespace
-{
-
-[[nodiscard]] std::size_t count_unshown(const ShownImages& shown, std::size_t image_count)
-{
-    std::size_t unshown = 0;
-
-    for (std::size_t index = 0; index < image_count; ++index)
-    {
-        if (!shown.test(index))
-        {
-            ++unshown;
-        }
-    }
-
-    return unshown;
-}
-
-} // namespace
-
 etl::optional<std::size_t> draw_from_shuffle_bag(
     ShownImages& shown,
     std::size_t image_count,
@@ -45,7 +25,8 @@ etl::optional<std::size_t> draw_from_shuffle_bag(
         shown.reset(index);
     }
 
-    std::size_t unshown = count_unshown(shown, image_count);
+    // The bits past the end are cleared, so every set bit belongs to an existing image.
+    std::size_t unshown = image_count - shown.count();
 
     etl::optional<std::size_t> excluded_index;
 
