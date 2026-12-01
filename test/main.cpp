@@ -10,7 +10,8 @@ namespace
 
 constexpr std::size_t etl_error_message_size = 160;
 
-// A failed ETL check (overflow, bad index) would otherwise pass silently; it fails the running test.
+// A failed ETL check (overflow, bad index) would otherwise pass silently; it fails the running
+// test.
 void fail_on_etl_error(const etl::exception& error)
 {
     static char message[etl_error_message_size];

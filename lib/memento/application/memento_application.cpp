@@ -740,7 +740,8 @@ WifiCredentials MementoApplication::load_wifi_credentials()
         ESP_LOGI(tag, "button held; waiting for release before sleep");
 
         // What is left of the cycle's time may be shorter than the wait, and a trip there would
-        // reset the chip instead of sleeping. A failed feed logs itself; the wait is bounded anyway.
+        // reset the chip instead of sleeping. A failed feed logs itself; the wait is bounded
+        // anyway.
         if (cycle_watchdog_armed)
         {
             static_cast<void>(power_manager.feed_watchdog());

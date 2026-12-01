@@ -107,9 +107,8 @@ bool StateStore::save(const FrameState& state)
     // Saved progress that could not be read may still be intact, and a write built on the defaults
     // would replace it. A missing or corrupt slot is not this case: there is nothing to keep.
     const bool no_valid_slot = !slot_a && !slot_b;
-    const bool slot_unreadable =
-        (!slot_a && slot_a.error() == SlotError::Unreadable) ||
-        (!slot_b && slot_b.error() == SlotError::Unreadable);
+    const bool slot_unreadable = (!slot_a && slot_a.error() == SlotError::Unreadable) ||
+                                 (!slot_b && slot_b.error() == SlotError::Unreadable);
 
     if (no_valid_slot && slot_unreadable)
     {

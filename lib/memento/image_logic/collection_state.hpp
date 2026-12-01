@@ -26,8 +26,9 @@ namespace memento
 // collection is full.
 [[nodiscard]] bool add_image(FrameState& state, ImageCollection& collection, etl::string_view id);
 
-// Removes a photo and keeps `state` consistent: its shuffle bit goes, the current or picked photo is
-// cleared when it was this one, and the fingerprint follows. False when it is not in the collection.
+// Removes a photo and keeps `state` consistent: its shuffle bit goes, the current or picked photo
+// is cleared when it was this one, and the fingerprint follows. False when it is not in the
+// collection.
 [[nodiscard]] bool delete_image(
     FrameState& state,
     ImageCollection& collection,
