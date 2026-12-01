@@ -219,16 +219,18 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
     return state;
 }
 
-// The characters before the terminator; a stored id is used in paths and the portal's JSON.
-[[nodiscard]] bool holds_only_id_characters(const StoredImageId& id)
+// The characters before the terminator; a stored id is used in paths and the portal's JSON, and
+// a stored rule in the portal's JSON and the TZ variable.
+template <typename StoredText, typename IsAllowed>
+[[nodiscard]] bool holds_only(const StoredText& text, IsAllowed is_allowed)
 {
-    for (const char character : id)
+    for (const char character : text)
     {
         if (character == '\0')
         {
             return true;
         }
-        if (!is_image_id_character(character))
+        if (!is_allowed(character))
         {
             return false;
         }
@@ -259,11 +261,13 @@ constexpr std::size_t checksum_offset = encoded_state_size - sizeof(StoredState:
                                       record.next_image_id.back() == '\0' &&
                                       record.time_zone_rule.back() == '\0';
 
-    const bool ids_are_ids = holds_only_id_characters(record.current_image_id) &&
-                             holds_only_id_characters(record.next_image_id);
+    const bool ids_are_ids = holds_only(record.current_image_id, is_image_id_character) &&
+                             holds_only(record.next_image_id, is_image_id_character);
+
+    const bool rule_is_a_rule = holds_only(record.time_zone_rule, is_time_zone_rule_character);
 
     return reserved_are_zero && flag_is_boolean && quiet_hours_are_hours && texts_are_terminated &&
-           ids_are_ids;
+           ids_are_ids && rule_is_a_rule;
 }
 
 } // namespace

@@ -317,6 +317,16 @@ void test_state_codec_rejects_invalid_records()
     unterminated_time_zone_rule[235] = 'x';
     rewrite_checksum(unterminated_time_zone_rule);
     TEST_ASSERT_TRUE(has_decode_error(unterminated_time_zone_rule, "InvalidField"));
+
+    auto quote_in_time_zone_rule = valid;
+    quote_in_time_zone_rule[188] = '"';
+    rewrite_checksum(quote_in_time_zone_rule);
+    TEST_ASSERT_TRUE(has_decode_error(quote_in_time_zone_rule, "InvalidField"));
+
+    auto space_in_time_zone_rule = valid;
+    space_in_time_zone_rule[188] = ' ';
+    rewrite_checksum(space_in_time_zone_rule);
+    TEST_ASSERT_TRUE(has_decode_error(space_in_time_zone_rule, "InvalidField"));
 }
 
 void test_state_codec_accepts_nonzero_padding_before_final_nul()

@@ -13,7 +13,6 @@ constexpr char separator = ' ';
 constexpr std::size_t max_hour_digits = 2;
 constexpr std::uint8_t hours_per_day = 24;
 constexpr std::uint8_t decimal_base = 10;
-constexpr etl::string_view rule_punctuation = "+-:,./<>";
 
 etl::optional<std::uint8_t> parse_hour(etl::string_view text)
 {
@@ -39,16 +38,6 @@ etl::optional<std::uint8_t> parse_hour(etl::string_view text)
     }
 
     return hour;
-}
-
-bool is_rule_character(char character)
-{
-    const bool is_letter =
-        (character >= 'A' && character <= 'Z') || (character >= 'a' && character <= 'z');
-    const bool is_digit = character >= '0' && character <= '9';
-    const bool is_punctuation = rule_punctuation.find(character) != etl::string_view::npos;
-
-    return is_letter || is_digit || is_punctuation;
 }
 
 // Splits off the text before the first separator; the rest follows it.
@@ -96,7 +85,7 @@ etl::optional<QuietSetting> parse_quiet_setting(etl::string_view text)
 
     const etl::string_view rule = text;
     if (rule.empty() || rule.size() > max_time_zone_rule_length ||
-        !etl::all_of(rule.begin(), rule.end(), is_rule_character))
+        !etl::ranges::all_of(rule, is_time_zone_rule_character))
     {
         return etl::nullopt;
     }

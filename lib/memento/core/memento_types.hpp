@@ -28,6 +28,19 @@ inline constexpr std::size_t max_time_zone_rule_length = 47;
 
 using TimeZoneRule = etl::string<max_time_zone_rule_length>;
 
+// Letters, digits and the rule's punctuation, so a rule is safe in JSON and in the TZ variable.
+[[nodiscard]] constexpr bool is_time_zone_rule_character(char character)
+{
+    constexpr etl::string_view punctuation = "+-:,./<>";
+
+    const bool is_letter =
+        (character >= 'A' && character <= 'Z') || (character >= 'a' && character <= 'z');
+    const bool is_digit = character >= '0' && character <= '9';
+    const bool is_punctuation = punctuation.find(character) != etl::string_view::npos;
+
+    return is_letter || is_digit || is_punctuation;
+}
+
 using ShownImages = etl::bitset<max_images>;
 
 struct FrameState
