@@ -20,11 +20,6 @@ constexpr char memento_directory[] = "/memento";
 constexpr char slot_a_path[] = "/memento/state_a.bin";
 constexpr char slot_b_path[] = "/memento/state_b.bin";
 
-FrameState default_state()
-{
-    return {};
-}
-
 } // namespace
 
 StateStore::StateStore(SDCardManager& sd_card_manager)
@@ -37,7 +32,7 @@ FrameState StateStore::load()
     if (!sd_card_manager.is_initialized())
     {
         ESP_LOGE(tag, "cannot load state: SD card unavailable");
-        return default_state();
+        return FrameState{};
     }
 
     const SlotResult slot_a = read_slot(Slot::A);
@@ -90,7 +85,7 @@ FrameState StateStore::load()
         ESP_LOGW(tag, "no valid state found, using defaults");
     }
 
-    return default_state();
+    return FrameState{};
 }
 
 bool StateStore::save(const FrameState& state)
