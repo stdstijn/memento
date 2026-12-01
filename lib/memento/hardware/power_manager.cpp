@@ -64,7 +64,7 @@ WakeReason PowerManager::get_wake_reason() const
     }
 }
 
-bool PowerManager::configure_wake_sources(std::uint32_t interval_seconds, bool button_released)
+bool PowerManager::configure_wake_sources(std::uint32_t interval_seconds, ButtonWake button_wake)
 {
     if (interval_seconds == 0)
     {
@@ -82,7 +82,7 @@ bool PowerManager::configure_wake_sources(std::uint32_t interval_seconds, bool b
         return false;
     }
 
-    if (button_released)
+    if (button_wake == ButtonWake::Armed)
     {
         const esp_err_t button_result = esp_sleep_enable_ext0_wakeup(wake_button_pin, 0);
         if (button_result != ESP_OK)

@@ -7,6 +7,14 @@
 namespace memento
 {
 
+// Whether the active-low wake button is armed for the coming sleep; it is not while the button is
+// still held, which would wake the frame at once.
+enum class ButtonWake : std::uint8_t
+{
+    Armed,
+    TimerOnly,
+};
+
 class PowerManager
 {
 public:
@@ -15,8 +23,10 @@ public:
     // Reads the cause before configuring the next sleep
     WakeReason get_wake_reason() const;
 
-    // Arm a relative timer and, when released, the active-low wake button
-    [[nodiscard]] bool configure_wake_sources(std::uint32_t interval_seconds, bool button_released);
+    // Arm a relative timer and, when `button_wake` is Armed, the active-low wake button
+    [[nodiscard]] bool configure_wake_sources(
+        std::uint32_t interval_seconds,
+        ButtonWake button_wake);
 
     // Enables the hardware watchdog with timeout
     [[nodiscard]] bool arm_watchdog(std::uint32_t timeout_miliseconds);

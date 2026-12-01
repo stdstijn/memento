@@ -734,7 +734,7 @@ WifiCredentials MementoApplication::load_wifi_credentials()
     status_led.turn_off();
     sd_card_manager.sleep();
 
-    bool button_released = true;
+    ButtonWake button_wake = ButtonWake::Armed;
     if (button_manager.is_pressed())
     {
         ESP_LOGI(tag, "button held; waiting for release before sleep");
@@ -747,10 +747,13 @@ WifiCredentials MementoApplication::load_wifi_credentials()
             static_cast<void>(power_manager.feed_watchdog());
         }
 
-        button_released = button_manager.wait_for_release(sleep_release_timeout_miliseconds);
+        if (!button_manager.wait_for_release(sleep_release_timeout_miliseconds))
+        {
+            button_wake = ButtonWake::TimerOnly;
+        }
     }
 
-    bool configured = power_manager.configure_wake_sources(interval_seconds, button_released);
+    bool configured = power_manager.configure_wake_sources(interval_seconds, button_wake);
 
     // A failed timer returns before the button is set, which would leave nothing to wake the frame.
     if (!configured)
@@ -761,8 +764,7 @@ WifiCredentials MementoApplication::load_wifi_credentials()
             interval_seconds,
             default_interval_seconds);
 
-        configured =
-            power_manager.configure_wake_sources(default_interval_seconds, button_released);
+        configured = power_manager.configure_wake_sources(default_interval_seconds, button_wake);
     }
 
     if (!configured)

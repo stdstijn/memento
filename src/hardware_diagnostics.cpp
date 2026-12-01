@@ -110,9 +110,13 @@ void show_pattern_under_watchdog()
 {
     sd_card_manager.sleep();
 
-    const bool button_released = !button_manager.is_pressed();
+    memento::ButtonWake button_wake = memento::ButtonWake::Armed;
+    if (button_manager.is_pressed())
+    {
+        button_wake = memento::ButtonWake::TimerOnly;
+    }
 
-    if (!power_manager.configure_wake_sources(diagnostic_interval_seconds, button_released))
+    if (!power_manager.configure_wake_sources(diagnostic_interval_seconds, button_wake))
     {
         ESP_LOGE(tag, "wake configuration failed; entering sleep with available sources");
     }
