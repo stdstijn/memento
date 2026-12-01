@@ -252,6 +252,7 @@ void StatusLed::wait_for_fade()
             running_fades = 0;
             return;
         }
+
         delay(fade_poll_milliseconds);
     }
 }

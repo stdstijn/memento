@@ -69,11 +69,41 @@ struct EmbeddedFile
 };
 
 constexpr etl::array embedded_files{
-    EmbeddedFile{"/", "text/html", portal_html_start, portal_html_end, "page"},
-    EmbeddedFile{"/portal.css", "text/css", portal_css_start, portal_css_end, "stylesheet"},
-    EmbeddedFile{"/portal.js", "text/javascript", portal_js_start, portal_js_end, "script"},
-    EmbeddedFile{"/convert.js", "text/javascript", convert_js_start, convert_js_end, "converter"},
-    EmbeddedFile{"/editor.js", "text/javascript", editor_js_start, editor_js_end, "editor"},
+    EmbeddedFile{
+        "/",
+        "text/html",
+        portal_html_start,
+        portal_html_end,
+        "page",
+    },
+    EmbeddedFile{
+        "/portal.css",
+        "text/css",
+        portal_css_start,
+        portal_css_end,
+        "stylesheet",
+    },
+    EmbeddedFile{
+        "/portal.js",
+        "text/javascript",
+        portal_js_start,
+        portal_js_end,
+        "script",
+    },
+    EmbeddedFile{
+        "/convert.js",
+        "text/javascript",
+        convert_js_start,
+        convert_js_end,
+        "converter",
+    },
+    EmbeddedFile{
+        "/editor.js",
+        "text/javascript",
+        editor_js_start,
+        editor_js_end,
+        "editor",
+    },
     EmbeddedFile{"/local_time.js",
         "text/javascript",
         local_time_js_start,

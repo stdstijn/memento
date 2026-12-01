@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdlib>
 #include <ctime>
+#include <limits>
 
 namespace memento
 {
@@ -602,6 +603,7 @@ void MementoApplication::run_portal()
     {
         ESP_LOGI(tag, "portal exit: %s", exit_reason.c_str());
     }
+
     status_led.show(led_dark);
 
     captive_portal.stop();
@@ -745,9 +747,11 @@ WifiCredentials MementoApplication::load_wifi_credentials()
 {
 #ifdef MEMENTO_CYCLE_TEST_INTERVAL_SECONDS
     // Test-only build: a short timer wake makes timer-driven cycles observable.
-    static_assert(MEMENTO_CYCLE_TEST_INTERVAL_SECONDS > 0, "Cycle test interval must be positive");
     static_assert(
-        MEMENTO_CYCLE_TEST_INTERVAL_SECONDS <= UINT32_MAX,
+        MEMENTO_CYCLE_TEST_INTERVAL_SECONDS > std::numeric_limits<std::uint32_t>::lowest(),
+        "Cycle test interval must be positive");
+    static_assert(
+        MEMENTO_CYCLE_TEST_INTERVAL_SECONDS <= std::numeric_limits<std::uint32_t>::max(),
         "Cycle test interval must fit uint32_t");
     interval_seconds = MEMENTO_CYCLE_TEST_INTERVAL_SECONDS;
     ESP_LOGW(tag, "validation-only sleep interval override: %u s", interval_seconds);
