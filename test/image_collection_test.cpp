@@ -26,14 +26,12 @@ void test_collection_supports_lookup_removal_and_capacity()
     memento::ImageCollection collection;
 
     TEST_ASSERT_EQUAL_UINT32(0, collection.count());
-    TEST_ASSERT_NULL(collection.get("missing"));
     TEST_ASSERT_FALSE(collection.index_of("missing").has_value());
 
-    TEST_ASSERT_TRUE(collection.add(make_entry("first")));
-    TEST_ASSERT_TRUE(collection.add(make_entry("second")));
+    TEST_ASSERT_TRUE(collection.insert_sorted(make_entry("first")));
+    TEST_ASSERT_TRUE(collection.insert_sorted(make_entry("second")));
     TEST_ASSERT_EQUAL_UINT32(2, collection.count());
     TEST_ASSERT_TRUE(collection.contains("first"));
-    TEST_ASSERT_NOT_NULL(collection.get("second"));
     TEST_ASSERT_EQUAL_UINT32(1, *collection.index_of("second"));
 
     const auto removed_index = collection.remove("first");
@@ -46,12 +44,12 @@ void test_collection_supports_lookup_removal_and_capacity()
     for (std::size_t index = collection.count(); index < memento::max_images; ++index)
     {
         const std::string id = "image_" + std::to_string(index);
-        TEST_ASSERT_TRUE(collection.add(make_entry(id)));
+        TEST_ASSERT_TRUE(collection.insert_sorted(make_entry(id)));
     }
 
     TEST_ASSERT_TRUE(collection.full());
     TEST_ASSERT_EQUAL_UINT32(memento::max_images, collection.count());
-    TEST_ASSERT_FALSE(collection.add(make_entry("overflow")));
+    TEST_ASSERT_FALSE(collection.insert_sorted(make_entry("overflow")));
 }
 
 void test_collection_sorted_insert_orders_ids_and_skips_duplicates()

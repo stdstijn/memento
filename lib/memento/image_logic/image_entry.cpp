@@ -144,9 +144,4 @@ ImagePath caption_temp_path(etl::string_view id)
     return make_path(caption_directory, id, upload_temp_extension);
 }
 
-etl::optional<ImageId> image_id_from_thumbnail_file_name(etl::string_view file_name)
-{
-    return image_id_from_file_name(file_name, thumbnail_extension);
-}
-
 } // namespace memento

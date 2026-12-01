@@ -6,10 +6,6 @@
 namespace memento
 {
 
-ImageCollection::ImageCollection()
-{
-}
-
 void ImageCollection::clear()
 {
     entries.clear();
@@ -27,17 +23,6 @@ std::uint32_t ImageCollection::fingerprint() const
     }
 
     return crc.value();
-}
-
-bool ImageCollection::add(const ImageEntry& entry)
-{
-    if (entries.full())
-    {
-        return false;
-    }
-
-    entries.push_back(entry);
-    return true;
 }
 
 bool ImageCollection::insert_sorted(const ImageEntry& entry)
@@ -82,18 +67,6 @@ etl::optional<std::size_t> ImageCollection::remove(etl::string_view id)
     }
 
     return index;
-}
-
-const ImageEntry* ImageCollection::get(etl::string_view id) const
-{
-    const etl::optional<std::size_t> index = index_of(id);
-
-    if (!index)
-    {
-        return nullptr;
-    }
-
-    return &entries[*index];
 }
 
 etl::optional<std::size_t> ImageCollection::index_of(etl::string_view id) const

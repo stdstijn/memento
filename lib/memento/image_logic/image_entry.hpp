@@ -53,7 +53,4 @@ struct ImageEntry
 // A caption is written here first and renamed to its path once it is complete.
 [[nodiscard]] ImagePath caption_temp_path(etl::string_view id);
 
-// Returns the id of a thumbnail file name ("<id>.jpg"), or nullopt for any other name.
-[[nodiscard]] etl::optional<ImageId> image_id_from_thumbnail_file_name(etl::string_view file_name);
-
 } // namespace memento

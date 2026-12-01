@@ -16,7 +16,7 @@ void fill(memento::ImageCollection& collection, std::initializer_list<const char
     {
         memento::ImageEntry entry;
         entry.id = id;
-        TEST_ASSERT_TRUE(collection.add(entry));
+        TEST_ASSERT_TRUE(collection.insert_sorted(entry));
     }
 }
 
@@ -31,7 +31,7 @@ void test_collection_fingerprint_follows_ordered_ids()
     fill(collection, {"first", "second"});
     TEST_ASSERT_EQUAL_HEX32(original, collection.fingerprint());
 
-    fill(collection, {"second", "first"});
+    fill(collection, {"first", "third"});
     TEST_ASSERT_NOT_EQUAL(original, collection.fingerprint());
 
     fill(collection, {"first"});
