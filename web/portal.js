@@ -658,7 +658,10 @@ async function toggleNext() {
         nextId = null;
         showToast('Back to the shuffle');
     }
-    frameStatus.next = nextId;
+    // Without a status the page never loaded one, but the pick itself still went through.
+    if (frameStatus) {
+        frameStatus.next = nextId;
+    }
     markNext();
 }
 
