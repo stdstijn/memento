@@ -254,7 +254,8 @@ void ThumbnailStore::remove_temp_file()
 
     if (!sd_card_manager.get_filesystem().remove(temp_path.c_str()))
     {
-        // Harmless: a temp file is never served and is overwritten by the next upload of this id.
+        // Harmless: a temp file is never served. A later upload of this id overwrites it; the page
+        // uploads each picture once, so without a manual retry it stays until the photo is deleted.
         ESP_LOGW(tag, "cannot remove %s", temp_path.c_str());
         return;
     }

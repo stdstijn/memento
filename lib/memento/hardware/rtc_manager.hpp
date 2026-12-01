@@ -7,6 +7,8 @@ class Inkplate;
 namespace memento
 {
 
+// Needs `Inkplate::begin()` first: the I2C mutex the reads take is created there. The epoch is UTC
+// only while the TZ variable is unset, because the library converts with `localtime` and `mktime`.
 class RTCManager
 {
 public:

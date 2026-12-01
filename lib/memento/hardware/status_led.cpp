@@ -20,8 +20,10 @@ constexpr std::uint64_t microseconds_per_millisecond = 1000;
 // A breath's fade ends this long before the timer starts the next one, so the pin is free again.
 constexpr std::uint32_t fade_margin_milliseconds = 100;
 
-// esp_timer_stop does not wait for a callback already running on the other core; one takes far
-// less than this.
+// esp_timer_stop does not wait for a callback already running on the other core. A breathe callback
+// can block for a few milliseconds (ledcFadeWithInterruptArg waits for the start duty to latch), so
+// this is only a short pause; wait_for_fade covers a callback still running, because the fade
+// count is raised before that call.
 constexpr std::uint32_t callback_settle_milliseconds = 2;
 
 // Bounds the wait for fades to end, in case an end is never reported; no effect fades longer.

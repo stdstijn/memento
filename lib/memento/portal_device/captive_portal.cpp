@@ -228,8 +228,9 @@ void CaptivePortal::stop()
     server.stop();
     dns_server.stop();
 
-    // The result is not checked: arduino-esp32 2.0.17 compares a bool with ESP_OK here, so it
-    // reports false even when the AP was turned off. WIFI_OFF below confirms the outcome.
+    // The result is not checked: WIFI_OFF below confirms the outcome, which is what matters. (In
+    // arduino-esp32 2.0.17 this call compared a bool with ESP_OK and reported false even when the
+    // AP was off; 3.x clears and ends the AP and can wait up to a second for it.)
     WiFi.softAPdisconnect(true);
 
     if (!WiFi.mode(WIFI_OFF))

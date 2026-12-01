@@ -9,6 +9,7 @@ class Inkplate;
 namespace memento
 {
 
+// Needs `Inkplate::begin()` first: the I2C expander that switches the divider is set up there.
 class BatteryMonitor
 {
 public:

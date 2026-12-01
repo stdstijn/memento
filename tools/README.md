@@ -37,6 +37,11 @@ display image pixel for pixel as a palette PNG) in its photo sheet; the frame wo
 The id is the file name, lowercased, keeping only `a-z` and `0-9` (`IMG_1234.jpg` becomes
 `img1234`); an id longer than 16 characters or two photos with the same id are refused.
 
+Photos added through the portal get their upload time, in base 36, as an id (eight characters), and
+the page reads such an id back as the "Added" date. A name of exactly eight characters that falls
+in that range, such as `mountain`, shows a false "Added" date in the photo sheet. It is only a
+label; a different length (`mountains`, `mountain01`) avoids it.
+
 Test images for checking the panel:
 
 ```sh

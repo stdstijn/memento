@@ -282,6 +282,8 @@ void MementoApplication::setup()
         }
     }
 
+    // Armed after the LED and button setup and the press sample, whose waits are all bounded (about
+    // 13 s at most), so the cycle gets nearly its whole budget.
     cycle_watchdog_armed = power_manager.arm_watchdog(cycle_watchdog_timeout_milliseconds);
 
     if (!cycle_watchdog_armed)
