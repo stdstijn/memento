@@ -38,17 +38,24 @@ FrameState StateStore::load()
     const SlotResult slot_a = read_slot(Slot::A);
     const SlotResult slot_b = read_slot(Slot::B);
 
-    if (slot_a && slot_b)
+    const etl::optional<Slot> newest = newest_slot(slot_a, slot_b);
+
+    if (!newest)
     {
-        if (sequence_is_newer(slot_a->sequence_number, slot_b->sequence_number))
+        if (slot_a.error() == SlotError::Missing && slot_b.error() == SlotError::Missing)
         {
-            return *slot_a;
+            ESP_LOGI(tag, "no saved state yet, using defaults");
+        }
+        else
+        {
+            ESP_LOGW(tag, "no valid state found, using defaults");
         }
 
-        return *slot_b;
+        return FrameState{};
     }
 
-    if (slot_a)
+    // Only one valid slot: say why the other one is not used.
+    if (slot_a && !slot_b)
     {
         if (slot_b.error() == SlotError::Missing)
         {
@@ -58,11 +65,8 @@ FrameState StateStore::load()
         {
             ESP_LOGW(tag, "slot B invalid, using slot A");
         }
-
-        return *slot_a;
     }
-
-    if (slot_b)
+    if (slot_b && !slot_a)
     {
         if (slot_a.error() == SlotError::Missing)
         {
@@ -72,20 +76,14 @@ FrameState StateStore::load()
         {
             ESP_LOGW(tag, "slot A invalid, using slot B");
         }
-
-        return *slot_b;
     }
 
-    if (slot_a.error() == SlotError::Missing && slot_b.error() == SlotError::Missing)
+    if (*newest == Slot::A)
     {
-        ESP_LOGI(tag, "no saved state yet, using defaults");
-    }
-    else
-    {
-        ESP_LOGW(tag, "no valid state found, using defaults");
+        return *slot_a;
     }
 
-    return FrameState{};
+    return *slot_b;
 }
 
 bool StateStore::save(const FrameState& state)
@@ -111,16 +109,17 @@ bool StateStore::save(const FrameState& state)
         return false;
     }
 
-    const Slot target_slot = choose_write_slot(slot_a, slot_b);
-
+    // The older or an invalid slot is overwritten; the newest valid one stays as the fallback.
+    Slot target_slot = Slot::A;
     std::uint32_t newest_sequence = 0;
 
-    if (slot_a)
+    const etl::optional<Slot> newest = newest_slot(slot_a, slot_b);
+    if (newest == Slot::A)
     {
+        target_slot = Slot::B;
         newest_sequence = slot_a->sequence_number;
     }
-
-    if (slot_b && (!slot_a || sequence_is_newer(slot_b->sequence_number, newest_sequence)))
+    if (newest == Slot::B)
     {
         newest_sequence = slot_b->sequence_number;
     }
@@ -255,24 +254,29 @@ bool StateStore::write_slot(Slot slot, const FrameState& state)
     return true;
 }
 
-StateStore::Slot StateStore::choose_write_slot(
+etl::optional<StateStore::Slot> StateStore::newest_slot(
     const SlotResult& slot_a,
-    const SlotResult& slot_b) const
+    const SlotResult& slot_b)
 {
-    if (!slot_a)
+    if (slot_a && slot_b)
+    {
+        if (sequence_is_newer(slot_a->sequence_number, slot_b->sequence_number))
+        {
+            return Slot::A;
+        }
+
+        return Slot::B;
+    }
+    if (slot_a)
     {
         return Slot::A;
     }
-    if (!slot_b)
-    {
-        return Slot::B;
-    }
-    if (sequence_is_newer(slot_a->sequence_number, slot_b->sequence_number))
+    if (slot_b)
     {
         return Slot::B;
     }
 
-    return Slot::A;
+    return etl::nullopt;
 }
 
 const char* StateStore::slot_path(Slot slot)

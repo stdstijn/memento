@@ -3,6 +3,7 @@
 #include "memento_types.hpp"
 
 #include <etl/expected.h>
+#include <etl/optional.h>
 
 namespace memento
 {
@@ -36,7 +37,9 @@ private:
     SlotResult read_slot(Slot slot);
     bool write_slot(Slot slot, const FrameState& state);
 
-    Slot choose_write_slot(const SlotResult& slot_a, const SlotResult& slot_b) const;
+    // The slot with the newest valid state, or nothing when neither is valid. Equal sequence
+    // numbers count as B being newer.
+    static etl::optional<Slot> newest_slot(const SlotResult& slot_a, const SlotResult& slot_b);
 
     static const char* slot_path(Slot slot);
 
