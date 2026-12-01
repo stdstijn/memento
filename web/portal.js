@@ -117,6 +117,9 @@ let clockResult = '';
 // The photo picked to come next (from the status), or null.
 let nextId = null;
 
+// The start of the frame's answer when the photo is stored but its progress is not.
+const PHOTO_STORED_ANSWER = 'photo stored';
+
 function getJson(url) {
     return fetch(url).then((response) => {
         if (!response.ok) {
@@ -1028,13 +1031,20 @@ function uploadFile(file, progress, result) {
         });
 
         request.addEventListener('load', () => {
+            // The frame answers 500 with this text when the photo is on the card but its progress
+            // could not be saved; a retry would store the photo a second time.
+            const storedOnly =
+                request.status === 500 && request.responseText.startsWith(PHOTO_STORED_ANSWER);
+
             if (request.status === 200) {
                 result.textContent = 'Added to the frame';
+            } else if (storedOnly) {
+                result.textContent = 'Added, but the frame could not save its progress';
             } else {
                 result.textContent = 'Not added (' + request.status + '): ' + request.responseText;
             }
 
-            resolve(request.status === 200);
+            resolve(request.status === 200 || storedOnly);
         });
 
         request.addEventListener('error', () => {
