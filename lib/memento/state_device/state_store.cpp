@@ -104,6 +104,19 @@ bool StateStore::save(const FrameState& state)
     const SlotResult slot_a = read_slot(Slot::A);
     const SlotResult slot_b = read_slot(Slot::B);
 
+    // Saved progress that could not be read may still be intact, and a write built on the defaults
+    // would replace it. A missing or corrupt slot is not this case: there is nothing to keep.
+    const bool no_valid_slot = !slot_a && !slot_b;
+    const bool slot_unreadable =
+        (!slot_a && slot_a.error() == SlotError::Unreadable) ||
+        (!slot_b && slot_b.error() == SlotError::Unreadable);
+
+    if (no_valid_slot && slot_unreadable)
+    {
+        ESP_LOGE(tag, "state not saved: a slot could not be read, so it is kept as it is");
+        return false;
+    }
+
     const Slot target_slot = choose_write_slot(slot_a, slot_b);
 
     std::uint32_t newest_sequence = 0;
