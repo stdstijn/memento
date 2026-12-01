@@ -125,6 +125,10 @@ async function uploadConverted() {
     chooseTitle.textContent = 'Add another photo';
     chooseArea.hidden = false;
 
+    // The field is for the next photo from here on; it comes back only if this upload fails.
+    newCaption.value = '';
+    showNewCaptionCount();
+
     const id = nextPhotoId();
     const file = new File([encodeDisplayBmp(convertedIndices)], id + '.bmp', { type: 'image/bmp' });
     let label = caption;
@@ -142,6 +146,10 @@ async function uploadConverted() {
         chooseArea.hidden = true;
         editorPanel.hidden = false;
         uploadConvertedButton.hidden = false;
+        if (newCaption.value === '') {
+            newCaption.value = caption;
+            showNewCaptionCount();
+        }
         await load();
         return;
     }
@@ -153,11 +161,8 @@ async function uploadConverted() {
     offerSeeIt(row, id);
 }
 
-// Saved last, after the photo and its pictures; one that fails leaves the photo without it. The
-// field empties once its photo is on the frame.
+// Saved last, after the photo and its pictures; one that fails leaves the photo without it.
 async function uploadCaption(id, caption, result) {
-    newCaption.value = '';
-    showNewCaptionCount();
     if (caption === '') {
         return;
     }
