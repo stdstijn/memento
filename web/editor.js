@@ -304,7 +304,7 @@ function fillPhoto() {
 
 // Shows the undithered photo at a new zoom; the dither follows when the gesture ends.
 function changeZoom(zoom) {
-    photo.zoom = Math.min(MAXIMUM_ZOOM, Math.max(photo.minimumZoom, zoom));
+    photo.zoom = clamp(zoom, photo.minimumZoom, MAXIMUM_ZOOM);
     zoomSlider.value = photo.zoom;
     markMode(null);
     movePhoto(0, 0);

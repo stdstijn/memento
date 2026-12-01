@@ -95,6 +95,14 @@ class PreparationTests(unittest.TestCase):
             struct.unpack_from("<IiiHHI", data, 14),
             (BMP_INFO_HEADER_SIZE, SIZE[0], SIZE[1], 1, BMP_BITS_PER_PIXEL, 0),
         )
+        # The frame also rejects a reserved field, an image size that is neither 0 nor the pixel
+        # data size, and colors used or important other than 0 (display_bmp.cpp).
+        self.assertEqual(struct.unpack_from("<I", data, 6)[0], 0)
+        self.assertIn(
+            struct.unpack_from("<I", data, 34)[0],
+            (0, BMP_FILE_SIZE - BMP_HEADER_SIZE),
+        )
+        self.assertEqual(struct.unpack_from("<II", data, 46), (0, 0))
         with Image.open(path) as image:
             self.assertEqual(image.size, SIZE)
             colors = {color for _, color in image.getcolors(SIZE[0] * SIZE[1])}

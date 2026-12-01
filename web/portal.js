@@ -695,7 +695,7 @@ async function showNow() {
             showToast('The photo could not be shown (' + response.status + ')');
             return;
         }
-    } catch (error) {
+    } catch {
         // Expected when Wi-Fi went off before the answer arrived.
     }
 
@@ -718,7 +718,7 @@ async function showSheetCaption(id) {
     sheetCaptionNote.classList.remove('over');
     try {
         await loadCaption(id);
-    } catch (error) {
+    } catch {
         if (sheetId === id) {
             sheetCaptionNote.textContent = 'Caption could not be loaded';
         }
@@ -1199,7 +1199,7 @@ async function finishSession() {
             finishButton.disabled = false;
             return;
         }
-    } catch (error) {
+    } catch {
         // Expected when Wi-Fi went off before the answer arrived.
     }
 

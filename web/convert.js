@@ -153,10 +153,6 @@ function panCenter(sourceWidth, sourceHeight, zoom, centerX, centerY, deltaX, de
     };
 }
 
-function clampChannel(value) {
-    return Math.min(CHANNEL_MAX, Math.max(0, value));
-}
-
 // The index of the closest colour in `palette` (MATCH_PALETTE unless given).
 function nearestPaletteIndex(red, green, blue, palette = MATCH_PALETTE) {
     let bestIndex = 0;
@@ -212,9 +208,9 @@ function ditherToIndices(rgba, width, height) {
 
         for (let count = 0; count < width; ++count, x += step) {
             const pixel = y * width + x;
-            const red = clampChannel(work[pixel * CHANNELS_RGB]);
-            const green = clampChannel(work[pixel * CHANNELS_RGB + 1]);
-            const blue = clampChannel(work[pixel * CHANNELS_RGB + 2]);
+            const red = clamp(work[pixel * CHANNELS_RGB], 0, CHANNEL_MAX);
+            const green = clamp(work[pixel * CHANNELS_RGB + 1], 0, CHANNEL_MAX);
+            const blue = clamp(work[pixel * CHANNELS_RGB + 2], 0, CHANNEL_MAX);
 
             const index = nearestPaletteIndex(red, green, blue);
             const color = MATCH_PALETTE[index];

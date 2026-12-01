@@ -539,6 +539,7 @@ void PortalRoutes::serve_status()
 {
     WebServer& server = captive_portal.web_server();
     FrameState state = state_store.load();
+
     // The return value only says whether the round was reset, which the shown count already shows.
     static_cast<void>(reconcile_collection(state, image_collection));
 
