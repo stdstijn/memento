@@ -12,7 +12,6 @@
 #include <cstddef>
 #include <cstdlib>
 #include <ctime>
-#include <limits>
 
 namespace memento
 {
@@ -262,7 +261,12 @@ void MementoApplication::setup()
             recorded_problem.wake_reason.c_str());
     }
 
-    application_mode = decide_mode();
+    if (wake_reason == WakeReason::WatchdogReset)
+    {
+        ESP_LOGW(tag, "recovered from watchdog reset; skipping cycle");
+    }
+
+    application_mode = mode_for_wake(wake_reason, button_action);
 
     if (application_mode == ApplicationMode::Portal)
     {
@@ -336,16 +340,6 @@ void MementoApplication::run()
     go_to_sleep(sleep_interval_seconds);
 }
 
-ApplicationMode MementoApplication::decide_mode()
-{
-    if (wake_reason == WakeReason::WatchdogReset)
-    {
-        ESP_LOGW(tag, "recovered from watchdog reset; skipping cycle");
-    }
-
-    return mode_for_wake(wake_reason, button_action);
-}
-
 FrameState MementoApplication::load_frame_state()
 {
     FrameState state = state_store.load();
@@ -363,7 +357,8 @@ FrameState MementoApplication::load_frame_state()
 
 void MementoApplication::load_saved_interval()
 {
-    if (!reads_saved_interval(wake_reason) || !sd_card_manager.is_initialized())
+    // In sleep-only mode the card is only set up on a power-on, so no card means no saved interval.
+    if (!sd_card_manager.is_initialized())
     {
         return;
     }
@@ -397,13 +392,14 @@ void MementoApplication::run_cycle()
 
     // Read before any refresh, which would pull the voltage down.
     const etl::optional<std::uint8_t> battery_percent = battery_monitor.read_percent();
-    const BatteryHold hold = battery_hold_after(saved_hold(state), battery_percent);
+    const BatteryHold saved = saved_hold(state);
+    const BatteryHold hold = battery_hold_after(saved, battery_percent);
 
     log_battery(battery_percent, hold);
 
     // The photo with the charge note is already on the panel; a refresh would only drain the
     // battery further. Checked again after the normal interval.
-    if (saved_hold(state) == BatteryHold::On && hold == BatteryHold::On)
+    if (saved == BatteryHold::On && hold == BatteryHold::On)
     {
         ESP_LOGI(tag, "cycle skipped: battery hold");
         signal_battery_hold();
@@ -599,7 +595,11 @@ void MementoApplication::run_portal()
             portal_routes.finish_request());
     }
 
-    ESP_LOGI(tag, "portal exit: %s", exit_reason.c_str());
+    // A watchdog that could not be fed already logged why; there is no exit reason to add.
+    if (exit_reason != PortalExitReason::None)
+    {
+        ESP_LOGI(tag, "portal exit: %s", exit_reason.c_str());
+    }
     status_led.show(led_dark);
 
     captive_portal.stop();
@@ -743,11 +743,9 @@ WifiCredentials MementoApplication::load_wifi_credentials()
 {
 #ifdef MEMENTO_CYCLE_TEST_INTERVAL_SECONDS
     // Test-only build: a short timer wake makes timer-driven cycles observable.
+    static_assert(MEMENTO_CYCLE_TEST_INTERVAL_SECONDS > 0, "Cycle test interval must be positive");
     static_assert(
-        MEMENTO_CYCLE_TEST_INTERVAL_SECONDS > std::numeric_limits<std::uint32_t>::lowest(),
-        "Cycle test interval must be positive");
-    static_assert(
-        MEMENTO_CYCLE_TEST_INTERVAL_SECONDS <= std::numeric_limits<std::uint32_t>::max(),
+        MEMENTO_CYCLE_TEST_INTERVAL_SECONDS <= UINT32_MAX,
         "Cycle test interval must fit uint32_t");
     interval_seconds = MEMENTO_CYCLE_TEST_INTERVAL_SECONDS;
     ESP_LOGW(tag, "validation-only sleep interval override: %u s", interval_seconds);

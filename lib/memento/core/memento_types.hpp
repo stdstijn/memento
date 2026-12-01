@@ -85,22 +85,6 @@ struct WakeReason
     ETL_END_ENUM_TYPE
 };
 
-struct ApplicationMode
-{
-    enum enum_type
-    {
-        Cycle,
-        Portal,
-        SleepOnly,
-    };
-
-    ETL_DECLARE_ENUM_TYPE(ApplicationMode, std::uint8_t)
-    ETL_ENUM_TYPE(Cycle, "Cycle")
-    ETL_ENUM_TYPE(Portal, "Portal")
-    ETL_ENUM_TYPE(SleepOnly, "SleepOnly")
-    ETL_END_ENUM_TYPE
-};
-
 struct ButtonAction
 {
     enum enum_type

@@ -2,12 +2,30 @@
 
 #include "memento_types.hpp"
 
+#include <etl/enum_type.h>
 #include <etl/optional.h>
 
 #include <cstdint>
 
 namespace memento
 {
+
+// What a wake does. Only the application uses it, so it lives with the policy that picks it.
+struct ApplicationMode
+{
+    enum enum_type
+    {
+        Cycle,
+        Portal,
+        SleepOnly,
+    };
+
+    ETL_DECLARE_ENUM_TYPE(ApplicationMode, std::uint8_t)
+    ETL_ENUM_TYPE(Cycle, "Cycle")
+    ETL_ENUM_TYPE(Portal, "Portal")
+    ETL_ENUM_TYPE(SleepOnly, "SleepOnly")
+    ETL_END_ENUM_TYPE
+};
 
 [[nodiscard]] ApplicationMode mode_for_wake(WakeReason reason, ButtonAction button);
 

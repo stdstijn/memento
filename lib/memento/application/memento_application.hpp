@@ -15,6 +15,7 @@
 #include "sd_card_manager.hpp"
 #include "state_store.hpp"
 #include "status_led.hpp"
+#include "wake_policy.hpp"
 #include "wifi_credentials.hpp"
 
 #include <Inkplate.h>
@@ -35,11 +36,9 @@ public:
 
     // Executes one complete wake cycle.
     // The device enters deep sleep before this can run a second time.
-    void run();
+    [[noreturn]] void run();
 
 private:
-    [[nodiscard]] ApplicationMode decide_mode();
-
     // Loads the saved state and takes its interval as the next sleep interval.
     FrameState load_frame_state();
 
