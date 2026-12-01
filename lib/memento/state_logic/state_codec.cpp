@@ -272,12 +272,16 @@ template <typename StoredText, typename IsAllowed>
 
 EncodedState encode_state(const FrameState& state)
 {
-    StoredState record = to_record(state);
+    EncodedState encoded = write_record(to_record(state));
 
-    // The checksum excludes its own field, so encode once to compute it and again to store it.
-    record.checksum = checksum_of(write_record(record));
+    // The checksum excludes its own field, so it is computed first and then stored there.
+    etl::byte_stream_writer writer(
+        encoded.data() + checksum_offset,
+        sizeof(StoredState::checksum),
+        etl::endian::little);
+    writer.write_unchecked(checksum_of(encoded));
 
-    return write_record(record);
+    return encoded;
 }
 
 etl::expected<FrameState, StateDecodeError> decode_state(const EncodedState& encoded)
