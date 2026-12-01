@@ -43,12 +43,6 @@ bool RTCManager::is_set() const
 
 std::uint32_t RTCManager::get_epoch() const
 {
-    if (!is_set())
-    {
-        ESP_LOGE(tag, "clock unset; cannot read epoch");
-        return 0;
-    }
-
     return inkplate.rtc.getEpoch();
 }
 
