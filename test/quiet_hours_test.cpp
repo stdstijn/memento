@@ -9,6 +9,7 @@
 using memento::local_second_of_day;
 using memento::quiet_sleep_seconds;
 using memento::QuietHours;
+using memento::sleep_seconds_for;
 
 namespace
 {
@@ -26,6 +27,9 @@ void test_quiet_hours_include_their_start_and_exclude_their_end();
 void test_quiet_hours_work_without_wrapping_past_midnight();
 void test_quiet_hours_stretch_a_whole_day_interval();
 void test_quiet_hours_with_equal_hours_are_empty();
+void test_sleep_keeps_the_interval_without_quiet_hours();
+void test_sleep_keeps_the_interval_without_a_rule_or_a_clock();
+void test_sleep_stretches_the_interval_into_the_quiet_hours_by_the_local_time();
 void test_local_time_follows_the_rule_through_the_year();
 void test_local_time_follows_the_daylight_saving_change();
 void test_local_time_handles_other_rules_and_leaves_tz_unset();
@@ -89,6 +93,46 @@ constexpr std::time_t summer_noon_utc = 1784116800;
 constexpr std::time_t before_spring_forward_utc = 1774745999;
 constexpr std::time_t at_spring_forward_utc = 1774746000;
 
+memento::FrameState state_with_quiet_hours(std::uint32_t interval_seconds)
+{
+    memento::FrameState state;
+    state.interval_seconds = interval_seconds;
+    state.quiet_start_hour = 22;
+    state.quiet_end_hour = 7;
+    state.time_zone_rule = "CET-1CEST,M3.5.0,M10.5.0/3";
+    return state;
+}
+
+void test_sleep_keeps_the_interval_without_quiet_hours()
+{
+    memento::FrameState state = state_with_quiet_hours(12 * hour);
+    state.quiet_end_hour = state.quiet_start_hour;
+
+    TEST_ASSERT_EQUAL_UINT32(12 * hour, sleep_seconds_for(state, winter_noon_utc));
+}
+
+void test_sleep_keeps_the_interval_without_a_rule_or_a_clock()
+{
+    memento::FrameState no_rule = state_with_quiet_hours(12 * hour);
+    no_rule.time_zone_rule.clear();
+    TEST_ASSERT_EQUAL_UINT32(12 * hour, sleep_seconds_for(no_rule, winter_noon_utc));
+
+    const memento::FrameState with_rule = state_with_quiet_hours(12 * hour);
+    TEST_ASSERT_EQUAL_UINT32(12 * hour, sleep_seconds_for(with_rule, etl::nullopt));
+}
+
+void test_sleep_stretches_the_interval_into_the_quiet_hours_by_the_local_time()
+{
+    // 13:00 in Amsterdam in winter. Twelve hours later is 01:00, inside 22 to 7, so the wake moves
+    // to 07:00: six more hours. Three hours later is 16:00, outside, so it stays.
+    TEST_ASSERT_EQUAL_UINT32(
+        18 * hour,
+        sleep_seconds_for(state_with_quiet_hours(12 * hour), winter_noon_utc));
+    TEST_ASSERT_EQUAL_UINT32(
+        3 * hour,
+        sleep_seconds_for(state_with_quiet_hours(3 * hour), winter_noon_utc));
+}
+
 void test_local_time_follows_the_rule_through_the_year()
 {
     const memento::TimeZoneRule amsterdam("CET-1CEST,M3.5.0,M10.5.0/3");
@@ -134,6 +178,9 @@ void run_quiet_hours_tests()
     RUN_TEST(test_quiet_hours_work_without_wrapping_past_midnight);
     RUN_TEST(test_quiet_hours_stretch_a_whole_day_interval);
     RUN_TEST(test_quiet_hours_with_equal_hours_are_empty);
+    RUN_TEST(test_sleep_keeps_the_interval_without_quiet_hours);
+    RUN_TEST(test_sleep_keeps_the_interval_without_a_rule_or_a_clock);
+    RUN_TEST(test_sleep_stretches_the_interval_into_the_quiet_hours_by_the_local_time);
     RUN_TEST(test_local_time_follows_the_rule_through_the_year);
     RUN_TEST(test_local_time_follows_the_daylight_saving_change);
     RUN_TEST(test_local_time_handles_other_rules_and_leaves_tz_unset);

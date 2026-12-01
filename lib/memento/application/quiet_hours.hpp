@@ -2,6 +2,8 @@
 
 #include "memento_types.hpp"
 
+#include <etl/optional.h>
+
 #include <cstdint>
 #include <ctime>
 
@@ -29,5 +31,11 @@ struct QuietHours
     std::uint32_t local_second_of_day,
     std::uint32_t interval_seconds,
     QuietHours quiet);
+
+// The saved interval, stretched past the quiet hours when it would end inside them. It stays as it
+// is without quiet hours, without a time-zone rule, and without a reading of the clock.
+[[nodiscard]] std::uint32_t sleep_seconds_for(
+    const FrameState& state,
+    etl::optional<std::time_t> utc_now);
 
 } // namespace memento

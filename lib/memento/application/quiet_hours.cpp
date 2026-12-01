@@ -41,6 +41,19 @@ std::uint32_t local_second_of_day(std::time_t utc, const TimeZoneRule& rule)
            static_cast<std::uint32_t>(local.tm_sec);
 }
 
+std::uint32_t sleep_seconds_for(const FrameState& state, etl::optional<std::time_t> utc_now)
+{
+    if (state.quiet_start_hour == state.quiet_end_hour || state.time_zone_rule.empty() || !utc_now)
+    {
+        return state.interval_seconds;
+    }
+
+    return quiet_sleep_seconds(
+        local_second_of_day(*utc_now, state.time_zone_rule),
+        state.interval_seconds,
+        QuietHours{state.quiet_start_hour, state.quiet_end_hour});
+}
+
 std::uint32_t quiet_sleep_seconds(
     std::uint32_t local_second_of_day,
     std::uint32_t interval_seconds,

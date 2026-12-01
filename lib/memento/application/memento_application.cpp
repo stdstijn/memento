@@ -3,7 +3,9 @@
 #include "wake_policy.hpp"
 
 #include "collection_state.hpp"
+#include "portal_loop.hpp"
 #include "portal_session.hpp"
+#include "wifi_credentials_file.hpp"
 
 #include <Arduino.h>
 #include <esp_heap_caps.h>
@@ -31,16 +33,6 @@ constexpr std::uint32_t portal_release_timeout_milliseconds = 10000;
 // the release; a button held longer (stuck) leaves only the timer wake.
 constexpr std::uint32_t sleep_release_timeout_milliseconds = 60000;
 
-constexpr char portal_ssid[] = "Memento";
-constexpr char portal_password[] = "memoment";
-
-constexpr char wifi_file_path[] = "/memento/wifi.txt";
-// Two lines of at most 32 and 63 characters fit with room for CRLF and a byte-order mark; a
-// larger file is invalid and is not read.
-constexpr std::size_t wifi_file_max_bytes = 128;
-
-constexpr std::uint32_t portal_loop_delay_milliseconds = 10;
-
 // "2026-11-28 21:40:12 UTC" and the terminator.
 constexpr std::size_t clock_text_capacity = 24;
 
@@ -53,34 +45,12 @@ constexpr std::uint32_t seconds_per_minute = 60;
 constexpr LedColor held_color{48, 48, 48};
 constexpr LedColor long_press_color{0, 0, 64};
 constexpr LedColor short_press_color{0, 64, 0};
-constexpr LedColor portal_color{0, 0, 64};
-constexpr LedColor problem_color{64, 0, 0};
 constexpr LedColor hold_color{64, 24, 0};
 constexpr std::uint32_t short_press_fade_milliseconds = 1000;
-constexpr std::uint32_t portal_breath_milliseconds = 4000;
-constexpr std::uint32_t problem_blink_milliseconds = 1000;
 constexpr std::uint32_t hold_fade_milliseconds = 2000;
 
 // Drawn over the photo when the hold starts, so the frame still shows a photo while it waits.
 constexpr char charge_note[] = "Please charge";
-
-struct RecordedProblem
-{
-    FrameProblem problem;
-    WakeReason wake_reason;
-
-    // The problem the panel shows right now, so pressing again does not redraw it.
-    FrameProblem on_panel;
-};
-
-// RTC_DATA_ATTR keeps the value through deep sleep, not through a power loss, and probably not
-// through a chip reset either (esp_attr.h contrasts it with RTC_NOINIT_ATTR). constinit only makes
-// the initial value a compile-time constant.
-RTC_DATA_ATTR constinit RecordedProblem recorded_problem{
-    .problem = FrameProblem::None,
-    .wake_reason = WakeReason::PowerOn,
-    .on_panel = FrameProblem::None,
-};
 
 BatteryHold saved_hold(const FrameState& state)
 {
@@ -140,27 +110,30 @@ void log_clock(RTCManager& rtc_manager)
     ESP_LOGI(tag, "RTC time %s", text.data());
 }
 
-// The saved interval, stretched past the quiet hours when it would end inside them. Without quiet
-// hours, a rule or a set RTC the interval stays as it is.
-std::uint32_t sleep_seconds_for(const FrameState& state, RTCManager& rtc_manager)
+// The saved interval, stretched past the quiet hours (sleep_seconds_for); logs the local time the
+// stretch is based on, which is the on-board check of the time-zone conversion.
+std::uint32_t planned_sleep_seconds(const FrameState& state, RTCManager& rtc_manager)
 {
+    etl::optional<std::time_t> utc_now;
+    if (rtc_manager.is_set())
+    {
+        utc_now = rtc_manager.get_epoch();
+    }
+
+    const std::uint32_t sleep_seconds = sleep_seconds_for(state, utc_now);
+
     if (state.quiet_start_hour == state.quiet_end_hour)
     {
-        return state.interval_seconds;
+        return sleep_seconds;
     }
 
-    if (state.time_zone_rule.empty() || !rtc_manager.is_set())
+    if (state.time_zone_rule.empty() || !utc_now)
     {
         ESP_LOGW(tag, "quiet hours ignored: no time-zone rule or the RTC is not set");
-        return state.interval_seconds;
+        return sleep_seconds;
     }
 
-    const std::uint32_t second_of_day =
-        local_second_of_day(rtc_manager.get_epoch(), state.time_zone_rule);
-    const std::uint32_t sleep_seconds = quiet_sleep_seconds(
-        second_of_day,
-        state.interval_seconds,
-        QuietHours{state.quiet_start_hour, state.quiet_end_hour});
+    const std::uint32_t second_of_day = local_second_of_day(*utc_now, state.time_zone_rule);
 
     ESP_LOGI(
         tag,
@@ -182,6 +155,7 @@ MementoApplication::MementoApplication()
     : sd_card_manager(inkplate),
       state_store(sd_card_manager),
       display(inkplate),
+      problems(display, status_led),
       image_directory(sd_card_manager, image_collection),
       image_manager(image_collection, display, sd_card_manager),
       battery_monitor(inkplate),
@@ -200,7 +174,6 @@ MementoApplication::MementoApplication()
       wake_reason(WakeReason::Unknown),
       button_action(ButtonAction::None),
       application_mode(ApplicationMode::SleepOnly),
-      problem(FrameProblem::None),
       sleep_interval_seconds(default_interval_seconds),
       cycle_watchdog_armed(false)
 {
@@ -238,13 +211,13 @@ void MementoApplication::setup()
 
     ESP_LOGI(tag, "wake reason %s", wake_reason.c_str());
 
-    if (recorded_problem.problem != FrameProblem::None)
+    if (problems.recorded() != FrameProblem::None)
     {
         ESP_LOGI(
             tag,
             "problem from an earlier wake: %s (%s wake)",
-            recorded_problem.problem.c_str(),
-            recorded_problem.wake_reason.c_str());
+            problems.recorded().c_str(),
+            problems.recorded_wake().c_str());
     }
 
     if (wake_reason == WakeReason::WatchdogReset)
@@ -323,7 +296,7 @@ void MementoApplication::run()
         }
     }
 
-    show_problem();
+    problems.show(wake_reason);
 
     go_to_sleep(sleep_interval_seconds);
 }
@@ -338,7 +311,7 @@ FrameState MementoApplication::load_frame_state()
         state.interval_seconds = default_interval_seconds;
     }
 
-    sleep_interval_seconds = sleep_seconds_for(state, rtc_manager);
+    sleep_interval_seconds = planned_sleep_seconds(state, rtc_manager);
 
     return state;
 }
@@ -362,7 +335,7 @@ void MementoApplication::run_cycle()
     if (!sd_card_manager.is_initialized())
     {
         ESP_LOGE(tag, "cycle skipped: SD unavailable");
-        record_problem(FrameProblem::CardUnreadable);
+        problems.record(FrameProblem::CardUnreadable, wake_reason);
         return;
     }
 
@@ -397,14 +370,14 @@ void MementoApplication::run_cycle()
     if (!image_directory.load())
     {
         ESP_LOGE(tag, "cycle skipped: images could not be listed");
-        record_problem(FrameProblem::CardUnreadable);
+        problems.record(FrameProblem::CardUnreadable, wake_reason);
         return;
     }
 
     // The card just listed fine, so an earlier "unreadable" no longer holds.
-    if (recorded_problem.problem == FrameProblem::CardUnreadable)
+    if (problems.recorded() == FrameProblem::CardUnreadable)
     {
-        clear_recorded_problem();
+        problems.clear_recorded();
     }
 
     if (image_collection.count() == 0)
@@ -415,7 +388,7 @@ void MementoApplication::run_cycle()
         if (wake_reason == WakeReason::Button)
         {
             // The portal is the way to add photos, so name the network it will start.
-            const WifiCredentials credentials = load_wifi_credentials();
+            const WifiCredentials credentials = load_wifi_credentials(sd_card_manager);
             const etl::array empty_collection_message{
                 "No photos yet.",
                 "Hold the button 3 s,",
@@ -426,7 +399,7 @@ void MementoApplication::run_cycle()
             };
 
             display.show_message(empty_collection_message);
-            recorded_problem.on_panel = FrameProblem::None;
+            problems.forget_panel_message();
         }
 
         return;
@@ -461,12 +434,12 @@ void MementoApplication::run_cycle()
             tag,
             "photo %s failed; visible image and saved progress unchanged",
             entry->id.c_str());
-        record_problem(FrameProblem::PhotoUnreadable);
+        problems.record(FrameProblem::PhotoUnreadable, wake_reason);
         drop_failed_pick(state);
         return;
     }
 
-    recorded_problem.on_panel = FrameProblem::None;
+    problems.forget_panel_message();
 
     if (!state_store.save(candidate))
     {
@@ -474,7 +447,7 @@ void MementoApplication::run_cycle()
         return;
     }
 
-    clear_recorded_problem();
+    problems.clear_recorded();
 
     ESP_LOGI(
         tag,
@@ -490,7 +463,7 @@ void MementoApplication::run_portal()
     if (!sd_card_manager.is_initialized())
     {
         ESP_LOGE(tag, "portal skipped: SD unavailable");
-        record_problem(FrameProblem::PortalNoCard);
+        problems.record(FrameProblem::PortalNoCard, wake_reason);
         return;
     }
 
@@ -508,14 +481,14 @@ void MementoApplication::run_portal()
     if (!image_directory.remove_temp_files())
     {
         ESP_LOGE(tag, "portal skipped: stale upload files could not be checked");
-        record_problem(FrameProblem::PortalNoCard);
+        problems.record(FrameProblem::PortalNoCard, wake_reason);
         return;
     }
 
     if (!image_directory.load())
     {
         ESP_LOGE(tag, "portal skipped: images could not be listed");
-        record_problem(FrameProblem::PortalNoCard);
+        problems.record(FrameProblem::PortalNoCard, wake_reason);
         return;
     }
 
@@ -525,73 +498,38 @@ void MementoApplication::run_portal()
     if (!power_manager.arm_restart_backstop(portal_backstop_milliseconds))
     {
         ESP_LOGE(tag, "portal skipped: restart backstop unavailable");
-        record_problem(FrameProblem::PortalNoWifi);
+        problems.record(FrameProblem::PortalNoWifi, wake_reason);
         return;
     }
 
-    const WifiCredentials credentials = load_wifi_credentials();
+    const WifiCredentials credentials = load_wifi_credentials(sd_card_manager);
 
     if (!captive_portal.start(credentials.ssid.c_str(), credentials.password.c_str()))
     {
         ESP_LOGE(tag, "portal skipped: access point unavailable");
         captive_portal.stop();
-        record_problem(FrameProblem::PortalNoWifi);
+        problems.record(FrameProblem::PortalNoWifi, wake_reason);
         return;
     }
 
     // A portal that did start answers the earlier "could not start", and its card listed fine, so
     // neither may show up in the earlier problem.
-    if (recorded_problem.problem == FrameProblem::PortalNoCard ||
-        recorded_problem.problem == FrameProblem::PortalNoWifi ||
-        recorded_problem.problem == FrameProblem::CardUnreadable)
+    if (problems.recorded() == FrameProblem::PortalNoCard ||
+        problems.recorded() == FrameProblem::PortalNoWifi ||
+        problems.recorded() == FrameProblem::CardUnreadable)
     {
-        clear_recorded_problem();
+        problems.clear_recorded();
     }
 
-    earlier_problem = recorded_problem.problem;
+    earlier_problem = problems.recorded();
 
     portal_routes.register_routes();
     log_heap("portal started");
-    status_led.breathe(portal_color, portal_breath_milliseconds);
 
-    const std::uint32_t session_start_milliseconds = millis();
-    PortalExitReason exit_reason = PortalExitReason::None;
+    PortalLoop loop(captive_portal, portal_routes, status_led, button_manager, power_manager);
 
-    while (exit_reason == PortalExitReason::None)
-    {
-        if (!power_manager.feed_watchdog())
-        {
-            ESP_LOGE(tag, "portal ending: watchdog not fed");
-            break;
-        }
+    loop.serve();
 
-        captive_portal.handle();
-        delay(portal_loop_delay_milliseconds);
-
-        // Any press ends the session; sampling it waits for a debounced release.
-        ButtonAction button = ButtonAction::None;
-        if (button_manager.is_pressed())
-        {
-            button = button_manager.classify_press(button_manager.sample_press_duration());
-        }
-
-        exit_reason = portal_exit_reason(
-            millis(),
-            session_start_milliseconds,
-            captive_portal.last_request_milliseconds(),
-            button,
-            portal_routes.finish_request());
-    }
-
-    // A watchdog that could not be fed already logged why; there is no exit reason to add.
-    if (exit_reason != PortalExitReason::None)
-    {
-        ESP_LOGI(tag, "portal exit: %s", exit_reason.c_str());
-    }
-
-    status_led.show(led_dark);
-
-    captive_portal.stop();
     log_heap("portal stopped");
 
     // The page may have changed the interval; the sleep after the portal uses the saved one.
@@ -615,28 +553,6 @@ void MementoApplication::run_cycle_after_portal()
 
     ESP_LOGI(tag, "running cycle after portal");
     run_cycle();
-}
-
-void MementoApplication::record_problem(FrameProblem occurred)
-{
-    problem = occurred;
-
-    recorded_problem.problem = occurred;
-    recorded_problem.wake_reason = wake_reason;
-
-    ESP_LOGW(tag, "problem recorded: %s", occurred.c_str());
-}
-
-void MementoApplication::clear_recorded_problem()
-{
-    if (recorded_problem.problem == FrameProblem::None)
-    {
-        return;
-    }
-
-    recorded_problem.problem = FrameProblem::None;
-
-    ESP_LOGI(tag, "recorded problem cleared");
 }
 
 void MementoApplication::drop_failed_pick(FrameState& state)
@@ -664,68 +580,6 @@ void MementoApplication::signal_battery_hold()
     {
         status_led.fade_out(hold_color, hold_fade_milliseconds);
     }
-}
-
-void MementoApplication::show_problem()
-{
-    if (problem == FrameProblem::None)
-    {
-        return;
-    }
-
-    if (!should_show_problem(problem, wake_reason, recorded_problem.on_panel))
-    {
-        ESP_LOGI(tag, "problem %s not shown on the panel", problem.c_str());
-        return;
-    }
-
-    ESP_LOGI(tag, "showing problem %s on the panel", problem.c_str());
-
-    // Blinks through the refresh, which takes about 30 s, until the frame sleeps.
-    status_led.blink(problem_color, problem_blink_milliseconds);
-    display.show_message(problem_lines(problem));
-    recorded_problem.on_panel = problem;
-}
-
-WifiCredentials MementoApplication::load_wifi_credentials()
-{
-    WifiCredentials defaults;
-    defaults.ssid.assign(portal_ssid);
-    defaults.password.assign(portal_password);
-
-    if (!sd_card_manager.get_filesystem().exists(wifi_file_path))
-    {
-        ESP_LOGI(tag, "wifi.txt missing; using default");
-        return defaults;
-    }
-
-    FsFile file = sd_card_manager.get_filesystem().open(wifi_file_path, O_RDONLY);
-    etl::array<char, wifi_file_max_bytes> buffer{};
-    int bytes_read = -1;
-
-    if (file && file.size() <= buffer.size())
-    {
-        bytes_read = file.read(buffer.data(), buffer.size());
-    }
-    file.close();
-
-    if (bytes_read < 0)
-    {
-        ESP_LOGW(tag, "wifi.txt invalid; using default");
-        return defaults;
-    }
-
-    const etl::optional<WifiCredentials> parsed = parse_wifi_credentials(
-        etl::string_view{buffer.data(), static_cast<std::size_t>(bytes_read)});
-
-    if (!parsed)
-    {
-        ESP_LOGW(tag, "wifi.txt invalid; using default");
-        return defaults;
-    }
-
-    ESP_LOGI(tag, "using credentials from %s (SSID %s)", wifi_file_path, parsed->ssid.c_str());
-    return *parsed;
 }
 
 [[noreturn]] void MementoApplication::go_to_sleep(std::uint32_t interval_seconds)
