@@ -21,7 +21,7 @@ constexpr std::uint64_t microseconds_per_millisecond = 1000ULL;
 // The framework starts the task watchdog watching the idle task on core 0; keep that watch.
 constexpr std::uint32_t watchdog_idle_core_mask = 1U << 0;
 
-void restart_from_backstop(void* /*argument*/)
+void restart_from_backstop(void*)
 {
     ESP_LOGW(tag, "restart backstop fired; restarting");
     esp_restart();

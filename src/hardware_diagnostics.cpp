@@ -111,6 +111,7 @@ void show_pattern_under_watchdog()
     sd_card_manager.sleep();
 
     memento::ButtonWake button_wake = memento::ButtonWake::Armed;
+
     if (button_manager.is_pressed())
     {
         button_wake = memento::ButtonWake::TimerOnly;
