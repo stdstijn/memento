@@ -1,14 +1,25 @@
+// ---- Elements ----
+
+const header = document.querySelector('header');
+const toast = document.getElementById('toast');
+const infoTab = document.querySelector('.tab[data-view="view-info"]');
 const status = document.getElementById('status');
 const statusDetails = document.getElementById('status-details');
+const problem = document.getElementById('problem');
+
 const intervalButtons = document.querySelectorAll('#interval button');
 const quietButtons = document.querySelectorAll('#quiet button');
 const quietStart = document.getElementById('quiet-start');
 const quietEnd = document.getElementById('quiet-end');
 const quietHours = document.getElementById('quiet-hours');
 const schedule = document.getElementById('schedule');
-const problem = document.getElementById('problem');
+
 const message = document.getElementById('message');
 const list = document.getElementById('images');
+const collectionCount = document.getElementById('collection-count');
+const collectionHeading = document.getElementById('collection-heading');
+const welcome = document.getElementById('welcome');
+
 const sheet = document.getElementById('photo-sheet');
 const sheetPicture = document.getElementById('sheet-picture');
 const sheetCaption = document.getElementById('sheet-caption');
@@ -17,10 +28,6 @@ const sheetCaptionField = document.getElementById('sheet-caption-field');
 const sheetCaptionNote = document.getElementById('sheet-caption-note');
 const sheetCurrent = document.getElementById('sheet-current');
 const sheetAdded = document.getElementById('sheet-added');
-const onFrame = document.getElementById('on-frame');
-const onFramePicture = document.getElementById('on-frame-picture');
-const onFrameName = document.getElementById('on-frame-name');
-const onFrameAdded = document.getElementById('on-frame-added');
 const sheetActions = document.getElementById('sheet-actions');
 const sheetConfirm = document.getElementById('sheet-confirm');
 const sheetNext = document.getElementById('sheet-next');
@@ -28,14 +35,14 @@ const sheetShowRow = document.getElementById('sheet-show-row');
 const sheetShow = document.getElementById('sheet-show');
 const sheetShowConfirm = document.getElementById('sheet-show-confirm');
 const sheetShowQuestion = document.getElementById('sheet-show-question');
-const toast = document.getElementById('toast');
-const header = document.querySelector('header');
+
+const onFrame = document.getElementById('on-frame');
+const onFramePicture = document.getElementById('on-frame-picture');
+const onFrameName = document.getElementById('on-frame-name');
+const onFrameAdded = document.getElementById('on-frame-added');
+
 const sleepSheet = document.getElementById('sleep-sheet');
 const sleepText = document.getElementById('sleep-text');
-const collectionCount = document.getElementById('collection-count');
-const collectionHeading = document.getElementById('collection-heading');
-const welcome = document.getElementById('welcome');
-const infoTab = document.querySelector('.tab[data-view="view-info"]');
 const finishButton = document.getElementById('finish');
 const finishedScreen = document.getElementById('finished');
 const finishedPicture = document.getElementById('finished-picture');
@@ -43,82 +50,24 @@ const finishedTitle = document.getElementById('finished-title');
 const finishedText = document.getElementById('finished-text');
 const finishedWait = document.getElementById('finished-wait');
 
-// Converted photo ids are 8 base-36 digits; earlier times are not from this portal.
-const TIME_ID_LENGTH = 8;
-const EARLIEST_PHOTO_TIME = Date.UTC(2024, 0, 1);
-const DAY_MILLISECONDS = 24 * 60 * 60 * 1000;
-const TOAST_MILLISECONDS = 3000;
-// Between the colour band and the toast (portal.css keeps the same gap at the top of the screen).
-const TOAST_GAP = 14;
-// The exit screen's fade-in (portal.css); the app stays hidden under the paper until then.
-const REFRESH_MILLISECONDS = 1000;
+// ---- Shared constants and state ----
 
-// Above this the battery reads Full, below it Half; Low is the frame's own low-battery hold.
-const BATTERY_FULL_PERCENT = 70;
-const PERCENT_PER_WHOLE = 100;
-const MILLIVOLTS_PER_VOLT = 1000;
-// The upload bar fills a whole block at a time; portal.css draws it as this many blocks.
-const BAR_BLOCKS = 20;
+const MILLISECONDS_PER_SECOND = 1000;
+const MINUTE_SECONDS = 60;
 const HOUR_SECONDS = 60 * 60;
 const DAY_SECONDS = 24 * HOUR_SECONDS;
-const HOURS_PER_DAY = 24;
-// The quiet hours the dropdowns offer before any were saved.
-const DEFAULT_QUIET_START = 22;
-const DEFAULT_QUIET_END = 6;
-const MINUTE_SECONDS = 60;
-const MILLISECONDS_PER_SECOND = 1000;
-// A clock that was off by less than this many units is described in the next smaller unit.
-const DRIFT_UNIT_LIMIT = 2;
-// The frame's caption limit (max_caption_bytes in caption_text.hpp), counted in UTF-8 bytes; the
-// count shows from CAPTION_NOTICE_BYTES on.
-const CAPTION_MAX_BYTES = 100;
-const CAPTION_NOTICE_BYTES = 80;
-// Control characters, line breaks and the Unicode line separators, which the frame rejects.
-const CAPTION_BREAKS = /[\u0000-\u001F\u007F-\u009F\u2028\u2029]+/g;
-
-// The device serves one request at a time, so pictures are fetched one after another instead of
-// by the browser's parallel image loading. Each entry is { url, resolve }.
-const pictureQueue = [];
-let pictureQueueRunning = false;
-
-// Previews loaded in this session, by photo id, so a sheet opened again fetches nothing.
-const previews = new Map();
-
-// A tile queues its thumbnail once it comes within about one screen above or below the view, so
-// it is usually there before it scrolls in, and a long collection costs only what is scrolled to.
-const TILE_LOOKAHEAD = '100% 0px';
-let tileObserver = null;
-
-// What uploadPicture sends: the thumbnail for the gallery and the preview for the photo sheet.
-const THUMBNAIL_UPLOAD = {
-    name: 'thumbnail',
-    route: '/api/thumbs/',
-    extension: '.jpg',
-    fitsDevice: thumbnailFitsDevice,
-};
-const PREVIEW_UPLOAD = {
-    name: 'preview',
-    route: '/api/previews/',
-    extension: '.png',
-    fitsDevice: previewFitsDevice,
-};
+const DAY_MILLISECONDS = 24 * 60 * 60 * 1000;
 
 // The photo the sheet shows, and the timer that hides the toast.
 let sheetId = null;
 let toastTimer = null;
-// Captions loaded in this session, by photo id; an empty string is a photo without one.
-const captions = new Map();
-// Set by Escape, so leaving the caption field does not save.
-let captionEditCancelled = false;
+
 // The last status from the frame, so a new interval can be shown without asking for it again.
 let frameStatus = null;
-// What setting the frame's clock found, for Details; empty until it answered.
-let clockResult = '';
 // The photo picked to come next (from the status), or null.
 let nextId = null;
 
-// The start of the frame's answer when the photo is stored but its progress is not.
-const PHOTO_STORED_ANSWER = 'photo stored';
+// ---- Helpers ----
 
 function getJson(url) {
     return fetch(url).then((response) => {
@@ -128,14 +77,6 @@ function getJson(url) {
 
         return response.json();
     });
-}
-
-function describeFreeSpace(bytes) {
-    if (bytes === null) {
-        return 'unknown';
-    }
-
-    return (bytes / 1e9).toFixed(1) + ' GB';
 }
 
 function describeInterval(seconds) {
@@ -151,6 +92,46 @@ function describeInterval(seconds) {
     }
 
     return 'every ' + Math.round(seconds / 60) + ' min';
+}
+
+function describeCount(count) {
+    if (count === 1) {
+        return '1 photo';
+    }
+
+    return count + ' photos';
+}
+
+const TOAST_MILLISECONDS = 3000;
+// Between the colour band and the toast (portal.css keeps the same gap at the top of the screen).
+const TOAST_GAP = 14;
+
+// A short message that hides itself, drawn just below the header or the top of the screen.
+function showToast(text) {
+    toast.style.setProperty('--toast-top', header.getBoundingClientRect().bottom + TOAST_GAP + 'px');
+    toast.textContent = text;
+    toast.classList.add('visible');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('visible'), TOAST_MILLISECONDS);
+}
+
+// ---- Status and Details ----
+
+// Above this the battery reads Full, below it Half; Low is the frame's own low-battery hold.
+const BATTERY_FULL_PERCENT = 70;
+const PERCENT_PER_WHOLE = 100;
+const MILLIVOLTS_PER_VOLT = 1000;
+// A clock that was off by less than this many units is described in the next smaller unit.
+const DRIFT_UNIT_LIMIT = 2;
+// What setting the frame's clock found, for Details; empty until it answered.
+let clockResult = '';
+
+function describeFreeSpace(bytes) {
+    if (bytes === null) {
+        return 'unknown';
+    }
+
+    return (bytes / 1e9).toFixed(1) + ' GB';
 }
 
 // The frame sends a null percentage without a battery (USB power only), and holds its refreshes
@@ -204,14 +185,6 @@ function statTile(label, value, detail) {
     }
 
     return tile;
-}
-
-function describeCount(count) {
-    if (count === 1) {
-        return '1 photo';
-    }
-
-    return count + ' photos';
 }
 
 // The Details facts as [name, value] rows; the clock, the frame time, quiet hours and the network
@@ -327,6 +300,16 @@ function showStatus(info) {
     infoTab.classList.toggle('alert', hasProblem || battery.name === 'Low');
 }
 
+// ---- Settings: interval and quiet hours ----
+
+const HOURS_PER_DAY = 24;
+// The quiet hours the dropdowns offer before any were saved.
+const DEFAULT_QUIET_START = 22;
+const DEFAULT_QUIET_END = 6;
+
+// The hours the dropdowns show while quiet hours are off, so turning them on starts from these.
+let quietPick = { start: DEFAULT_QUIET_START, end: DEFAULT_QUIET_END };
+
 // Selects the button of the frame's interval; none when the card holds another value.
 function markInterval(seconds) {
     for (const button of intervalButtons) {
@@ -356,9 +339,6 @@ async function setFrameInterval(seconds) {
 
     showStatus(frameStatus);
 }
-
-// The hours the dropdowns show while quiet hours are off, so turning them on starts from these.
-let quietPick = { start: DEFAULT_QUIET_START, end: DEFAULT_QUIET_END };
 
 // "07:00" for an hour.
 function hourText(hour) {
@@ -447,14 +427,19 @@ function describeQuietHours(quiet) {
     return 'No new photos from ' + hourText(quiet.start) + ' until ' + hourText(quiet.end);
 }
 
-// A short message that hides itself, drawn just below the header or the top of the screen.
-function showToast(text) {
-    toast.style.setProperty('--toast-top', header.getBoundingClientRect().bottom + TOAST_GAP + 'px');
-    toast.textContent = text;
-    toast.classList.add('visible');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove('visible'), TOAST_MILLISECONDS);
-}
+// ---- Captions ----
+
+// The frame's caption limit (max_caption_bytes in caption_text.hpp), counted in UTF-8 bytes; the
+// count shows from CAPTION_NOTICE_BYTES on.
+const CAPTION_MAX_BYTES = 100;
+const CAPTION_NOTICE_BYTES = 80;
+// Control characters, line breaks and the Unicode line separators, which the frame rejects.
+const CAPTION_BREAKS = /[\u0000-\u001F\u007F-\u009F\u2028\u2029]+/g;
+
+// Captions loaded in this session, by photo id; an empty string is a photo without one.
+const captions = new Map();
+// Set by Escape, so leaving the caption field does not save.
+let captionEditCancelled = false;
 
 // The caption as the frame accepts it: one line without spaces at either end.
 function cleanCaption(text) {
@@ -513,39 +498,34 @@ async function saveCaption(id, caption) {
     return null;
 }
 
-// "Added 14 November", or the name when it gives no date (photos not added by this portal).
-function describeAddedOrName(id) {
-    const added = describeAdded(id);
-    if (added === '') {
-        return id;
+// ---- Photo ids and the gallery list ----
+
+// Converted photo ids are 8 base-36 digits; earlier times are not from this portal.
+const TIME_ID_LENGTH = 8;
+const EARLIEST_PHOTO_TIME = Date.UTC(2024, 0, 1);
+
+// Converted photos are named after their upload time (photoId in convert.js), so their ids give
+// the time; null for other names. A name that happens to decode to a recent time sorts among them.
+function photoTime(id) {
+    if (id.length !== TIME_ID_LENGTH) {
+        return null;
     }
-    return added;
+
+    const time = parseInt(id, ID_RADIX);
+    if (time < EARLIEST_PHOTO_TIME || time > Date.now() + DAY_MILLISECONDS) {
+        return null;
+    }
+
+    return time;
 }
 
-async function deletePhoto(id) {
-    try {
-        const response = await fetch('/api/images/' + id, { method: 'DELETE' });
-        const text = await response.text();
-        if (response.ok) {
-            showToast('Photo deleted');
-        } else {
-            showToast('Delete failed: ' + text);
-        }
-    } catch (error) {
-        showToast('Delete failed: ' + error.message);
-    }
+// Newest converted photos first, then the other names in the device's order.
+function newestFirst(ids) {
+    const timed = ids.filter((id) => photoTime(id) !== null);
+    const named = ids.filter((id) => photoTime(id) === null);
+    timed.sort((first, second) => photoTime(second) - photoTime(first));
 
-    await load();
-}
-
-// Draws a gallery thumbnail into a larger picture; without one the canvas shows its placeholder.
-function drawPicture(canvas, thumbnail) {
-    const context = canvas.getContext('2d');
-    context.clearRect(0, 0, canvas.width, canvas.height);
-    canvas.classList.toggle('empty', !thumbnail);
-    if (thumbnail) {
-        context.drawImage(thumbnail, 0, 0, canvas.width, canvas.height);
-    }
+    return timed.concat(named);
 }
 
 // "Added 14 November" for converted photos (the year only when it is not this year); empty for
@@ -565,6 +545,127 @@ function describeAdded(id) {
     return 'Added ' + date.toLocaleDateString('en-GB', options);
 }
 
+// "Added 14 November", or the name when it gives no date (photos not added by this portal).
+function describeAddedOrName(id) {
+    const added = describeAdded(id);
+    if (added === '') {
+        return id;
+    }
+    return added;
+}
+
+function showList(ids) {
+    // The count is in the heading; an empty collection gets the welcome instead of a heading.
+    const empty = ids.length === 0;
+    message.hidden = true;
+    welcome.hidden = !empty;
+    collectionHeading.hidden = empty;
+    list.replaceChildren();
+
+    for (const id of newestFirst(ids)) {
+        const placeholder = document.createElement('span');
+        placeholder.className = 'thumbnail-placeholder';
+        placeholder.textContent = '(no picture)';
+
+        const picture = document.createElement('span');
+        picture.className = 'tile-picture';
+        picture.append(placeholder);
+
+        const item = document.createElement('li');
+        item.className = 'tile';
+        item.dataset.id = id;
+
+        const button = document.createElement('button');
+        button.className = 'tile-button';
+        button.setAttribute('aria-label', id);
+        button.append(picture);
+        button.addEventListener('click', () => openSheet(item));
+
+        item.append(button);
+        list.appendChild(item);
+    }
+}
+
+// Outlines the Show next pick with a dashed line; none when nothing is picked.
+function markNext() {
+    for (const item of list.children) {
+        item.classList.toggle('next', item.dataset.id === nextId);
+    }
+}
+
+// ---- Picture loading ----
+
+// The device serves one request at a time, so pictures are fetched one after another instead of
+// by the browser's parallel image loading. Each entry is { url, resolve }.
+const pictureQueue = [];
+let pictureQueueRunning = false;
+
+// Previews loaded in this session, by photo id, so a sheet opened again fetches nothing.
+const previews = new Map();
+
+// A tile queues its thumbnail once it comes within about one screen above or below the view, so
+// it is usually there before it scrolls in, and a long collection costs only what is scrolled to.
+const TILE_LOOKAHEAD = '100% 0px';
+let tileObserver = null;
+
+// Draws a gallery thumbnail into a larger picture; without one the canvas shows its placeholder.
+function drawPicture(canvas, thumbnail) {
+    const context = canvas.getContext('2d');
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    canvas.classList.toggle('empty', !thumbnail);
+    if (thumbnail) {
+        context.drawImage(thumbnail, 0, 0, canvas.width, canvas.height);
+    }
+}
+
+// Resolves with the loaded image, or null when the device has no such picture.
+function fetchPicture(url) {
+    return new Promise((resolve) => {
+        const image = new Image();
+        image.addEventListener('load', () => resolve(image));
+        image.addEventListener('error', () => resolve(null));
+        image.src = url;
+    });
+}
+
+// Resolves like fetchPicture once the picture's turn came; `first` puts it before the waiting
+// ones (a sheet's preview before gallery thumbnails).
+function queuePicture(url, { first }) {
+    return new Promise((resolve) => {
+        if (first) {
+            pictureQueue.unshift({ url, resolve });
+        } else {
+            pictureQueue.push({ url, resolve });
+        }
+        runPictureQueue();
+    });
+}
+
+async function runPictureQueue() {
+    if (pictureQueueRunning) {
+        return;
+    }
+
+    pictureQueueRunning = true;
+    while (pictureQueue.length > 0) {
+        const entry = pictureQueue.shift();
+        entry.resolve(await fetchPicture(entry.url));
+    }
+    pictureQueueRunning = false;
+}
+
+// Drops the waiting pictures (they resolve with null) and stops an older list's tiles from
+// queueing more.
+function clearPictureQueue() {
+    if (tileObserver) {
+        tileObserver.disconnect();
+        tileObserver = null;
+    }
+    for (const entry of pictureQueue.splice(0)) {
+        entry.resolve(null);
+    }
+}
+
 // Resolves with the photo's preview, or null when it has none. Kept for the session, except a
 // missing one, which may be uploaded meanwhile.
 async function loadPreview(id) {
@@ -579,22 +680,52 @@ async function loadPreview(id) {
     return previews.get(id);
 }
 
-// Draws the preview over the thumbnail, if the sheet still shows that photo.
-async function showPreview(id) {
-    const preview = await loadPreview(id);
-    if (preview && sheet.open && sheetId === id) {
-        drawPicture(sheetPicture, preview);
+function showThumbnail(item, image) {
+    const placeholder = item.querySelector('.thumbnail-placeholder');
+    if (!image || !placeholder) {
+        return;
+    }
+
+    image.className = 'thumbnail';
+    image.alt = '';
+    placeholder.replaceWith(image);
+    // Only while the preview has not drawn it, for photos without one.
+    if (item.classList.contains('current') && onFramePicture.classList.contains('empty')) {
+        drawPicture(onFramePicture, image);
     }
 }
 
-// The picture above the gallery is drawn from the preview, which is sharp at that size; without
-// one, the thumbnail fills in (showThumbnail).
-async function showFramePreview(id) {
-    const preview = await loadPreview(id);
-    if (preview && !onFrame.hidden && onFrame.dataset.id === id) {
-        drawPicture(onFramePicture, preview);
+function queueThumbnail(item) {
+    queuePicture('/thumbs/' + item.dataset.id + '.jpg', { first: false }).then((image) =>
+        showThumbnail(item, image),
+    );
+}
+
+// The photo on the frame's thumbnail is queued at once, after its preview (markCurrent), in case
+// it has no preview; the other tiles queue theirs as they come near the view (TILE_LOOKAHEAD).
+function loadThumbnails() {
+    tileObserver = new IntersectionObserver(
+        (entries, observer) => {
+            for (const entry of entries) {
+                if (entry.isIntersecting) {
+                    observer.unobserve(entry.target);
+                    queueThumbnail(entry.target);
+                }
+            }
+        },
+        { rootMargin: TILE_LOOKAHEAD },
+    );
+
+    for (const item of list.children) {
+        if (item.classList.contains('current')) {
+            queueThumbnail(item);
+        } else {
+            tileObserver.observe(item);
+        }
     }
 }
+
+// ---- Photo sheet ----
 
 // The thumbnail is copied from the gallery tile at once; the preview follows (showPreview).
 function openSheet(item) {
@@ -628,6 +759,14 @@ function openSheet(item) {
 
     sheet.showModal();
     showPreview(sheetId);
+}
+
+// Draws the preview over the thumbnail, if the sheet still shows that photo.
+async function showPreview(id) {
+    const preview = await loadPreview(id);
+    if (preview && sheet.open && sheetId === id) {
+        drawPicture(sheetPicture, preview);
+    }
 }
 
 // Picks the sheet's photo to come next, or undoes that pick. The sheet closes first, because the
@@ -787,12 +926,23 @@ async function confirmDelete() {
     await deletePhoto(sheetId);
 }
 
-// Outlines the Show next pick with a dashed line; none when nothing is picked.
-function markNext() {
-    for (const item of list.children) {
-        item.classList.toggle('next', item.dataset.id === nextId);
+async function deletePhoto(id) {
+    try {
+        const response = await fetch('/api/images/' + id, { method: 'DELETE' });
+        const text = await response.text();
+        if (response.ok) {
+            showToast('Photo deleted');
+        } else {
+            showToast('Delete failed: ' + text);
+        }
+    } catch (error) {
+        showToast('Delete failed: ' + error.message);
     }
+
+    await load();
 }
+
+// ---- The photo on the frame ----
 
 // Outlines the photo on the panel (its id is in the status) and shows it above the gallery;
 // hidden when it is not in the list. Its preview is queued before the gallery's thumbnails.
@@ -839,154 +989,16 @@ async function showFrameCaption(id) {
     }
 }
 
-// Converted photos are named after their upload time (photoId in convert.js), so their ids give
-// the time; null for other names. A name that happens to decode to a recent time sorts among them.
-function photoTime(id) {
-    if (id.length !== TIME_ID_LENGTH) {
-        return null;
-    }
-
-    const time = parseInt(id, ID_RADIX);
-    if (time < EARLIEST_PHOTO_TIME || time > Date.now() + DAY_MILLISECONDS) {
-        return null;
-    }
-
-    return time;
-}
-
-// Newest converted photos first, then the other names in the device's order.
-function newestFirst(ids) {
-    const timed = ids.filter((id) => photoTime(id) !== null);
-    const named = ids.filter((id) => photoTime(id) === null);
-    timed.sort((first, second) => photoTime(second) - photoTime(first));
-
-    return timed.concat(named);
-}
-
-function showList(ids) {
-    // The count is in the heading; an empty collection gets the welcome instead of a heading.
-    const empty = ids.length === 0;
-    message.hidden = true;
-    welcome.hidden = !empty;
-    collectionHeading.hidden = empty;
-    list.replaceChildren();
-
-    for (const id of newestFirst(ids)) {
-        const placeholder = document.createElement('span');
-        placeholder.className = 'thumbnail-placeholder';
-        placeholder.textContent = '(no picture)';
-
-        const picture = document.createElement('span');
-        picture.className = 'tile-picture';
-        picture.append(placeholder);
-
-        const item = document.createElement('li');
-        item.className = 'tile';
-        item.dataset.id = id;
-
-        const button = document.createElement('button');
-        button.className = 'tile-button';
-        button.setAttribute('aria-label', id);
-        button.append(picture);
-        button.addEventListener('click', () => openSheet(item));
-
-        item.append(button);
-        list.appendChild(item);
+// The picture above the gallery is drawn from the preview, which is sharp at that size; without
+// one, the thumbnail fills in (showThumbnail).
+async function showFramePreview(id) {
+    const preview = await loadPreview(id);
+    if (preview && !onFrame.hidden && onFrame.dataset.id === id) {
+        drawPicture(onFramePicture, preview);
     }
 }
 
-// Resolves with the loaded image, or null when the device has no such picture.
-function fetchPicture(url) {
-    return new Promise((resolve) => {
-        const image = new Image();
-        image.addEventListener('load', () => resolve(image));
-        image.addEventListener('error', () => resolve(null));
-        image.src = url;
-    });
-}
-
-// Resolves like fetchPicture once the picture's turn came; `first` puts it before the waiting
-// ones (a sheet's preview before gallery thumbnails).
-function queuePicture(url, { first }) {
-    return new Promise((resolve) => {
-        if (first) {
-            pictureQueue.unshift({ url, resolve });
-        } else {
-            pictureQueue.push({ url, resolve });
-        }
-        runPictureQueue();
-    });
-}
-
-async function runPictureQueue() {
-    if (pictureQueueRunning) {
-        return;
-    }
-
-    pictureQueueRunning = true;
-    while (pictureQueue.length > 0) {
-        const entry = pictureQueue.shift();
-        entry.resolve(await fetchPicture(entry.url));
-    }
-    pictureQueueRunning = false;
-}
-
-// Drops the waiting pictures (they resolve with null) and stops an older list's tiles from
-// queueing more.
-function clearPictureQueue() {
-    if (tileObserver) {
-        tileObserver.disconnect();
-        tileObserver = null;
-    }
-    for (const entry of pictureQueue.splice(0)) {
-        entry.resolve(null);
-    }
-}
-
-function showThumbnail(item, image) {
-    const placeholder = item.querySelector('.thumbnail-placeholder');
-    if (!image || !placeholder) {
-        return;
-    }
-
-    image.className = 'thumbnail';
-    image.alt = '';
-    placeholder.replaceWith(image);
-    // Only while the preview has not drawn it, for photos without one.
-    if (item.classList.contains('current') && onFramePicture.classList.contains('empty')) {
-        drawPicture(onFramePicture, image);
-    }
-}
-
-function queueThumbnail(item) {
-    queuePicture('/thumbs/' + item.dataset.id + '.jpg', { first: false }).then((image) =>
-        showThumbnail(item, image),
-    );
-}
-
-// The photo on the frame's thumbnail is queued at once, after its preview (markCurrent), in case
-// it has no preview; the other tiles queue theirs as they come near the view (TILE_LOOKAHEAD).
-function loadThumbnails() {
-    tileObserver = new IntersectionObserver(
-        (entries, observer) => {
-            for (const entry of entries) {
-                if (entry.isIntersecting) {
-                    observer.unobserve(entry.target);
-                    queueThumbnail(entry.target);
-                }
-            }
-        },
-        { rootMargin: TILE_LOOKAHEAD },
-    );
-
-    for (const item of list.children) {
-        if (item.classList.contains('current')) {
-            queueThumbnail(item);
-        } else {
-            tileObserver.observe(item);
-        }
-    }
-}
+// ---- Loading the page ----
 
 // The device serves one request at a time, so the status is asked for after the list and the
 // thumbnails after the status.
@@ -1010,6 +1022,28 @@ function load() {
         })
         .then(loadThumbnails);
 }
+
+// ---- Uploads ----
+
+// The upload bar fills a whole block at a time; portal.css draws it as this many blocks.
+const BAR_BLOCKS = 20;
+
+// What uploadPicture sends: the thumbnail for the gallery and the preview for the photo sheet.
+const THUMBNAIL_UPLOAD = {
+    name: 'thumbnail',
+    route: '/api/thumbs/',
+    extension: '.jpg',
+    fitsDevice: thumbnailFitsDevice,
+};
+const PREVIEW_UPLOAD = {
+    name: 'preview',
+    route: '/api/previews/',
+    extension: '.png',
+    fitsDevice: previewFitsDevice,
+};
+
+// The start of the frame's answer when the photo is stored but its progress is not.
+const PHOTO_STORED_ANSWER = 'photo stored';
 
 // XMLHttpRequest instead of fetch because only it reports upload progress. Resolves with true
 // when the device stored the photo.
@@ -1163,6 +1197,8 @@ function offerSeeIt(row, id) {
     row.head.append(link);
 }
 
+// ---- Tabs ----
+
 // The tab bar shows one view at a time; the hidden views keep their state.
 function showView(viewId) {
     for (const view of document.querySelectorAll('.view')) {
@@ -1182,9 +1218,10 @@ function showView(viewId) {
     window.scrollTo(0, 0);
 }
 
-for (const tab of document.querySelectorAll('.tab')) {
-    tab.addEventListener('click', () => showView(tab.dataset.view));
-}
+// ---- Sleeping and the exit screen ----
+
+// The exit screen's fade-in (portal.css); the app stays hidden under the paper until then.
+const REFRESH_MILLISECONDS = 1000;
 
 // Ends the portal so the frame sleeps now. The frame turns Wi-Fi off right after it answers, so a
 // lost connection counts as finished too; only an error answer keeps the app open.
@@ -1279,6 +1316,12 @@ function showFinishedScreen(picture, title, text) {
     }, REFRESH_MILLISECONDS);
 }
 
+// ---- Wiring ----
+
+for (const tab of document.querySelectorAll('.tab')) {
+    tab.addEventListener('click', () => showView(tab.dataset.view));
+}
+
 finishButton.addEventListener('click', finishSession);
 document.getElementById('sleep-open').addEventListener('click', openSleepSheet);
 document.getElementById('sleep-cancel').addEventListener('click', () => sleepSheet.close());
@@ -1312,6 +1355,7 @@ quietEnd.addEventListener('change', pickQuietHours);
 
 sheetNext.addEventListener('click', toggleNext);
 document.getElementById('welcome-add').addEventListener('click', () => showView('view-add'));
+
 sheetCaption.addEventListener('click', startCaptionEdit);
 sheetCaptionField.addEventListener('input', () => {
     fitCaptionField();
@@ -1330,11 +1374,13 @@ sheetCaptionField.addEventListener('keydown', (event) => {
     }
 });
 sheetCaptionField.addEventListener('blur', finishCaptionEdit);
+
 document.getElementById('sheet-delete').addEventListener('click', () => {
     sheetActions.hidden = true;
     sheetConfirm.hidden = false;
 });
 document.getElementById('sheet-cancel').addEventListener('click', () => sheet.close());
+
 sheetShow.addEventListener('click', askShowNow);
 document.getElementById('sheet-show-go').addEventListener('click', showNow);
 document.getElementById('sheet-show-cancel').addEventListener('click', () => {

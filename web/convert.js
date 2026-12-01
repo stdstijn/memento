@@ -1,5 +1,7 @@
 // Photo conversion without the DOM, so Node can test it (web/convert_test.js).
 
+// ---- Panel and palette ----
+
 const PANEL_WIDTH = 600;
 const PANEL_HEIGHT = 448;
 const CHANNELS_RGBA = 4;
@@ -30,11 +32,15 @@ const MATCH_PALETTE = [
     [255, 128, 0],
 ];
 
+// ---- Dither ----
+
 // Floyd-Steinberg weights, in sixteenths.
 const ERROR_AHEAD = 7 / 16;
 const ERROR_BELOW_BEHIND = 3 / 16;
 const ERROR_BELOW = 5 / 16;
 const ERROR_BELOW_AHEAD = 1 / 16;
+
+// ---- Display BMP ----
 
 // The display BMP the device accepts (is_valid_display_bmp_header in display_bmp.cpp): 24-bit,
 // uncompressed, bottom-up rows of B, G, R. 600 pixels of 3 bytes need no row padding.
@@ -56,6 +62,8 @@ const BMP_PLANES_OFFSET = 26;
 const BMP_BITS_PER_PIXEL_OFFSET = 28;
 const BMP_PIXEL_DATA_SIZE_OFFSET = 34;
 
+// ---- Photo id, zoom and the thumbnail and preview pictures ----
+
 const ID_RADIX = 36;
 
 // Zoom goes up to this factor; zoom 1 covers the panel exactly, smaller zooms add bars.
@@ -75,6 +83,8 @@ const PREVIEW_TYPE = 'image/png';
 // The device rejects larger previews (max_preview_size in thumbnail.hpp).
 const PREVIEW_MAX_BYTES = 128 * 1024;
 
+// ---- Palette PNG ----
+
 // Palette PNG (encodePalettePng): 8-bit indices, colour type 3, no interlace, and filter type 0
 // (none) on every row, which compresses dithered rows about as well as the others.
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -92,6 +102,8 @@ const CRC32_ALL_BITS = 0xffffffff;
 const BYTE_VALUES = 256;
 const BITS_PER_BYTE = 8;
 const LOW_BYTE = 0xff;
+
+// ---- Placing the photo ----
 
 // The scale at which the photo just covers the whole panel.
 function coverScale(sourceWidth, sourceHeight) {
@@ -153,6 +165,8 @@ function panCenter(sourceWidth, sourceHeight, zoom, centerX, centerY, deltaX, de
     };
 }
 
+// ---- Dithering ----
+
 // The index of the closest colour in `palette` (MATCH_PALETTE unless given).
 function nearestPaletteIndex(red, green, blue, palette = MATCH_PALETTE) {
     let bestIndex = 0;
@@ -198,6 +212,7 @@ function ditherToIndices(rgba, width, height) {
     }
 
     const error = [0, 0, 0];
+
     for (let y = 0; y < height; ++y) {
         let step = 1;
         let x = 0;
@@ -243,6 +258,8 @@ function paintIndices(indices, palette, rgba) {
     }
 }
 
+// ---- Encoding the display BMP ----
+
 function writeBmpHeader(view) {
     view.setUint8(0, 'B'.charCodeAt(0));
     view.setUint8(1, 'M'.charCodeAt(0));
@@ -285,6 +302,8 @@ function photoId(milliseconds) {
     return milliseconds.toString(ID_RADIX);
 }
 
+// ---- Thumbnail ----
+
 // Halves both sides by averaging 2 x 2 blocks (`width` and `height` even), so a dither keeps the
 // colour it shows from a distance. Canvas scaling samples only some pixels and differs between
 // browsers. Returns opaque RGBA (ImageData layout).
@@ -313,6 +332,8 @@ function averageHalf(rgba, width, height) {
 
     return half;
 }
+
+// ---- Palette PNG encoding ----
 
 const CRC32_TABLE = makeCrc32Table();
 
@@ -348,9 +369,11 @@ function pngChunk(type, data) {
     const chunk = new Uint8Array(PNG_CHUNK_OVERHEAD + data.length);
     const view = new DataView(chunk.buffer);
     view.setUint32(0, data.length);
+
     for (let index = 0; index < type.length; ++index) {
         chunk[PNG_FIELD_SIZE + index] = type.charCodeAt(index);
     }
+
     chunk.set(data, PNG_DATA_OFFSET);
     const crcEnd = PNG_DATA_OFFSET + data.length;
     view.setUint32(crcEnd, crc32(chunk.subarray(PNG_FIELD_SIZE, crcEnd)));
@@ -396,6 +419,8 @@ async function encodePalettePng(indices, width, height, palette) {
     return new Uint8Array(await new Blob(parts).arrayBuffer());
 }
 
+// ---- Size limits ----
+
 // Empty or larger blobs are not worth sending: the device rejects them.
 function thumbnailFitsDevice(byteCount) {
     return byteCount > 0 && byteCount <= THUMBNAIL_MAX_BYTES;
@@ -404,6 +429,8 @@ function thumbnailFitsDevice(byteCount) {
 function previewFitsDevice(byteCount) {
     return byteCount > 0 && byteCount <= PREVIEW_MAX_BYTES;
 }
+
+// ---- Node exports ----
 
 // Browsers load this as a plain script; Node's tests load it as a module.
 if (typeof module !== 'undefined') {

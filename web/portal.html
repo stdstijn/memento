@@ -7,12 +7,14 @@
     <link rel="stylesheet" href="/portal.css">
   </head>
   <body>
+    <!-- Header: wordmark and the sleep button -->
     <header>
       <h1>memento</h1>
       <button id="sleep-open" class="header-sleep" aria-label="Let the frame sleep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.6A7.5 7.5 0 0 1 9.4 4.5a7.5 7.5 0 1 0 10.1 10.1z"/></svg></button>
     </header>
 
     <main>
+      <!-- Photos: the photo on the frame, then the collection -->
       <section class="view" id="view-photos">
         <figure id="on-frame" class="on-frame" hidden>
           <canvas id="on-frame-picture" width="600" height="448"></canvas>
@@ -36,6 +38,7 @@
         <ul id="images"></ul>
       </section>
 
+      <!-- Add: choose a photo, then the editor and the upload rows -->
       <section class="view" id="view-add" hidden>
         <label id="photo-choose" class="choose-area" for="photo-picker">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 8"/></svg>
@@ -59,7 +62,8 @@
             <input type="range" id="zoom" min="1" step="any" value="1" aria-label="Zoom" disabled>
           </div>
           <div class="caption-block">
-            <input id="new-caption" class="caption-field" placeholder="Add a caption (optional)" aria-label="Caption">
+            <input id="new-caption" class="caption-field" placeholder="Add a caption (optional)"
+                   aria-label="Caption">
             <span id="new-caption-note" class="caption-limit" hidden></span>
           </div>
           <button id="upload-converted" hidden>Add to the frame</button>
@@ -71,6 +75,7 @@
         <ul id="converted-uploads" class="upload-rows"></ul>
       </section>
 
+      <!-- Frame: status, settings, help and details -->
       <section class="view" id="view-info" hidden>
         <p id="problem" class="banner" hidden></p>
 
@@ -120,6 +125,7 @@
       </section>
     </main>
 
+    <!-- The photo sheet: caption, show now, show next and delete -->
     <dialog id="photo-sheet" class="sheet">
       <div class="sheet-body">
         <div class="sheet-top">
@@ -131,7 +137,8 @@
           <button id="sheet-caption" class="caption-text" hidden>
             <span id="sheet-caption-text"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
           </button>
-          <textarea id="sheet-caption-field" class="caption-field inline" rows="1" aria-label="Caption" hidden></textarea>
+          <textarea id="sheet-caption-field" class="caption-field inline" rows="1" aria-label="Caption"
+                    hidden></textarea>
           <div class="sheet-added caption-meta">
             <span id="sheet-added"></span>
             <span id="sheet-caption-note" class="caption-limit"></span>
@@ -161,6 +168,7 @@
       </div>
     </dialog>
 
+    <!-- The sleep sheet -->
     <dialog id="sleep-sheet" class="sheet sleep-sheet">
       <div class="sheet-body">
         <svg class="sleep-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.6A7.5 7.5 0 0 1 9.4 4.5a7.5 7.5 0 1 0 10.1 10.1z"/></svg>
@@ -174,6 +182,7 @@
       </div>
     </dialog>
 
+    <!-- Toast and the exit screen -->
     <div id="toast" role="status"></div>
 
     <div id="finished" class="finished" hidden>
@@ -183,6 +192,7 @@
       <p id="finished-text">Hold the frame's button for 3 seconds to come back here.</p>
     </div>
 
+    <!-- Tab bar -->
     <nav class="tabs">
       <button class="tab active" data-view="view-photos" aria-current="page">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="10"/><path d="M8 19h13V9"/></svg>
@@ -198,6 +208,7 @@
       </button>
     </nav>
 
+    <!-- One global scope: the order matters (see web/README.md) -->
     <script src="/convert.js"></script>
     <script src="/portal.js"></script>
     <script src="/editor.js"></script>

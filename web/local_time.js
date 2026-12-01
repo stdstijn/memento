@@ -2,15 +2,24 @@
 // Browsers know the zone's name but the frame has no zone database, so the rule is derived from
 // the offsets the phone reports across one year: "STD-1DST-2,M3.5.0/2,M10.5.0/3".
 
+// ---- Constants ----
+
+// Milliseconds
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
+const MS_PER_SECOND = 1000;
+
+// Calendar
 const MINUTES_PER_HOUR = 60;
 const DAYS_PER_WEEK = 7;
 const LAST_WEEK = 5;
-const MS_PER_SECOND = 1000;
+
+// Seconds
 const SECONDS_PER_MINUTE = 60;
 const SECONDS_PER_HOUR = 60 * SECONDS_PER_MINUTE;
 const SECONDS_PER_DAY = 24 * SECONDS_PER_HOUR;
+
+// ---- POSIX rule text ----
 
 // "-1", "5", "-5:45": POSIX counts hours west of UTC, so the sign is the opposite of the offset.
 function posixOffset(eastMinutes) {
@@ -34,6 +43,8 @@ function clockText(minutes) {
 
     return hours + ':' + String(rest).padStart(2, '0');
 }
+
+// ---- Finding the offset changes ----
 
 // The first whole minute in (before, after] with the offset reported at after.
 function changeMoment(before, after, offsetAt) {
@@ -73,6 +84,8 @@ function offsetChanges(year, offsetAt) {
 
     return changes;
 }
+
+// ---- The rule ----
 
 // "M3.5.0/2": the month, the week of the month (5 for the last) and the weekday of a change, and
 // its local time on the clock that was valid until then.
@@ -120,6 +133,8 @@ function phoneTimeZoneRule() {
     return timeZoneRule(new Date().getFullYear(), offsetAt);
 }
 
+// ---- Quiet hours and the next wake ----
+
 function isQuietSecond(secondOfDay, quiet) {
     const start = quiet.start * SECONDS_PER_HOUR;
     const end = quiet.end * SECONDS_PER_HOUR;
@@ -141,6 +156,7 @@ function sleepAfterPortalSeconds(now, intervalSeconds, quiet) {
     const secondOfDay =
         now.getHours() * SECONDS_PER_HOUR + now.getMinutes() * SECONDS_PER_MINUTE + now.getSeconds();
     const wake = (secondOfDay + intervalSeconds) % SECONDS_PER_DAY;
+
     if (!isQuietSecond(wake, quiet)) {
         return intervalSeconds;
     }
@@ -153,6 +169,7 @@ function sleepAfterPortalSeconds(now, intervalSeconds, quiet) {
 function calendarDaysBetween(from, to) {
     const fromDay = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
     const toDay = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
+
     return Math.round((toDay - fromDay) / (SECONDS_PER_DAY * MS_PER_SECOND));
 }
 

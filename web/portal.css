@@ -15,25 +15,32 @@
     --danger-button: #f2e1dc;
     /* Inactive tabs on the ink tab bar */
     --on-ink-muted: #b9b2a7;
+
     --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, monospace;
+
     --page-width: 40rem;
     --page-padding: 20px;
     --photo-shadow: 0 0 0 1px rgb(38 35 31 / 0.12), 0 12px 24px -14px rgb(38 35 31 / 0.5);
+
     /* The floating tab bar: its height and how far above the bottom it floats. */
     --tab-bar-height: 52px;
     --tab-bar-offset: 22px;
     --tab-bar-space: calc(var(--tab-bar-height) + var(--tab-bar-offset) + env(safe-area-inset-bottom));
+
     /* The seven panel colours as the e-ink shows them, the last quarter of each dithered into the
        next (7 x 12 pixels). */
     --colour-band: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFQAAAAECAIAAACfh49hAAAAOElEQVR42mNQU1bEgzY5WRBEF8pMCKJHx7wIIq8yP4LIyq+HIHrz8gGRiAG/54e3/xlGY36E+h8AJ2nmgrc81V0AAAAASUVORK5CYII=");
+
     /* Grey ordered dither on the panel's white, for photos without a picture */
     --placeholder: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAGUlEQVR42mM4eWjbm5cPICQDnAXioMvAEQAaaykNpjNDsQAAAABJRU5ErkJggg==") 0 0 / 8px 8px;
+
     /* Panel colours as the e-ink shows them, for the bars: progress blue, battery green, orange
        when half and red when low (red is --danger). */
     --panel-blue: #3a4e8c;
     --panel-green: #4a764e;
     --panel-orange: #d07634;
+
     /* Bars are 20 blocks with 2 px gaps; they fill a whole block at a time, like the panel
        updating in steps (portal.js rounds the upload to whole blocks). */
     /* One block and its gap per tile; round repeats it a whole number of times (20). */
