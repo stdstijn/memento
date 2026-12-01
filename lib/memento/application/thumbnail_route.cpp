@@ -103,9 +103,18 @@ void ThumbnailRoute::receive_upload()
         }
         case UPLOAD_FILE_ABORTED:
         {
-            thumbnail_store.abort_upload();
+            // The library also reports an abort when the client leaves right after the last chunk.
+            if (upload_outcome == UploadOutcome::Published)
+            {
+                ESP_LOGW(tag, "client left before the reply; thumbnail kept");
+            }
+            else
+            {
+                thumbnail_store.abort_upload();
+                ESP_LOGW(tag, "thumbnail upload aborted: client disconnected");
+            }
+
             upload_outcome = UploadOutcome::None;
-            ESP_LOGW(tag, "thumbnail upload aborted: client disconnected");
             break;
         }
     }
