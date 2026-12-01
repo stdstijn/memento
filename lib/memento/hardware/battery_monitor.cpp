@@ -40,19 +40,26 @@ etl::optional<std::uint8_t> BatteryMonitor::read_percent() const
 std::uint32_t BatteryMonitor::read_voltage_mv() const
 {
     std::uint32_t total_milivolt = 0;
+    std::uint32_t good_readings = 0;
 
+    // A failed reading is left out, so one glitch cannot read as "no battery" and end a hold.
     for (std::uint32_t reading = 0; reading < readings_per_measurement; ++reading)
     {
         const std::uint32_t milivolt = read_once_mv();
 
-        if (milivolt == 0)
+        if (milivolt != 0)
         {
-            return 0;
+            total_milivolt += milivolt;
+            ++good_readings;
         }
-        total_milivolt += milivolt;
     }
 
-    const std::uint32_t milivolt = total_milivolt / readings_per_measurement;
+    if (good_readings == 0)
+    {
+        return 0;
+    }
+
+    const std::uint32_t milivolt = total_milivolt / good_readings;
 
     ESP_LOGD(tag, "battery voltage %u mV", milivolt);
 
