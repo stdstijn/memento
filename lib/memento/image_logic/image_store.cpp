@@ -1,5 +1,4 @@
 #include "image_store.hpp"
-#include "display_bmp.hpp"
 #include "image_collection.hpp"
 #include "shuffle_bag.hpp"
 
@@ -52,9 +51,6 @@ etl::expected<ImageEntry, ImageStoreError> ImageStore::add_image(
 
     ImageEntry entry;
     entry.id.assign(id.data(), id.size());
-    entry.size_bytes = display_bmp_size;
-    // The device has no clock to timestamp uploads.
-    entry.uploaded_at = 0;
 
     if (!collection.insert_sorted(entry))
     {

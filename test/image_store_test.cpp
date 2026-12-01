@@ -1,5 +1,4 @@
 #include "collection_state.hpp"
-#include "display_bmp.hpp"
 #include "image_collection.hpp"
 #include "image_store.hpp"
 
@@ -27,8 +26,6 @@ void test_image_store_validates_and_registers_images()
     const auto added = image_store.add_image("photo01", state);
     TEST_ASSERT_TRUE(added.has_value());
     TEST_ASSERT_EQUAL_STRING("photo01", added->id.c_str());
-    TEST_ASSERT_EQUAL_UINT32(memento::display_bmp_size, added->size_bytes);
-    TEST_ASSERT_EQUAL_UINT32(0, added->uploaded_at);
     TEST_ASSERT_TRUE(collection.contains("photo01"));
 
     const auto duplicate = image_store.add_image("photo01", state);
