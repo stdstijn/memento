@@ -40,7 +40,6 @@ void run_state_codec_tests();
 void run_shuffle_bag_tests();
 void run_image_entry_tests();
 void run_image_collection_tests();
-void run_image_store_tests();
 void run_collection_state_tests();
 void run_display_bmp_tests();
 void run_thumbnail_tests();
@@ -66,7 +65,6 @@ int main()
     run_shuffle_bag_tests();
     run_image_entry_tests();
     run_image_collection_tests();
-    run_image_store_tests();
     run_collection_state_tests();
     run_display_bmp_tests();
     run_thumbnail_tests();

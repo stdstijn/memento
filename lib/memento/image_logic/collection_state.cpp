@@ -1,4 +1,5 @@
 #include "collection_state.hpp"
+#include "shuffle_bag.hpp"
 
 namespace memento
 {
@@ -40,6 +41,56 @@ etl::optional<std::size_t> take_next_image(FrameState& state, const ImageCollect
     }
 
     return index;
+}
+
+bool add_image(FrameState& state, ImageCollection& collection, etl::string_view id)
+{
+    // A duplicate would shift the shuffle bag, and a sorted insert into a full collection drops the
+    // largest id.
+    if (collection.contains(id) || collection.full())
+    {
+        return false;
+    }
+
+    ImageEntry entry;
+    entry.id.assign(id.data(), id.size());
+
+    const bool inserted = collection.insert_sorted(entry);
+    const etl::optional<std::size_t> index = collection.index_of(id);
+    if (!inserted || !index)
+    {
+        return false;
+    }
+
+    insert_into_shuffle_bag(state.shown_images, *index);
+    state.collection_fingerprint = collection.fingerprint();
+
+    return true;
+}
+
+bool delete_image(FrameState& state, ImageCollection& collection, etl::string_view id)
+{
+    const etl::optional<std::size_t> index = collection.remove(id);
+    if (!index)
+    {
+        return false;
+    }
+
+    remove_from_shuffle_bag(state.shown_images, *index);
+
+    // The next cycle draws a fresh image from the bag.
+    if (etl::string_view(state.current_image_id) == id)
+    {
+        state.current_image_id.clear();
+    }
+    if (etl::string_view(state.next_image_id) == id)
+    {
+        state.next_image_id.clear();
+    }
+
+    state.collection_fingerprint = collection.fingerprint();
+
+    return true;
 }
 
 } // namespace memento

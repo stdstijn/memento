@@ -5,7 +5,6 @@
 #include "collection_state.hpp"
 #include "epoch_text.hpp"
 #include "image_entry.hpp"
-#include "image_store.hpp"
 #include "interval_text.hpp"
 #include "json_text.hpp"
 #include "quiet_text.hpp"
@@ -861,8 +860,7 @@ void PortalRoutes::delete_image()
     thumbnail_store.remove(id);
     caption_store.remove(id);
 
-    ImageStore image_store(image_collection);
-    if (!image_store.delete_image(id, state))
+    if (!memento::delete_image(state, image_collection, id))
     {
         ESP_LOGE(tag, "photo %s removed but not in the collection", id_argument.c_str());
         server.send(http_internal_error, text_content_type, "photo list out of date");

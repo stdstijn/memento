@@ -4,6 +4,7 @@
 #include "memento_types.hpp"
 
 #include <etl/optional.h>
+#include <etl/string_view.h>
 
 #include <cstddef>
 
@@ -18,5 +19,18 @@ namespace memento
 [[nodiscard]] etl::optional<std::size_t> take_next_image(
     FrameState& state,
     const ImageCollection& collection);
+
+// Registers a new photo in sorted position and keeps `state` consistent: it joins the current
+// shuffle round unshown and the stored fingerprint follows, so the next wake keeps the round. The
+// id must already be valid. False, with nothing changed, when it is already present or the
+// collection is full.
+[[nodiscard]] bool add_image(FrameState& state, ImageCollection& collection, etl::string_view id);
+
+// Removes a photo and keeps `state` consistent: its shuffle bit goes, the current or picked photo is
+// cleared when it was this one, and the fingerprint follows. False when it is not in the collection.
+[[nodiscard]] bool delete_image(
+    FrameState& state,
+    ImageCollection& collection,
+    etl::string_view id);
 
 } // namespace memento

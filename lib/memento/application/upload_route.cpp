@@ -2,7 +2,6 @@
 
 #include "collection_state.hpp"
 #include "image_entry.hpp"
-#include "image_store.hpp"
 
 #include <Arduino.h>
 #include <etl/string_view.h>
@@ -198,8 +197,7 @@ UploadRoute::UploadOutcome UploadRoute::register_upload()
         ESP_LOGI(tag, "collection changed since the last save; shuffle progress reset");
     }
 
-    ImageStore image_store(image_collection);
-    if (!image_store.add_image(upload_id, state))
+    if (!add_image(state, image_collection, upload_id))
     {
         ESP_LOGE(tag, "photo %s stored but not added to the collection", upload_id.c_str());
         return UploadOutcome::StateNotSaved;
