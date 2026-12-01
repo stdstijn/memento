@@ -51,6 +51,8 @@ private:
 
     void run_cycle_after_portal();
 
+    void signal_battery_hold();
+
     // Remembers a failure the user can act on, with the wake it happened in, until a later photo
     // cycle succeeds. It is kept in RTC memory, so it survives deep sleep but not a power loss.
     void record_problem(FrameProblem occurred);

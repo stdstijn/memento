@@ -49,14 +49,17 @@ constexpr std::uint32_t seconds_per_minute = 60;
 
 // Status LED: low levels, because the light sits next to a photo. Timer wakes stay dark. Blue and
 // green may look dim at 3.3 V; the colours are a first guess until the LED is seen in the case.
+// Amber says the battery hold refused a button press; the photo already carries the charge note.
 constexpr LedColor held_color{48, 48, 48};
 constexpr LedColor long_press_color{0, 0, 64};
 constexpr LedColor short_press_color{0, 64, 0};
 constexpr LedColor portal_color{0, 0, 64};
 constexpr LedColor problem_color{64, 0, 0};
+constexpr LedColor hold_color{64, 24, 0};
 constexpr std::uint32_t short_press_fade_miliseconds = 1000;
 constexpr std::uint32_t portal_breath_miliseconds = 4000;
 constexpr std::uint32_t problem_blink_miliseconds = 1000;
+constexpr std::uint32_t hold_fade_miliseconds = 2000;
 
 // Drawn over the photo when the hold starts, so the frame still shows a photo while it waits.
 constexpr char charge_note[] = "Please charge";
@@ -403,6 +406,7 @@ void MementoApplication::run_cycle()
     if (saved_hold(state) == BatteryHold::On && hold == BatteryHold::On)
     {
         ESP_LOGI(tag, "cycle skipped: battery hold");
+        signal_battery_hold();
         return;
     }
 
@@ -506,7 +510,16 @@ void MementoApplication::run_portal()
         return;
     }
 
-    load_frame_state();
+    const FrameState state = load_frame_state();
+
+    // Wi-Fi would drain a battery that is already low, so the portal waits for the charge.
+    const BatteryHold hold = battery_hold_after(saved_hold(state), battery_monitor.read_percent());
+    if (hold == BatteryHold::On)
+    {
+        ESP_LOGI(tag, "portal refused: battery hold");
+        signal_battery_hold();
+        return;
+    }
 
     if (!image_directory.remove_temp_files())
     {
@@ -653,6 +666,15 @@ void MementoApplication::drop_failed_pick(FrameState& state)
     }
 
     ESP_LOGI(tag, "picked photo failed; pick cleared, the shuffle continues next time");
+}
+
+// A button press while the hold is on does nothing but this amber fade; timer wakes stay dark.
+void MementoApplication::signal_battery_hold()
+{
+    if (wake_reason == WakeReason::Button)
+    {
+        status_led.fade_out(hold_color, hold_fade_miliseconds);
+    }
 }
 
 void MementoApplication::show_problem()
