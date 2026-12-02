@@ -1,3 +1,4 @@
+#include <build_info.hpp>
 #include <memento_application.hpp>
 
 #include <Arduino.h>
@@ -38,7 +39,13 @@ void setup()
 
     etl::error_handler::set_callback<log_etl_error>();
 
-    ESP_LOGI(tag, "Memento starting");
+    const memento::BuildInfo build = memento::build_info();
+    ESP_LOGI(
+        tag,
+        "Memento starting: version %s, built %s on %s",
+        build.version,
+        build.build_time,
+        build.build_host);
 
     application.setup();
 }

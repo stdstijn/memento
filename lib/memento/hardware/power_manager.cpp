@@ -224,6 +224,11 @@ void PowerManager::confirm_firmware()
     ESP_LOGI(tag, "firmware confirmed");
 }
 
+bool PowerManager::firmware_rolled_back() const
+{
+    return esp_ota_get_last_invalid_partition() != nullptr;
+}
+
 [[noreturn]] void PowerManager::restart()
 {
     esp_restart();

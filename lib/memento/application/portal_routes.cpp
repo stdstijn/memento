@@ -1,6 +1,7 @@
 #include "portal_routes.hpp"
 
 #include "battery_curve.hpp"
+#include "build_info.hpp"
 #include "caption_text.hpp"
 #include "collection_state.hpp"
 #include "epoch_text.hpp"
@@ -59,10 +60,12 @@ constexpr std::size_t image_send_chunk_size = 1436;
 
 // {"start":23,"end":23,"rule":""} around the longest rule, and the terminator.
 constexpr std::size_t quiet_text_capacity = 32 + max_time_zone_rule_length;
+// The build's version (git describe, about 25 characters) in quotes; null when it does not fit.
+constexpr std::size_t version_text_capacity = 48;
 // The status JSON: numbers of at most 20 digits, two photo ids, the problem line, the RTC time, the
-// quiet hours and the network name. Room for the largest of each; a new field may need a bump, and
-// a status that does not fit is answered with 500.
-constexpr std::size_t status_capacity = 512 + quiet_text_capacity;
+// quiet hours, the network name and the version. Room for the largest of each; a new field may
+// need a bump, and a status that does not fit is answered with 500.
+constexpr std::size_t status_capacity = 512 + quiet_text_capacity + version_text_capacity;
 constexpr std::size_t network_text_capacity =
     wifi_ssid_max_length * json_longest_escape_length + json_quotes_length;
 // The 20 digits of the largest 64-bit number and the terminator.
@@ -643,6 +646,19 @@ void PortalRoutes::serve_status()
         battery_hold_text = "true";
     }
 
+    etl::string<version_text_capacity> version_text;
+    if (!append_json_string(version_text, build_info().version))
+    {
+        version_text.assign("null");
+    }
+
+    // Whether the last firmware installed here crashed and the previous one came back.
+    const char* update_failed_text = "false";
+    if (power_manager.firmware_rolled_back())
+    {
+        update_failed_text = "true";
+    }
+
     char status[status_capacity];
     const int length = std::snprintf(
         status,
@@ -652,6 +668,7 @@ void PortalRoutes::serve_status()
         "\"rtc_epoch\":%s,\"battery_mv\":%u,\"battery_percent\":%s,\"battery_hold\":%s,"
         "\"sd_free_bytes\":%s,"
         "\"network\":%s,"
+        "\"version\":%s,\"update_failed\":%s,"
         "\"last_problem\":%s}",
         static_cast<unsigned>(image_collection.count()),
         static_cast<unsigned>(max_images),
@@ -666,6 +683,8 @@ void PortalRoutes::serve_status()
         battery_hold_text,
         free_bytes_text,
         network_text.c_str(),
+        version_text.c_str(),
+        update_failed_text,
         last_problem_text);
 
     if (length < 0 || static_cast<std::size_t>(length) >= sizeof(status))

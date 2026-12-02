@@ -47,6 +47,10 @@ public:
     // nothing for a firmware that is not pending
     void confirm_firmware();
 
+    // True when the last firmware installed through the portal crashed before it was confirmed and
+    // the previous one runs again; until another firmware is installed
+    [[nodiscard]] bool firmware_rolled_back() const;
+
     // Restarts the chip at once (no return from this call)
     [[noreturn]] void restart();
 };
