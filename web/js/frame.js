@@ -1,4 +1,5 @@
-// The Frame tab: the status tiles, Details, the frame's clock, the interval and the quiet hours.
+// The Frame tab: the status tiles, Details, the frame's clock, the interval, the quiet hours and the
+// firmware update.
 
 const infoTab = document.querySelector('.tab[data-view="view-info"]');
 const statusTiles = document.getElementById('status');
@@ -10,6 +11,10 @@ const quietStart = document.getElementById('quiet-start');
 const quietEnd = document.getElementById('quiet-end');
 const quietHours = document.getElementById('quiet-hours');
 const schedule = document.getElementById('schedule');
+const firmwarePicker = document.getElementById('firmware-picker');
+const firmwareInstall = document.getElementById('firmware-install');
+const firmwareProgress = document.getElementById('firmware-progress');
+const firmwareResult = document.getElementById('firmware-result');
 
 function describeInterval(seconds) {
     if (seconds % SECONDS_PER_DAY === 0) {
@@ -142,6 +147,10 @@ function describeDetails(info) {
     }
     rows.push(['Network', network]);
 
+    if (info.version) {
+        rows.push(['Version', info.version]);
+    }
+
     return rows;
 }
 
@@ -229,9 +238,17 @@ function showStatus(info) {
     markInterval(info.interval_seconds);
     markQuietHours(info.quiet);
 
-    const hasProblem = info.last_problem !== null;
+    const problems = [];
+    if (info.last_problem !== null) {
+        problems.push('Last problem: ' + info.last_problem);
+    }
+    if (info.update_failed) {
+        problems.push('The last firmware update failed; the frame went back to its previous firmware.');
+    }
+
+    const hasProblem = problems.length > 0;
     problemBanner.hidden = !hasProblem;
-    problemBanner.textContent = 'Last problem: ' + info.last_problem;
+    problemBanner.textContent = problems.join(' ');
 
     // A low battery also puts the dot on the Frame tab, now that the header no longer shows it.
     infoTab.classList.toggle('alert', hasProblem || battery.name === 'Low');
@@ -374,3 +391,74 @@ for (const button of quietButtons) {
 quietStart.addEventListener('change', pickQuietHours);
 
 quietEnd.addEventListener('change', pickQuietHours);
+
+// After a failed update: the frame keeps the firmware it had, and the file may be tried again.
+function endFirmwareUpdate(text) {
+    firmwareResult.textContent = text;
+    firmwareProgress.hidden = true;
+    firmwareInstall.disabled = false;
+    firmwarePicker.disabled = false;
+}
+
+// Sends the chosen file to the frame. XMLHttpRequest instead of fetch because only it reports upload
+// progress. The frame answers once the whole image is written and checked; after a success it
+// restarts into the new firmware, so the page loses the frame.
+function installFirmware() {
+    const file = firmwarePicker.files[0];
+    if (!file) {
+        return;
+    }
+
+    firmwareInstall.disabled = true;
+    firmwarePicker.disabled = true;
+    firmwareProgress.value = 0;
+    firmwareProgress.hidden = false;
+
+    const request = new XMLHttpRequest();
+    request.open('POST', '/api/firmware');
+
+    request.upload.addEventListener('progress', (event) => {
+        if (event.lengthComputable) {
+            firmwareProgress.value = Math.floor((event.loaded / event.total) * BAR_BLOCKS) / BAR_BLOCKS;
+            const percent = Math.round(firmwareProgress.value * PERCENT_PER_WHOLE);
+            firmwareResult.textContent = 'Installing… ' + percent + '%';
+        }
+    });
+
+    request.upload.addEventListener('load', () => {
+        firmwareResult.textContent = 'Checking on the frame…';
+    });
+
+    request.addEventListener('load', () => {
+        if (request.status === 200) {
+            firmwareResult.textContent = 'Installed. The frame restarts now: a rainbow on its light ' +
+                'means the new firmware runs. The photo stays as it is.';
+            return;
+        }
+
+        endFirmwareUpdate('Not installed (' + request.status + '): ' + request.responseText +
+            '. The frame keeps its current firmware.');
+    });
+
+    // The frame also drops the connection when it was installed just as the answer was due.
+    request.addEventListener('error', () => {
+        endFirmwareUpdate('The connection was lost. A rainbow on the frame means it was installed ' +
+            'after all; otherwise the frame keeps its current firmware.');
+    });
+
+    const form = new FormData();
+    form.append('file', file, file.name);
+    request.send(form);
+}
+
+firmwarePicker.addEventListener('change', () => {
+    const file = firmwarePicker.files[0];
+    firmwareInstall.disabled = !file;
+
+    firmwareResult.textContent = '';
+    if (file) {
+        firmwareResult.textContent = file.name;
+    }
+});
+
+firmwareInstall.addEventListener('click', installFirmware);

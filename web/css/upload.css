@@ -50,8 +50,10 @@
     font-size: 0.78rem;
 }
 
-/* Panel blue blocks on the paper track; each browser styles the bar through its own part. */
-.upload-rows progress {
+/* Panel blue blocks on the paper track; each browser styles the bar through its own part. The
+   firmware update in the Frame tab (frame.js) uses the same bar. */
+.upload-rows progress,
+#firmware-progress {
     width: 100%;
     height: 8px;
     border: 0;
@@ -61,14 +63,17 @@
     mask: var(--bar-blocks);
 }
 
-.upload-rows progress::-webkit-progress-bar {
+.upload-rows progress::-webkit-progress-bar,
+#firmware-progress::-webkit-progress-bar {
     background: var(--app);
 }
 
-.upload-rows progress::-webkit-progress-value {
+.upload-rows progress::-webkit-progress-value,
+#firmware-progress::-webkit-progress-value {
     background: var(--panel-blue);
 }
 
-.upload-rows progress::-moz-progress-bar {
+.upload-rows progress::-moz-progress-bar,
+#firmware-progress::-moz-progress-bar {
     background: var(--panel-blue);
 }

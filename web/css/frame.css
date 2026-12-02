@@ -156,6 +156,11 @@
     color: var(--ink-soft);
 }
 
+/* The firmware update's buttons and bar, below its text. */
+.card-row {
+    margin-top: 10px;
+}
+
 /* Details: a name and its value per row. */
 .facts {
     display: grid;

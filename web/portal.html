@@ -130,6 +130,19 @@
           <summary>Details</summary>
           <dl id="status-details" class="facts"></dl>
         </details>
+
+        <details class="card">
+          <summary>Firmware update</summary>
+          <p>Only for a firmware file (.bin) made for this frame. Photos and settings stay as they
+            are.</p>
+          <div class="button-row card-row">
+            <label class="button secondary" for="firmware-picker">Choose file</label>
+            <button id="firmware-install" disabled>Install</button>
+          </div>
+          <input type="file" id="firmware-picker" class="visually-hidden">
+          <progress id="firmware-progress" class="card-row" value="0" hidden></progress>
+          <p id="firmware-result"></p>
+        </details>
       </section>
     </main>
 
