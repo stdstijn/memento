@@ -132,8 +132,9 @@ void show_pattern_under_watchdog()
 
 } // namespace
 
-// Never confirms a firmware installed through the portal, so this build, sent there by mistake,
-// is rolled back after one wake: it has no portal to replace it with. Flashed over USB it is not
+// Never confirms a firmware installed through the portal, so this build, sent there by mistake, is
+// rolled back at the next power-on or reset: it has no portal to replace it with. Not after a
+// timer wake: the bootloader skips the check on wakes from deep sleep. Flashed over USB it is not
 // pending and keeps running. C linkage: the framework's weak default is C.
 extern "C" bool verifyRollbackLater()
 {
