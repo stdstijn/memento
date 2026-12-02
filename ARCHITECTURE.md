@@ -49,7 +49,7 @@ and every error path returns to the code that calls it.
 | `lib/memento/hardware/`, `core/` | board wrappers; types shared by two or more domains |
 | `web/` | the portal's browser code, embedded in the firmware |
 | `tools/prepare_images.py` | PC tool that makes display-ready photos |
-| `test/` | native unit tests |
+| `test/` | native unit tests: one Unity program in `test_native/`, with a folder per domain |
 | `hardware/case/` | printable case parts and the scripts that generate them |
 
 ## 2. Architecture
@@ -420,7 +420,7 @@ after another: the environments share build metadata. A new source in
 
 | Suite | What it covers |
 |---|---|
-| Native (Unity, in `test/`) | the `_logic` libraries, `mode_for_wake`, the error policy and the quiet-hours sleep |
+| Native (Unity, in `test/test_native/`) | the `_logic` libraries, `mode_for_wake`, the error policy and the quiet-hours sleep |
 | Node (`web/test/convert_test.js`) | placement, dithering, BMP encoding and the thumbnail helpers of `web/js/convert.js` |
 | Node (`web/test/local_time_test.js`) | the POSIX rule `web/js/local_time.js` derives, for real zones from Node's zone database |
 | Node (`web/test/load_test.js`) | the page's scripts load together in the order `portal.html` lists them: no duplicate names, none used too early |
