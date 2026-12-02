@@ -392,12 +392,21 @@ quietStart.addEventListener('change', pickQuietHours);
 
 quietEnd.addEventListener('change', pickQuietHours);
 
+// The frame answers a few seconds after the last byte. After an installed image it switches its
+// Wi-Fi off at once, and a browser may then wait for an answer that never comes.
+const FIRMWARE_ANSWER_WAIT_MILLISECONDS = 30000;
+
 // After a failed update: the frame keeps the firmware it had, and the file may be tried again.
 function endFirmwareUpdate(text) {
     firmwareResult.textContent = text;
     firmwareProgress.hidden = true;
     firmwareInstall.disabled = false;
     firmwarePicker.disabled = false;
+}
+
+function reportFirmwareConnectionLost() {
+    endFirmwareUpdate('The connection was lost. A rainbow on the frame means it was installed ' +
+        'after all; otherwise the frame keeps its current firmware.');
 }
 
 // Sends the chosen file to the frame. XMLHttpRequest instead of fetch because only it reports upload
@@ -425,9 +434,17 @@ function installFirmware() {
         }
     });
 
+    // A lost answer is reported like a lost connection; abort() fires no error event of its own.
+    let answerTimer = null;
     request.upload.addEventListener('load', () => {
         firmwareResult.textContent = 'Checking on the frame…';
+        answerTimer = setTimeout(() => {
+            request.abort();
+            reportFirmwareConnectionLost();
+        }, FIRMWARE_ANSWER_WAIT_MILLISECONDS);
     });
+
+    request.addEventListener('loadend', () => clearTimeout(answerTimer));
 
     request.addEventListener('load', () => {
         if (request.status === 200) {
@@ -441,10 +458,7 @@ function installFirmware() {
     });
 
     // The frame also drops the connection when it was installed just as the answer was due.
-    request.addEventListener('error', () => {
-        endFirmwareUpdate('The connection was lost. A rainbow on the frame means it was installed ' +
-            'after all; otherwise the frame keeps its current firmware.');
-    });
+    request.addEventListener('error', reportFirmwareConnectionLost);
 
     const form = new FormData();
     form.append('file', file, file.name);

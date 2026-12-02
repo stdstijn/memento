@@ -36,6 +36,10 @@ constexpr LedColor update_failed_color{64, 0, 0};
 constexpr std::uint32_t update_failed_blink_milliseconds = 250;
 constexpr std::uint32_t update_failed_signal_milliseconds = 3000;
 
+// After "updated" the session ends and Wi-Fi goes off at once, which can drop the reply before it
+// leaves; this pause gives it time. A guess, not measured.
+constexpr std::uint32_t updated_reply_settle_milliseconds = 500;
+
 } // namespace
 
 FirmwareRoute::FirmwareRoute(
@@ -259,6 +263,7 @@ void FirmwareRoute::answer_update()
         case UpdateOutcome::Written:
         {
             captive_portal.web_server().send(http_ok, text_content_type, "updated");
+            delay(updated_reply_settle_milliseconds);
             return;
         }
         case UpdateOutcome::None:
