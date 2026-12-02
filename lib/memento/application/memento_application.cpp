@@ -77,6 +77,17 @@ BatteryHold saved_hold(const FrameState& state)
     return BatteryHold::Off;
 }
 
+// "2026-11-28 21:40:12 UTC" for a time in UTC seconds.
+etl::array<char, clock_text_capacity> utc_text(std::time_t epoch)
+{
+    std::tm utc{};
+    gmtime_r(&epoch, &utc);
+
+    etl::array<char, clock_text_capacity> text{};
+    std::strftime(text.data(), text.size(), "%Y-%m-%d %H:%M:%S UTC", &utc);
+    return text;
+}
+
 void log_battery(etl::optional<std::uint8_t> battery_percent, BatteryHold hold)
 {
     if (!battery_percent.has_value())
@@ -117,13 +128,23 @@ void log_clock(RTCManager& rtc_manager)
         return;
     }
 
-    const std::time_t epoch = rtc_manager.get_epoch();
-    std::tm utc{};
-    gmtime_r(&epoch, &utc);
+    ESP_LOGI(tag, "RTC time %s", utc_text(rtc_manager.get_epoch()).data());
+}
 
-    etl::array<char, clock_text_capacity> text{};
-    std::strftime(text.data(), text.size(), "%Y-%m-%d %H:%M:%S UTC", &utc);
-    ESP_LOGI(tag, "RTC time %s", text.data());
+// When the running firmware was installed through the portal, next to the version in the boot
+// line. Its first boot still finds the previous install: this one is saved before its first sleep.
+void log_install()
+{
+    InstallRecord install_record;
+    const etl::optional<std::uint32_t> installed_epoch =
+        install_record.installed_epoch_of(build_info().version);
+    if (!installed_epoch.has_value())
+    {
+        ESP_LOGI(tag, "firmware not installed through the portal (or its time not saved)");
+        return;
+    }
+
+    ESP_LOGI(tag, "firmware installed through the portal at %s", utc_text(*installed_epoch).data());
 }
 
 // The saved interval, stretched past the quiet hours (sleep_seconds_for); logs the local time the
@@ -244,6 +265,7 @@ void MementoApplication::setup()
     }
 
     ESP_LOGI(tag, "wake reason %s", wake_reason.c_str());
+    log_install();
 
     if (problems.recorded() != FrameProblem::None)
     {
