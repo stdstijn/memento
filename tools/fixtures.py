@@ -88,12 +88,16 @@ def draw_frame(draw: ImageDraw.ImageDraw) -> None:
     draw.rectangle((0, 0, right, bottom), outline=BLACK)
 
     for x in range(TICK_STEP, SIZE[0], TICK_STEP):
-        length = TICK_LONG if x % (2 * TICK_STEP) == 0 else TICK_SHORT
+        length = TICK_SHORT
+        if x % (2 * TICK_STEP) == 0:
+            length = TICK_LONG
         draw.line((x, 0, x, length), fill=BLACK)
         draw.line((x, bottom - length, x, bottom), fill=BLACK)
 
     for y in range(TICK_STEP, SIZE[1], TICK_STEP):
-        length = TICK_LONG if y % (2 * TICK_STEP) == 0 else TICK_SHORT
+        length = TICK_SHORT
+        if y % (2 * TICK_STEP) == 0:
+            length = TICK_LONG
         draw.line((0, y, length, y), fill=BLACK)
         draw.line((right - length, y, right, y), fill=BLACK)
 
@@ -132,7 +136,9 @@ def draw_corner_label(
     draw: ImageDraw.ImageDraw, font: ImageFont.ImageFont, corner: str, background: tuple
 ) -> None:
     """Draw the corner's own name in a box in that corner, e.g. "TOP LEFT" at the top left."""
-    foreground = WHITE if background == BLACK else BLACK
+    foreground = BLACK
+    if background == BLACK:
+        foreground = WHITE
 
     _, _, text_width, text_height = draw.textbbox((0, 0), corner, font=font)
     box_width = text_width + 2 * LABEL_PADDING
