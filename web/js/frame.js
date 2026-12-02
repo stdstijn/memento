@@ -150,6 +150,9 @@ function describeDetails(info) {
     if (info.version) {
         rows.push(['Version', info.version]);
     }
+    if (info.built) {
+        rows.push(['Built', info.built]);
+    }
 
     return rows;
 }
