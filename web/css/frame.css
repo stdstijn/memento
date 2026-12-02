@@ -161,6 +161,12 @@
     margin-top: 10px;
 }
 
+/* A secondary button on a card would vanish in the card's wall tone; paper like a selected setting. */
+.card .button.secondary {
+    background: var(--app);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+}
+
 /* Details: a name and its value per row. */
 .facts {
     display: grid;
