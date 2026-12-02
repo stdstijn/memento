@@ -132,6 +132,14 @@ void show_pattern_under_watchdog()
 
 } // namespace
 
+// Never confirms a firmware installed through the portal, so this build, sent there by mistake,
+// is rolled back after one wake: it has no portal to replace it with. Flashed over USB it is not
+// pending and keeps running. C linkage: the framework's weak default is C.
+extern "C" bool verifyRollbackLater()
+{
+    return true;
+}
+
 void setup()
 {
     Serial.begin(serial_baud);

@@ -2,6 +2,7 @@
 #include "board_pins.hpp"
 
 #include <Arduino.h>
+#include <esp_ota_ops.h>
 #include <esp_sleep.h>
 #include <esp_system.h>
 #include <esp_task_wdt.h>
@@ -189,6 +190,38 @@ bool PowerManager::arm_restart_backstop(std::uint32_t timeout_milliseconds)
 [[noreturn]] void PowerManager::enter_deep_sleep()
 {
     esp_deep_sleep_start();
+}
+
+bool PowerManager::firmware_pending() const
+{
+    esp_ota_img_states_t state = ESP_OTA_IMG_UNDEFINED;
+
+    if (esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) != ESP_OK)
+    {
+        return false;
+    }
+
+    return state == ESP_OTA_IMG_PENDING_VERIFY;
+}
+
+void PowerManager::confirm_firmware()
+{
+    if (!firmware_pending())
+    {
+        return;
+    }
+
+    const esp_err_t result = esp_ota_mark_app_valid_cancel_rollback();
+    if (result != ESP_OK)
+    {
+        ESP_LOGE(
+            tag,
+            "firmware not confirmed (%s); the next boot runs the previous one",
+            esp_err_to_name(result));
+        return;
+    }
+
+    ESP_LOGI(tag, "firmware confirmed");
 }
 
 [[noreturn]] void PowerManager::restart()

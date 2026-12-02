@@ -203,6 +203,16 @@ void MementoApplication::setup()
 
     wake_reason = power_manager.get_wake_reason();
 
+    // The first boot of a firmware installed through the portal leaves the photo as it is: it runs
+    // as a power-on, whose rainbow says the new firmware runs. A problem recorded by the previous
+    // firmware is dropped; it may lay out that record differently.
+    if (power_manager.firmware_pending())
+    {
+        ESP_LOGI(tag, "new firmware: first boot (%s wake) runs as a power-on", wake_reason.c_str());
+        wake_reason = WakeReason::PowerOn;
+        problems.clear_recorded();
+    }
+
     // A power-on goes straight back to sleep without a refresh, so the light is its only sign. It
     // blocks for the whole rainbow, which a power-on can spare.
     if (wake_reason == WakeReason::PowerOn)
@@ -627,6 +637,10 @@ void MementoApplication::signal_battery_hold()
     interval_seconds = MEMENTO_CYCLE_TEST_INTERVAL_SECONDS;
     ESP_LOGW(tag, "validation-only sleep interval override: %u s", interval_seconds);
 #endif
+
+    // A firmware installed through the portal that got this far is kept; one that crashed before
+    // its first sleep is rolled back by the bootloader.
+    power_manager.confirm_firmware();
 
     status_led.turn_off();
     sd_card_manager.sleep();

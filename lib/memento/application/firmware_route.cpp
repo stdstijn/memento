@@ -218,6 +218,7 @@ FirmwareRoute::UpdateOutcome FirmwareRoute::failed_outcome(const char* step)
 {
     const std::uint8_t error = Update.getError();
     ESP_LOGE(tag, "update %s failed: %s", step, Update.errorString());
+
     // Clears the library's state, so a later attempt can begin; a no-op when it already did.
     Update.abort();
 
@@ -280,6 +281,7 @@ void FirmwareRoute::answer_update()
 
     const bool upload_failed = update_outcome != UpdateOutcome::None;
     update_outcome = UpdateOutcome::None;
+
     captive_portal.web_server().send(status, text_content_type, message);
 
     if (upload_failed)

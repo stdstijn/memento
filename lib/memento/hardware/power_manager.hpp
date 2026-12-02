@@ -40,6 +40,13 @@ public:
     // Enters deep sleep (no return from this call)
     [[noreturn]] void enter_deep_sleep();
 
+    // True on the first boot of a firmware installed through the portal, until it is confirmed
+    [[nodiscard]] bool firmware_pending() const;
+
+    // Accepts a pending firmware, so the next boot does not roll back to the previous one; does
+    // nothing for a firmware that is not pending
+    void confirm_firmware();
+
     // Restarts the chip at once (no return from this call)
     [[noreturn]] void restart();
 };

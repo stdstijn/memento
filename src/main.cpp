@@ -24,6 +24,14 @@ void log_etl_error(const etl::exception& error)
 
 } // namespace
 
+// Keeps a firmware installed through the portal pending until the application confirms it before
+// its first sleep, instead of the framework accepting it at start. C linkage: the framework's weak
+// default is C.
+extern "C" bool verifyRollbackLater()
+{
+    return true;
+}
+
 void setup()
 {
     Serial.begin(serial_baud);
