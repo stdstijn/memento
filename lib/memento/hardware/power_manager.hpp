@@ -39,6 +39,9 @@ public:
 
     // Enters deep sleep (no return from this call)
     [[noreturn]] void enter_deep_sleep();
+
+    // Restarts the chip at once (no return from this call)
+    [[noreturn]] void restart();
 };
 
 } // namespace memento

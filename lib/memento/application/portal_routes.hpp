@@ -4,6 +4,7 @@
 #include "caption_store.hpp"
 #include "captive_portal.hpp"
 #include "error_policy.hpp"
+#include "firmware_route.hpp"
 #include "image_collection.hpp"
 #include "image_directory.hpp"
 #include "image_entry.hpp"
@@ -36,11 +37,13 @@ public:
         BatteryMonitor& battery_monitor,
         PowerManager& power_manager,
         RTCManager& rtc_manager,
+        StatusLed& status_led,
         const FrameProblem& earlier_problem);
 
     void register_routes();
 
-    // Requested once the page's Done button or Show now was answered; the session loop then ends.
+    // Requested once the page's Done button, Show now or a firmware update was answered; the
+    // session loop then ends.
     [[nodiscard]] FinishRequest finish_request() const;
 
 private:
@@ -114,6 +117,7 @@ private:
     const FrameProblem& earlier_problem;
 
     UploadRoute upload_route;
+    FirmwareRoute firmware_route;
     ThumbnailStore thumbnail_store;
     CaptionStore caption_store;
     ThumbnailRoute thumbnail_route;

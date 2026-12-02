@@ -97,6 +97,7 @@ PortalRoutes::PortalRoutes(
     BatteryMonitor& battery_monitor,
     PowerManager& power_manager,
     RTCManager& rtc_manager,
+    StatusLed& status_led,
     const FrameProblem& earlier_problem)
     : captive_portal(captive_portal),
       image_collection(image_collection),
@@ -108,6 +109,7 @@ PortalRoutes::PortalRoutes(
       rtc_manager(rtc_manager),
       earlier_problem(earlier_problem),
       upload_route(captive_portal, image_collection, state_store, sd_card_manager, power_manager),
+      firmware_route(captive_portal, power_manager, status_led),
       thumbnail_store(sd_card_manager),
       caption_store(sd_card_manager),
       thumbnail_route(
@@ -157,12 +159,18 @@ void PortalRoutes::register_routes()
     captive_portal.web_server().collectHeaders(collected_headers.data(), collected_headers.size());
 
     upload_route.register_route();
+    firmware_route.register_route();
     thumbnail_route.register_route();
     preview_route.register_route();
 }
 
 FinishRequest PortalRoutes::finish_request() const
 {
+    if (firmware_route.updated())
+    {
+        return FinishRequest::FirmwareUpdated;
+    }
+
     return requested_finish;
 }
 

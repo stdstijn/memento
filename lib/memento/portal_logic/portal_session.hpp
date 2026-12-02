@@ -34,8 +34,9 @@ struct PortalExitReason
     ETL_END_ENUM_TYPE
 };
 
-// Whether the page asked to end the session: its Done button, or Show now, after which the frame
-// shows the picked photo before it sleeps.
+// Whether the page asked to end the session: its Done button, Show now, after which the frame
+// shows the picked photo before it sleeps, or a firmware update, after which it restarts into the
+// new firmware.
 struct FinishRequest
 {
     enum enum_type
@@ -43,12 +44,14 @@ struct FinishRequest
         None,
         Requested,
         ShowPhoto,
+        FirmwareUpdated,
     };
 
     ETL_DECLARE_ENUM_TYPE(FinishRequest, std::uint8_t)
     ETL_ENUM_TYPE(None, "None")
     ETL_ENUM_TYPE(Requested, "Requested")
     ETL_ENUM_TYPE(ShowPhoto, "ShowPhoto")
+    ETL_ENUM_TYPE(FirmwareUpdated, "FirmwareUpdated")
     ETL_END_ENUM_TYPE
 };
 

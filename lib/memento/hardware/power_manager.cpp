@@ -191,4 +191,9 @@ bool PowerManager::arm_restart_backstop(std::uint32_t timeout_milliseconds)
     esp_deep_sleep_start();
 }
 
+[[noreturn]] void PowerManager::restart()
+{
+    esp_restart();
+}
+
 } // namespace memento

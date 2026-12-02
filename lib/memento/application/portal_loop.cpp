@@ -18,10 +18,6 @@ constexpr char tag[] = "PortalLoop";
 
 constexpr std::uint32_t portal_loop_delay_milliseconds = 10;
 
-// Blue breathing says the portal is up; the long-press blue it follows is the same colour.
-constexpr LedColor portal_color{0, 0, 64};
-constexpr std::uint32_t portal_breath_milliseconds = 4000;
-
 } // namespace
 
 PortalLoop::PortalLoop(

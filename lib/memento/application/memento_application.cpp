@@ -184,6 +184,7 @@ MementoApplication::MementoApplication()
           battery_monitor,
           power_manager,
           rtc_manager,
+          status_led,
           earlier_problem),
       wake_reason(WakeReason::Unknown),
       button_action(ButtonAction::None),
@@ -552,6 +553,16 @@ void MementoApplication::run_portal()
     loop.serve();
 
     log_heap("portal stopped");
+
+    // The new firmware is set to boot; a restart starts it at once. Deep sleep would keep RTC
+    // memory, which the new firmware may lay out differently.
+    if (portal_routes.finish_request() == FinishRequest::FirmwareUpdated)
+    {
+        status_led.turn_off();
+        sd_card_manager.sleep();
+        ESP_LOGI(tag, "restarting into the new firmware");
+        power_manager.restart();
+    }
 
     // The page may have changed the interval; the sleep after the portal uses the saved one.
     load_frame_state();

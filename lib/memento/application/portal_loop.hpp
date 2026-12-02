@@ -1,5 +1,9 @@
 #pragma once
 
+#include "status_led.hpp"
+
+#include <cstdint>
+
 namespace memento
 {
 
@@ -7,7 +11,10 @@ class ButtonManager;
 class CaptivePortal;
 class PortalRoutes;
 class PowerManager;
-class StatusLed;
+
+// Blue breathing says the portal is up; the long-press blue it follows is the same colour.
+inline constexpr LedColor portal_color{0, 0, 64};
+inline constexpr std::uint32_t portal_breath_milliseconds = 4000;
 
 // Serves the portal until it should end: a button press, the page's Done or Show now, or the idle
 // or total time limit. It keeps the task watchdog fed. When it ends, the status LED is dark and
