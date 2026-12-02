@@ -57,3 +57,6 @@ shuffle order.
 ```sh
 .venv/bin/python -m unittest discover -p "*_test.py"   # tests
 ```
+
+The tests are in `test/`. Its empty `__init__.py` lets discovery find them; without it
+discovery reports "Ran 0 tests" and OK.

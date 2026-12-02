@@ -1,6 +1,6 @@
 """Tests for prepare_images.py.
 
-Run from this directory:
+Run from tools/ (the folder above this one):
 
     python -m unittest discover -p "*_test.py"
 """
@@ -108,8 +108,6 @@ class PreparationTests(unittest.TestCase):
             colors = {color for _, color in image.getcolors(SIZE[0] * SIZE[1])}
             self.assertTrue(colors.issubset(set(PALETTE)))
 
-    # --- Fixtures --------------------------------------------------------------------------
-
     def test_fixture_is_display_ready_and_asymmetric(self):
         self.assertEqual(prepare_collection([], self.output, fixture=True), ["fixture"])
         path = self.image_path("fixture")
@@ -160,8 +158,6 @@ class PreparationTests(unittest.TestCase):
         for image_id in ids:
             self.assert_preview(self.preview_path(image_id), self.image_path(image_id))
 
-    # --- Photos and ids --------------------------------------------------------------------
-
     def test_conversion_is_repeatable_and_ids_are_sorted(self):
         second = self.make_source("second.png")
         first = self.make_source("first.jpg")
@@ -185,8 +181,6 @@ class PreparationTests(unittest.TestCase):
         longest_id = "a" * MAX_ID_LENGTH
         prepare_collection([self.make_source(f"{longest_id}.png")], self.output)
         self.assert_display_bmp(self.image_path(longest_id))
-
-    # --- Rejections ------------------------------------------------------------------------
 
     def test_invalid_and_duplicate_ids_are_rejected_before_output(self):
         cases = {
@@ -221,8 +215,6 @@ class PreparationTests(unittest.TestCase):
             prepare_collection(sources, self.output)
         self.assertFalse(self.output.exists())
 
-    # --- Output safety ---------------------------------------------------------------------
-
     def test_existing_output_is_never_overwritten(self):
         self.output.mkdir()
         sentinel = self.output / "keep"
@@ -238,6 +230,3 @@ class PreparationTests(unittest.TestCase):
             prepare_collection([source], self.output)
         self.assertFalse(self.output.exists())
 
-
-if __name__ == "__main__":
-    unittest.main()
