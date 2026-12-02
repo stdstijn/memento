@@ -53,7 +53,7 @@ check: test-native build build-poc test-web test-tools lint
 clean:
     rm -rf .pio/build
     find . \( -path ./.pio -o -path '*/.venv' \) -prune -o -type d -name __pycache__ -prune -exec rm -rf {} +
-    rm -f hardware/case/*.FCBak
+    rm -f case/*.FCBak
 
 # Also remove the downloaded libraries; the next build downloads them again.
 clean-all: clean

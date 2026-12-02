@@ -17,7 +17,7 @@ are added from a phone or laptop through a web page the frame serves itself, wit
 - [Soldered Inkplate 6COLOR](https://soldered.com/products/inkplate-6color-e-paper-display) (ESP32,
   600 × 448 e-paper with 7 colors)
 - a microSD card (FAT32 recommended) and a Li-ion battery
-- optional printable case parts and a desk stand in [`hardware/case/`](hardware/case/)
+- optional printable case parts and a desk stand in [`case/`](case/)
 
 ## Build and flash
 

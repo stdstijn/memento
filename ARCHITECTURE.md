@@ -50,7 +50,7 @@ and every error path returns to the code that calls it.
 | `web/` | the portal's browser code, embedded in the firmware |
 | `tools/prepare_images.py` | PC tool that makes display-ready photos |
 | `test/` | native unit tests: one Unity program in `test_native/`, with a folder per domain |
-| `hardware/case/` | printable case parts and the scripts that generate them |
+| `case/` | the printed case parts (STEP) with their documentation |
 
 ## 2. Architecture
 
