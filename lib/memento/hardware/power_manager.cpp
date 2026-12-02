@@ -44,6 +44,11 @@ WakeReason PowerManager::get_wake_reason() const
         {
             return WakeReason::Timer;
         }
+        default:
+        {
+            // Not a wake from deep sleep or a source the frame never arms: reset reason decides.
+            break;
+        }
     }
 
     switch (esp_reset_reason())
