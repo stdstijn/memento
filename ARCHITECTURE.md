@@ -99,10 +99,11 @@ logged, and a later cycle may repeat the photo. A picked photo counts as shown f
 used once: one that is gone is skipped, and one that fails to load is cleared and saved, so a broken
 file cannot fail every later wake.
 
-**Status LED:** white while the button is held at a button wake, blue once it counts as a long
-press ("let go now"), one green fade for a short press, slow blue breathing while the portal runs,
-red blinking while a problem is drawn on the panel. Timer wakes stay dark, and the LED is turned off
-and its pins released before every sleep.
+**Status LED:** a short rainbow when the frame is switched on, white while the button is held at a
+button wake, blue once it counts as a long press ("let go now"), one green fade for a short press,
+one amber fade when the battery hold refuses a press, slow blue breathing while the portal runs, red
+blinking while a problem is drawn on the panel. Timer wakes stay dark, and the LED is turned off and
+its pins released before every sleep.
 
 **Battery hold:** right after loading the state the cycle reads the battery percentage
 (`battery_curve`, in `hardware`) and decides the hold (`battery_hold_after` in `wake_policy`, pure

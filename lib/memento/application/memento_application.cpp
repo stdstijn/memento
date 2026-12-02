@@ -42,12 +42,25 @@ constexpr std::uint32_t seconds_per_minute = 60;
 // Status LED: low levels, because the light sits next to a photo. Timer wakes stay dark. Blue and
 // green may look dim at 3.3 V; the colours are a first guess until the LED is seen in the case.
 // Amber says the battery hold refused a button press; the photo already carries the charge note.
+// A rainbow, unlike any other wake, says the frame was switched on.
 constexpr LedColor held_color{48, 48, 48};
 constexpr LedColor long_press_color{0, 0, 64};
 constexpr LedColor short_press_color{0, 64, 0};
 constexpr LedColor hold_color{64, 24, 0};
 constexpr std::uint32_t short_press_fade_milliseconds = 1000;
 constexpr std::uint32_t hold_fade_milliseconds = 2000;
+
+constexpr etl::array power_on_rainbow{
+    led_dark,
+    LedColor{64, 0, 0},
+    LedColor{48, 48, 0},
+    LedColor{0, 64, 0},
+    LedColor{0, 48, 48},
+    LedColor{0, 0, 64},
+    LedColor{48, 0, 64},
+    led_dark,
+};
+constexpr std::uint32_t power_on_step_milliseconds = 250;
 
 // Drawn over the photo when the hold starts, so the frame still shows a photo while it waits.
 constexpr char charge_note[] = "Please charge";
@@ -188,6 +201,13 @@ void MementoApplication::setup()
     const bool led_ready = status_led.initialize();
 
     wake_reason = power_manager.get_wake_reason();
+
+    // A power-on goes straight back to sleep without a refresh, so the light is its only sign. It
+    // blocks for the whole rainbow, which a power-on can spare.
+    if (wake_reason == WakeReason::PowerOn)
+    {
+        status_led.sweep_and_wait(power_on_rainbow, power_on_step_milliseconds);
+    }
 
     if (wake_reason == WakeReason::Button)
     {

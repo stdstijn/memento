@@ -2,6 +2,7 @@
 
 #include <esp_timer.h>
 #include <etl/array.h>
+#include <etl/span.h>
 
 #include <atomic>
 #include <cstdint>
@@ -34,6 +35,9 @@ public:
     void fade_out(LedColor color, std::uint32_t fade_milliseconds);
     void breathe(LedColor color, std::uint32_t period_milliseconds);
     void blink(LedColor color, std::uint32_t period_milliseconds);
+
+    // Fades from each colour to the next, one step of `step_milliseconds` each.
+    void sweep_and_wait(etl::span<const LedColor> colors, std::uint32_t step_milliseconds);
 
     // Darkens the LED and releases its pins, so it draws nothing in deep sleep. The ESP32 cannot
     // stop a running fade, so this first waits until LEDC reports its end.

@@ -113,6 +113,24 @@ void StatusLed::blink(LedColor color, std::uint32_t period_milliseconds)
     start_repeat(Repeat::Blink, color, period_milliseconds);
 }
 
+void StatusLed::sweep_and_wait(etl::span<const LedColor> colors, std::uint32_t step_milliseconds)
+{
+    if (!initialized)
+    {
+        return;
+    }
+
+    stop_repeat();
+    wait_for_fade();
+
+    // A pin runs one fade at a time, so each step waits for the one before it.
+    for (std::size_t index = 1; index < colors.size(); ++index)
+    {
+        fade(colors[index - 1], colors[index], step_milliseconds);
+        wait_for_fade();
+    }
+}
+
 void StatusLed::turn_off()
 {
     if (!initialized)
