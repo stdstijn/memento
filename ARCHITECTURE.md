@@ -130,13 +130,16 @@ HTTP request, sample the button, ask whether the session ends. Afterwards stop W
 `mode_for_wake` is a pure function with native tests. A software restart (including the restart
 backstop) counts as unknown, so it sleeps instead of resuming whatever was running. A power-on reads
 the saved interval for its sleep (`reads_saved_interval`); the other sleep-only wakes sleep the 6 h
-default without touching the card, because after a reset the card may be what hung.
+default without touching the card, because after a reset the card may be what hung. The one
+exception is the first boot of a firmware installed through the portal (4.3): it runs as a power-on
+whatever the reset reason, so it plays the rainbow, sleeps the saved interval and leaves the photo.
 
 ### 2.4 Safety nets
 
 | Net | Covers | How |
 |---|---|---|
-| Cycle watchdog | any hang in a wake | the ESP-IDF task watchdog, armed in `setup()` for 120 s with panic; the portal loop and the upload and photo routes feed it; a reset becomes a sleep-only wake |
+| Cycle watchdog | any hang in a wake | the ESP-IDF task watchdog, armed in `setup()` for 120 s with panic; the portal loop and the upload, firmware and photo routes feed it; a reset becomes a sleep-only wake |
+| Firmware rollback | an updated firmware that crashes | a firmware installed through the portal stays pending until `go_to_sleep` confirms it; any reset before its first sleep makes the bootloader start the previous one |
 | Restart backstop | a portal loop that hangs | a one-shot timer of 35 min started before the portal; it restarts the chip |
 | Session limits | a portal left open | ends after 10 min without a request, 30 min in total, a button press, Done or Show now on the page |
 | Release waits | a stuck button | 10 s at portal start; 60 s at sleep, then only the timer wake is armed |
@@ -291,7 +294,7 @@ The page and its scripts are embedded in the firmware; photo conversion happens 
 |---|---|
 | `GET /` | the page, with its stylesheets and scripts inline |
 | `GET /api/images` | JSON array of the sorted ids |
-| `GET /api/status` | JSON: the collection (`count`, `max`, `shown`, `current` (the photo on the panel), `next` (the photo picked to come next, or null)), the settings (`interval_seconds`, `quiet` (`{start, end, rule}` with local hours and the POSIX time-zone rule, or null when off)) and the device (`rtc_epoch` (the RTC in UTC seconds, null when not set), `battery_mv` (for calibration), `battery_percent` (null without a battery), `battery_hold` (the saved low-battery hold), `sd_free_bytes`, `network`, `last_problem`) |
+| `GET /api/status` | JSON: the collection (`count`, `max`, `shown`, `current` (the photo on the panel), `next` (the photo picked to come next, or null)), the settings (`interval_seconds`, `quiet` (`{start, end, rule}` with local hours and the POSIX time-zone rule, or null when off)) and the device (`rtc_epoch` (the RTC in UTC seconds, null when not set), `battery_mv` (for calibration), `battery_percent` (null without a battery), `battery_hold` (the saved low-battery hold), `sd_free_bytes`, `network`, `version` (the build's `git describe`), `update_failed` (the last firmware installed here was rolled back), `last_problem`) |
 | `GET /images/<id>.bmp` | the display BMP |
 | `GET /thumbs/<id>.jpg` | the photo's thumbnail; 404 when the photo or its thumbnail is missing; cached for 30 days (below) |
 | `GET /previews/<id>.png` | the photo's preview; 404 when the photo or its preview is missing; cached for 30 days (below) |
@@ -301,6 +304,7 @@ The page and its scripts are embedded in the firmware; photo conversion happens 
 | `POST /api/images` | uploads one display BMP (multipart) |
 | `POST /api/thumbs/<id>` | uploads the thumbnail of an existing photo (multipart, replaces an older one) |
 | `POST /api/previews/<id>` | uploads the preview of an existing photo (multipart, replaces an older one) |
+| `POST /api/firmware` | installs a firmware image (multipart, below); answers `updated` (then the frame restarts into it), 400 when it is no firmware image or too big, 500 when the flash write failed |
 | `POST /api/finish` | answers, then ends the session like a button press (the page's Done button) |
 | `POST /api/time` | sets the board's RTC to the phone's time (plain UTC seconds); JSON answer `was_set`, `offset_seconds` (the RTC minus the phone before setting), `was_lost` (unset although a time-zone rule is saved: the clock lost its time, likely a flat coin cell) |
 | `POST /api/interval` | saves the interval between photos (plain seconds: 10800, 21600, 43200 or 86400, that is 3, 6, 12 or 24 h; anything else is 400); answers `saved` |
@@ -342,6 +346,16 @@ the library turns a raw body into a `String`, which stops at the first zero byte
 not replace, so the old file is removed first). A rejected or failed one leaves the photo as it is,
 only without that picture.
 
+A firmware image (`.pio/build/memento_app/firmware.bin`) is written while it arrives to the app slot
+that is not running (`firmware_route`, the Arduino `Update` library; the flash has two 1.94 MB slots,
+`ota_nofs_4MB.csv`). At the end the library checks the image and sets it to boot; a failure, a
+dropped connection or more than 10 minutes leave the running firmware active. The LED breathes
+faster while it arrives and blinks red for 3 s when it was not installed. After `updated` the
+session ends and the frame restarts (not deep sleep: RTC memory would carry the old firmware's
+problem record). The new firmware stays pending until its first sleep (2.4), and its first boot
+changes nothing on the panel (2.3). Only someone on the frame's Wi-Fi can upload, and the image is
+not signed. The partition table itself changes only over USB.
+
 ### 4.4 Conversion in the browser
 
 `web/js/convert.js` (no DOM, tested in Node) and `web/js/editor.js`: the photo is decoded with its EXIF
@@ -369,7 +383,8 @@ preview is kept for the session. A newer list drops the waiting thumbnails of an
 ### 4.5 Session limits
 
 A session ends on the first of: a button press, Done on the page (`POST /api/finish`), Show now
-(`POST /api/show`), 30 min after the start, or 10 min without an HTTP request. After Show now the
+(`POST /api/show`), an installed firmware (`POST /api/firmware`, then a restart), 30 min after the
+start, or 10 min without an HTTP request. After Show now the
 watchdog is fed once more and a normal cycle runs before the sleep (`run_cycle_after_portal`); it
 takes the pick like any cycle, so a photo that fails to load is dropped and the frame still sleeps.
 The finish routes answer first; Wi-Fi then goes off,
@@ -399,7 +414,8 @@ session then ends only on a press or the 30 min cap.
 | Arduino framework with the Inkplate library, not the ESP-IDF component | Better maintained, and it wraps the board's peripherals |
 | The platform is pinned (`espressif32@8.0.0`) | It no longer follows the global install; the newer framework starts the task watchdog itself, so the firmware reconfigures it |
 | Thumbnails and previews are made by the browser or the PC tool and stored as `thumbs/<id>.jpg` and `.png` | The device cannot decode or scale photos cheaply; a path from the id needs no index, and keeping them out of the collection leaves the wake path untouched |
-| Not built: OTA, HTTPS, accounts, a settings page, keeping originals | Not needed while USB flashing and a plain card are available |
+| Firmware updates through the portal, with the bootloader's rollback; no signature, no button confirmation | The frame lives far from a USB cable. Only the frame's own Wi-Fi reaches the route; rollback covers a build that crashes before its first sleep, but not one that sleeps fine with a broken wake or portal, so every build is tried on a board first |
+| Not built: HTTPS, accounts, a settings page, keeping originals | Not needed while a plain card is available |
 
 ## 6. Build, test and verify
 
@@ -418,6 +434,8 @@ used for the firmware only; the web and tool tests run through `just`. Run the `
 after another: the environments share build metadata. A new source in
 `src/` or in the native test build must be added to that environment's `build_src_filter` in
 `platformio.ini`. Changes to `web/` need a firmware rebuild, because the files are embedded.
+`build_info.py` gives `build_info.cpp` the `git describe` version, the build time and the machine
+name, which the boot log and `/api/status` show; only that file recompiles for them.
 
 | Suite | What it covers |
 |---|---|

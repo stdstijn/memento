@@ -16,7 +16,7 @@ the device only validates and stores them.
 | `css/gallery.css`, `css/photo_sheet.css`, `css/editor.css`, `css/upload.css`, `css/frame.css`, `css/sleep.css` | the style of the script with the same name |
 | `js/portal.js` | shared parts: the toast, sending a setting, the tabs, loading the page and its start |
 | `js/captions.js` | cleaning, counting, loading and saving captions |
-| `js/frame.js` | the Frame tab: status tiles, Details, the clock, the interval and the quiet hours |
+| `js/frame.js` | the Frame tab: status tiles, Details, the clock, the interval, the quiet hours and the firmware update |
 | `js/gallery.js` | the Photos tab: the photo on the frame, the collection, and picture loading |
 | `js/photo_sheet.js` | the photo sheet: caption, Show now, Show next and Delete |
 | `js/upload.js` | sending a photo with its thumbnail and preview, and the progress rows |

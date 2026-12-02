@@ -32,6 +32,9 @@ pio test -e native                  # unit tests on the host
 Run the `pio` commands one after another: the environments share build metadata. `memento_poc` is a
 separate hardware bring-up program.
 
+After the first flash over USB, a later firmware can also be installed from the portal (Frame tab,
+Firmware update) with `.pio/build/memento_app/firmware.bin`.
+
 If you have [just](https://github.com/casey/just) installed, `just` lists shortcuts for the same
 commands and for the web and tool tests; `just check` runs everything before a commit.
 
