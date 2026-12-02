@@ -2,8 +2,6 @@
 
 #include <WiFi.h>
 
-#include <etl/array.h>
-
 #include <cstddef>
 
 // The page, with its stylesheets and scripts inline (web/inline_assets.py), is embedded by
@@ -38,29 +36,20 @@ constexpr int http_found = 302;
 
 constexpr char cache_control_header[] = "Cache-Control";
 constexpr char no_store[] = "no-store";
+constexpr char html_content_type[] = "text/html";
 
-// send_P sends straight from flash; send() would copy the file into a heap String first. Embedded
-// binary files have no terminator, so the length comes from the end symbol.
-void send_embedded(WebServer& server, const char* content_type, const char* start, const char* end)
+// send_P sends straight from flash; send() would copy the page into a heap String first. The
+// embedded page has no terminator, so its length comes from the end symbol.
+void send_page(WebServer& server)
 {
-    // A cached page or script from an older firmware would not match the current routes.
+    // A cached page from an older firmware would not match the current routes.
     server.sendHeader(cache_control_header, no_store);
-    server.send_P(http_ok, content_type, start, static_cast<std::size_t>(end - start));
+    server.send_P(
+        http_ok,
+        html_content_type,
+        portal_html_start,
+        static_cast<std::size_t>(portal_html_end - portal_html_start));
 }
-
-// The files the portal serves from flash, with the name its log line uses.
-struct EmbeddedFile
-{
-    const char* uri;
-    const char* content_type;
-    const char* start;
-    const char* end;
-    const char* log_name;
-};
-
-constexpr etl::array embedded_files{
-    EmbeddedFile{"/", "text/html", portal_html_start, portal_html_end, "page"},
-};
 
 } // namespace
 
@@ -95,17 +84,14 @@ bool CaptivePortal::start(const char* ssid, const char* password)
         return false;
     }
 
-    for (const EmbeddedFile& file : embedded_files)
-    {
-        on(file.uri,
-            HTTP_GET,
-            [this, &file]()
-            {
-                send_embedded(server, file.content_type, file.start, file.end);
+    on("/",
+        HTTP_GET,
+        [this]()
+        {
+            send_page(server);
 
-                ESP_LOGI(tag, "served %s", file.log_name);
-            });
-    }
+            ESP_LOGI(tag, "served page");
+        });
 
     server.onNotFound([this]() { redirect_to_page(); });
 
