@@ -6,6 +6,7 @@
 #include "collection_state.hpp"
 #include "epoch_text.hpp"
 #include "image_entry.hpp"
+#include "install_record.hpp"
 #include "interval_text.hpp"
 #include "json_text.hpp"
 #include "quiet_text.hpp"
@@ -63,10 +64,13 @@ constexpr std::size_t quiet_text_capacity = 32 + max_time_zone_rule_length;
 // The build's version (git describe, about 25 characters) or build time ("2026-12-02 22:55 UTC") in
 // quotes; null when it does not fit.
 constexpr std::size_t version_text_capacity = 48;
+// `,"updated":` and the 10 digits of the largest 32-bit number.
+constexpr std::size_t install_field_capacity = 32;
 // The status JSON: numbers of at most 20 digits, two photo ids, the problem line, the RTC time, the
-// quiet hours, the network name, the version and the build time. Room for the largest of each; a
-// new field may need a bump, and a status that does not fit is answered with 500.
-constexpr std::size_t status_capacity = 512 + quiet_text_capacity + 2 * version_text_capacity;
+// quiet hours, the network name, the version, the build time and the install time. Room for the
+// largest of each; a new field may need a bump, and a status that does not fit gets a 500.
+constexpr std::size_t status_capacity =
+    512 + quiet_text_capacity + 2 * version_text_capacity + install_field_capacity;
 constexpr std::size_t network_text_capacity =
     wifi_ssid_max_length * json_longest_escape_length + json_quotes_length;
 // The 20 digits of the largest 64-bit number and the terminator.
@@ -659,6 +663,21 @@ void PortalRoutes::serve_status()
         built_text.assign("null");
     }
 
+    // When the running firmware was installed through the portal, or null when it was not (or the
+    // time was not saved).
+    char updated_text[rtc_epoch_text_capacity] = "null";
+    InstallRecord install_record;
+    const etl::optional<std::uint32_t> installed_epoch =
+        install_record.installed_epoch_of(build_info().version);
+    if (installed_epoch.has_value())
+    {
+        std::snprintf(
+            updated_text,
+            sizeof(updated_text),
+            "%u",
+            static_cast<unsigned>(installed_epoch.value()));
+    }
+
     // Whether the last firmware installed here crashed and the previous one came back.
     const char* update_failed_text = "false";
     if (power_manager.firmware_rolled_back())
@@ -675,7 +694,7 @@ void PortalRoutes::serve_status()
         "\"rtc_epoch\":%s,\"battery_mv\":%u,\"battery_percent\":%s,\"battery_hold\":%s,"
         "\"sd_free_bytes\":%s,"
         "\"network\":%s,"
-        "\"version\":%s,\"built\":%s,\"update_failed\":%s,"
+        "\"version\":%s,\"built\":%s,\"updated\":%s,\"update_failed\":%s,"
         "\"last_problem\":%s}",
         static_cast<unsigned>(image_collection.count()),
         static_cast<unsigned>(max_images),
@@ -692,6 +711,7 @@ void PortalRoutes::serve_status()
         network_text.c_str(),
         version_text.c_str(),
         built_text.c_str(),
+        updated_text,
         update_failed_text,
         last_problem_text);
 

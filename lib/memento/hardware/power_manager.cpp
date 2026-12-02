@@ -209,11 +209,11 @@ bool PowerManager::firmware_pending() const
     return state == ESP_OTA_IMG_PENDING_VERIFY;
 }
 
-void PowerManager::confirm_firmware()
+bool PowerManager::confirm_firmware()
 {
     if (!firmware_pending())
     {
-        return;
+        return false;
     }
 
     const esp_err_t result = esp_ota_mark_app_valid_cancel_rollback();
@@ -223,10 +223,11 @@ void PowerManager::confirm_firmware()
             tag,
             "firmware not confirmed (%s); the next boot runs the previous one",
             esp_err_to_name(result));
-        return;
+        return false;
     }
 
     ESP_LOGI(tag, "firmware confirmed");
+    return true;
 }
 
 bool PowerManager::firmware_rolled_back() const

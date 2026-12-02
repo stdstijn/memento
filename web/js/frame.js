@@ -154,6 +154,14 @@ function describeDetails(info) {
         rows.push(['Built', info.built]);
     }
 
+    // When this firmware was installed through this page, in the phone's local time.
+    if (info.updated !== null && info.updated !== undefined) {
+        const updated = new Date(info.updated * MILLISECONDS_PER_SECOND);
+        rows.push(['Updated', updated.toLocaleString('en-GB', {
+            day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+        })]);
+    }
+
     return rows;
 }
 

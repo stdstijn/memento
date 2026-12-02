@@ -2,7 +2,9 @@
 #include "quiet_hours.hpp"
 #include "wake_policy.hpp"
 
+#include "build_info.hpp"
 #include "collection_state.hpp"
+#include "install_record.hpp"
 #include "portal_loop.hpp"
 #include "portal_session.hpp"
 #include "wifi_credentials_file.hpp"
@@ -624,6 +626,19 @@ void MementoApplication::signal_battery_hold()
     }
 }
 
+void MementoApplication::record_install()
+{
+    if (!rtc_manager.is_set())
+    {
+        ESP_LOGW(tag, "install time not saved: clock not set");
+        return;
+    }
+
+    // A failure logs itself; Details then shows no install time.
+    InstallRecord install_record;
+    static_cast<void>(install_record.save(build_info().version, rtc_manager.get_epoch()));
+}
+
 [[noreturn]] void MementoApplication::go_to_sleep(std::uint32_t interval_seconds)
 {
 #ifdef MEMENTO_CYCLE_TEST_INTERVAL_SECONDS
@@ -640,7 +655,10 @@ void MementoApplication::signal_battery_hold()
 
     // A firmware installed through the portal that got this far is kept; one that crashed before
     // its first sleep is rolled back by the bootloader.
-    power_manager.confirm_firmware();
+    if (power_manager.confirm_firmware())
+    {
+        record_install();
+    }
 
     status_led.turn_off();
     sd_card_manager.sleep();

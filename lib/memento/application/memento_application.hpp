@@ -50,11 +50,15 @@ private:
 
     void run_cycle_after_portal();
 
-    void signal_battery_hold();
-
     // A photo picked in the portal that cannot be shown is dropped and saved, so one broken file
     // does not fail every later wake. The rest of the state stays as it was.
     void drop_failed_pick(FrameState& state);
+
+    void signal_battery_hold();
+
+    // Saves when this firmware was installed through the portal, for the page's Details; only with
+    // a set clock.
+    void record_install();
 
     // The only function allowed to enter deep sleep.
     [[noreturn]] void go_to_sleep(std::uint32_t interval_seconds);

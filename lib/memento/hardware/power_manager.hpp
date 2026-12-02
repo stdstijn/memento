@@ -43,9 +43,9 @@ public:
     // True on the first boot of a firmware installed through the portal, until it is confirmed
     [[nodiscard]] bool firmware_pending() const;
 
-    // Accepts a pending firmware, so the next boot does not roll back to the previous one; does
-    // nothing for a firmware that is not pending
-    void confirm_firmware();
+    // Accepts a pending firmware, so the next boot does not roll back to the previous one; true
+    // only when it accepted one now, and nothing happens for a firmware that is not pending
+    [[nodiscard]] bool confirm_firmware();
 
     // True when the last firmware installed through the portal crashed before it was confirmed and
     // the previous one runs again; until another firmware is installed
