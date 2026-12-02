@@ -9,9 +9,6 @@ const finishedTitle = document.getElementById('finished-title');
 const finishedText = document.getElementById('finished-text');
 const finishedWait = document.getElementById('finished-wait');
 
-// The exit screen's fade-in (css/sleep.css); the app stays hidden under the paper until then.
-const REFRESH_MILLISECONDS = 1000;
-
 // Ends the portal so the frame sleeps now. The frame turns Wi-Fi off right after it answers, so a
 // lost connection counts as finished too; only an error answer keeps the app open.
 async function finishSession() {
@@ -124,11 +121,9 @@ function showFinishedScreen(picture, title, text) {
     finishedText.textContent = text;
     finishedScreen.hidden = false;
 
-    setTimeout(() => {
-        for (const part of document.querySelectorAll('header, main, nav')) {
-            part.hidden = true;
-        }
-    }, REFRESH_MILLISECONDS);
+    for (const part of document.querySelectorAll('header, main, nav')) {
+        part.hidden = true;
+    }
 }
 
 finishButton.addEventListener('click', finishSession);
