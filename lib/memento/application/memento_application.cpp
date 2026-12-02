@@ -58,6 +58,7 @@ BatteryHold saved_hold(const FrameState& state)
     {
         return BatteryHold::On;
     }
+
     return BatteryHold::Off;
 }
 
