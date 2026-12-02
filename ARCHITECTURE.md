@@ -349,8 +349,8 @@ only without that picture.
 A firmware image (`.pio/build/memento_app/firmware.bin`) is written while it arrives to the app slot
 that is not running (`firmware_route`, the Arduino `Update` library; the flash has two 1.94 MB slots,
 `ota_nofs_4MB.csv`). At the end the library checks the image and sets it to boot; a failure, a
-dropped connection or more than 10 minutes leave the running firmware active. The LED breathes
-faster while it arrives and blinks red for 3 s when it was not installed. After `updated` the
+dropped connection or more than 10 minutes leave the running firmware active. The LED is steady
+blue while it arrives and blinks red for 3 s when it was not installed. After `updated` the
 session ends and the frame restarts (not deep sleep: RTC memory would carry the old firmware's
 problem record). The new firmware stays pending until its first sleep (2.4), and its first boot
 changes nothing on the panel (2.3). Only someone on the frame's Wi-Fi can upload, and the image is

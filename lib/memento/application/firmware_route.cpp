@@ -4,6 +4,7 @@
 
 #include <Arduino.h>
 #include <Update.h>
+#include <esp_app_format.h>
 
 namespace memento
 {
@@ -29,8 +30,8 @@ constexpr std::uint32_t update_time_limit_seconds = 10 * 60;
 constexpr std::uint32_t update_time_limit_milliseconds =
     update_time_limit_seconds * milliseconds_per_second;
 
-// Faster blue breathing while an image arrives; a red blink when it was not installed.
-constexpr std::uint32_t update_breath_milliseconds = 1000;
+// Steady blue while an image arrives, because breathing during the flash writes started fades on
+// fades still running. A red blink when it was not installed.
 constexpr LedColor update_failed_color{64, 0, 0};
 constexpr std::uint32_t update_failed_blink_milliseconds = 250;
 constexpr std::uint32_t update_failed_signal_milliseconds = 3000;
@@ -125,7 +126,7 @@ void FirmwareRoute::start_update()
     }
 
     ESP_LOGI(tag, "receiving firmware");
-    status_led.breathe(portal_color, update_breath_milliseconds);
+    status_led.show(portal_color);
     update_outcome = UpdateOutcome::Receiving;
 }
 
@@ -146,6 +147,16 @@ void FirmwareRoute::append_update(HTTPUpload& upload)
         update_outcome = UpdateOutcome::TimedOut;
         // The library then reads no more bytes and reports the upload as aborted.
         captive_portal.web_server().client().stop();
+        return;
+    }
+
+    // With any other first byte the library tries to decrypt the file and reports a flash error;
+    // the frame uses no encrypted images, so such a file is no firmware for it.
+    if (received_bytes == 0 && (upload.currentSize == 0 || upload.buf[0] != ESP_IMAGE_HEADER_MAGIC))
+    {
+        ESP_LOGW(tag, "update rejected: not a firmware image");
+        Update.abort();
+        update_outcome = UpdateOutcome::NotFirmware;
         return;
     }
 
