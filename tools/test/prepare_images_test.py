@@ -68,6 +68,7 @@ class PreparationTests(unittest.TestCase):
         self.assertLessEqual(len(data), PREVIEW_MAX_BYTES)
         self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
         self.assertEqual(data[-8:], b"IEND\xaeB`\x82")
+
         with Image.open(path) as preview, Image.open(display_path) as display:
             self.assertEqual(preview.format, "PNG")
             self.assertEqual(preview.size, SIZE)
@@ -79,6 +80,7 @@ class PreparationTests(unittest.TestCase):
         self.assertLessEqual(len(data), THUMBNAIL_MAX_BYTES)
         self.assertEqual(data[:3], b"\xff\xd8\xff")
         self.assertEqual(data[-2:], b"\xff\xd9")
+
         with Image.open(path) as image:
             self.assertEqual(image.format, "JPEG")
             self.assertEqual(image.size, THUMBNAIL_SIZE)
@@ -90,11 +92,13 @@ class PreparationTests(unittest.TestCase):
         self.assertEqual(data[:2], b"BM")
         self.assertEqual(struct.unpack_from("<I", data, 2)[0], BMP_FILE_SIZE)
         self.assertEqual(struct.unpack_from("<I", data, 10)[0], BMP_HEADER_SIZE)
+
         # Info header size, width, height (positive: bottom-up), planes, bits, no compression.
         self.assertEqual(
             struct.unpack_from("<IiiHHI", data, 14),
             (BMP_INFO_HEADER_SIZE, SIZE[0], SIZE[1], 1, BMP_BITS_PER_PIXEL, 0),
         )
+
         # The frame also rejects a reserved field, an image size that is neither 0 nor the pixel
         # data size, and colors used or important other than 0 (display_bmp.cpp).
         self.assertEqual(struct.unpack_from("<I", data, 6)[0], 0)
@@ -103,6 +107,7 @@ class PreparationTests(unittest.TestCase):
             (0, BMP_FILE_SIZE - BMP_HEADER_SIZE),
         )
         self.assertEqual(struct.unpack_from("<II", data, 46), (0, 0))
+
         with Image.open(path) as image:
             self.assertEqual(image.size, SIZE)
             colors = {color for _, color in image.getcolors(SIZE[0] * SIZE[1])}
@@ -110,22 +115,28 @@ class PreparationTests(unittest.TestCase):
 
     def test_fixture_is_display_ready_and_asymmetric(self):
         self.assertEqual(prepare_collection([], self.output, fixture=True), ["fixture"])
+
         path = self.image_path("fixture")
         self.assert_display_bmp(path)
+
         right, bottom = SIZE[0] - 1, SIZE[1] - 1
         with Image.open(path) as image:
             for corner in ((0, 0), (right, 0), (0, bottom), (right, bottom)):
                 self.assertEqual(image.getpixel(corner), BLACK)
             self.assertEqual(image.getpixel((4, 4)), WHITE)
+
             for index, color in enumerate(PALETTE):
                 left, bar_right = fixture_bar_bounds(index)
                 self.assertEqual(image.getpixel(((left + bar_right) // 2, 60)), color)
+
             for pattern in DETAIL_PATTERNS:
                 self.assertTrue(detail_pixel_is_black(pattern, 0, 0))
+
             self.assertNotEqual(
                 image.getpixel((FIXTURE_MARGIN + 30, DETAIL_TOP + 30)),
                 image.getpixel((FIXTURE_MARGIN + 31, DETAIL_TOP + 30)),
             )
+
             # Distinct corner boxes make flips and mirrors visible.
             self.assertEqual(image.getpixel((CORNER_PROBE, CORNER_PROBE)), WHITE)
             self.assertEqual(image.getpixel((right - CORNER_PROBE, CORNER_PROBE)), BLACK)
@@ -135,8 +146,10 @@ class PreparationTests(unittest.TestCase):
     def test_numbered_fixtures_are_named_and_marked(self):
         expected = ["fixture", "img000", "img001", "img002"]
         self.assertEqual(prepare_collection([], self.output, fixture=True, numbered=3), expected)
+
         for image_id in expected:
             self.assert_display_bmp(self.image_path(image_id))
+
         with (
             Image.open(self.image_path("img001")) as numbered,
             Image.open(self.image_path("fixture")) as plain,
@@ -148,6 +161,7 @@ class PreparationTests(unittest.TestCase):
         ids = prepare_collection(
             [self.make_source("photo.png")], self.output, fixture=True, numbered=2
         )
+
         for image_id in ids:
             self.assert_thumbnail(self.thumbnail_path(image_id))
 
@@ -155,6 +169,7 @@ class PreparationTests(unittest.TestCase):
         ids = prepare_collection(
             [self.make_source("photo.png")], self.output, fixture=True, numbered=2
         )
+
         for image_id in ids:
             self.assert_preview(self.preview_path(image_id), self.image_path(image_id))
 
@@ -162,10 +177,13 @@ class PreparationTests(unittest.TestCase):
         second = self.make_source("second.png")
         first = self.make_source("first.jpg")
         other = self.root / "other"
+
         self.assertEqual(prepare_collection([second, first], self.output), ["first", "second"])
         prepare_collection([first, second], other)
+
         # The card holds only the images; there is no list file.
         self.assertFalse((self.output / "memento" / "manifest.txt").exists())
+
         for image_id in ("first", "second"):
             path = self.image_path(image_id)
             self.assert_display_bmp(path)
@@ -174,6 +192,7 @@ class PreparationTests(unittest.TestCase):
     def test_ids_are_lowercased_alphanumeric_stems(self):
         self.assertEqual(image_id_from_path(Path("IMG_1234.JPG")), "img1234")
         self.assertEqual(image_id_from_path(Path("dir/Summer 2024-01.png")), "summer202401")
+
         prepare_collection([self.make_source("IMG_1234.png")], self.output)
         self.assert_display_bmp(self.image_path("img1234"))
 
@@ -194,6 +213,7 @@ class PreparationTests(unittest.TestCase):
             "fixture name": ([self.make_source("fixture.png")], {"fixture": True}),
             "numbered name": ([self.make_source("img_001.png")], {"numbered": 3}),
         }
+
         for name, (sources, options) in cases.items():
             with self.subTest(name):
                 with self.assertRaises(ValueError):
@@ -203,14 +223,17 @@ class PreparationTests(unittest.TestCase):
     def test_empty_overfull_and_missing_sources_are_rejected(self):
         with self.assertRaises(ValueError):
             prepare_collection([], self.output)
+
         with self.assertRaises(ValueError):
             prepare_collection([self.root / "absent.png"], self.output)
+
         # Empty files are enough: the count is checked before any photo is opened.
         sources = []
         for index in range(MAX_IMAGES + 1):
             path = self.root / f"image_{index}.png"
             path.touch()
             sources.append(path)
+
         with self.assertRaises(ValueError):
             prepare_collection(sources, self.output)
         self.assertFalse(self.output.exists())
@@ -219,13 +242,16 @@ class PreparationTests(unittest.TestCase):
         self.output.mkdir()
         sentinel = self.output / "keep"
         sentinel.write_text("unchanged")
+
         with self.assertRaises(FileExistsError):
             prepare_collection([], self.output, fixture=True)
+
         self.assertEqual(sentinel.read_text(), "unchanged")
 
     def test_failed_conversion_leaves_no_output(self):
         source = self.root / "broken.png"
         source.write_bytes(b"not an image")
+
         with self.assertRaises(OSError):
             prepare_collection([source], self.output)
         self.assertFalse(self.output.exists())

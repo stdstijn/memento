@@ -65,6 +65,7 @@ def fixture_bar_bounds(index: int) -> tuple[int, int]:
     width = SIZE[0] - 2 * FIXTURE_MARGIN
     left = FIXTURE_MARGIN + width * index // len(PANEL_COLORS)
     right = FIXTURE_MARGIN + width * (index + 1) // len(PANEL_COLORS) - 1
+
     return left, right
 
 
@@ -72,6 +73,7 @@ def detail_pixel_is_black(pattern: DetailPattern, x: int, y: int) -> bool:
     """Return whether pixel (x, y) is black in a DETAIL_PATTERNS pattern."""
     column = x // pattern.cell_size
     row = y // pattern.cell_size
+
     if pattern.kind == DetailKind.VERTICAL_STRIPES:
         return column % 2 == 0
     if pattern.kind == DetailKind.HORIZONTAL_STRIPES:
@@ -81,12 +83,15 @@ def detail_pixel_is_black(pattern: DetailPattern, x: int, y: int) -> bool:
 
 def draw_frame(draw: ImageDraw.ImageDraw) -> None:
     right, bottom = SIZE[0] - 1, SIZE[1] - 1
+
     draw.rectangle((0, 0, right, bottom), fill=WHITE)
     draw.rectangle((0, 0, right, bottom), outline=BLACK)
+
     for x in range(TICK_STEP, SIZE[0], TICK_STEP):
         length = TICK_LONG if x % (2 * TICK_STEP) == 0 else TICK_SHORT
         draw.line((x, 0, x, length), fill=BLACK)
         draw.line((x, bottom - length, x, bottom), fill=BLACK)
+
     for y in range(TICK_STEP, SIZE[1], TICK_STEP):
         length = TICK_LONG if y % (2 * TICK_STEP) == 0 else TICK_SHORT
         draw.line((0, y, length, y), fill=BLACK)
@@ -95,12 +100,15 @@ def draw_frame(draw: ImageDraw.ImageDraw) -> None:
 
 def draw_bars(draw: ImageDraw.ImageDraw, font: ImageFont.ImageFont) -> None:
     top, bottom = FIXTURE_MARGIN, SIZE[1] - 1 - FIXTURE_MARGIN
+
     for index, panel_color in enumerate(PANEL_COLORS):
         left, right = fixture_bar_bounds(index)
         draw.rectangle((left, top, right, bottom), fill=panel_color.rgb)
+
         label_color = BLACK
         if panel_color.name in DARK_COLOR_NAMES:
             label_color = WHITE
+
         center = ((left + right) // 2, DETAIL_TOP // 2)
         draw.text(center, panel_color.name, fill=label_color, font=font, anchor="mm")
 
@@ -108,8 +116,10 @@ def draw_bars(draw: ImageDraw.ImageDraw, font: ImageFont.ImageFont) -> None:
 def draw_detail_strip(image: Image.Image) -> None:
     left, right = FIXTURE_MARGIN, SIZE[0] - FIXTURE_MARGIN
     width = (right - left) // len(DETAIL_PATTERNS)
+
     for index, pattern in enumerate(DETAIL_PATTERNS):
         start = left + index * width
+
         for y in range(DETAIL_TOP, DETAIL_TOP + DETAIL_HEIGHT):
             for x in range(start, start + width):
                 if detail_pixel_is_black(pattern, x, y):
@@ -123,9 +133,11 @@ def draw_corner_label(
 ) -> None:
     """Draw the corner's own name in a box in that corner, e.g. "TOP LEFT" at the top left."""
     foreground = WHITE if background == BLACK else BLACK
+
     _, _, text_width, text_height = draw.textbbox((0, 0), corner, font=font)
     box_width = text_width + 2 * LABEL_PADDING
     box_height = text_height + 2 * LABEL_PADDING
+
     inset = FIXTURE_MARGIN + LABEL_PADDING
     left = inset
     top = inset
@@ -133,12 +145,14 @@ def draw_corner_label(
         left = SIZE[0] - inset - box_width
     if "BOTTOM" in corner:
         top = SIZE[1] - inset - box_height
+
     draw.rectangle((left, top, left + box_width - 1, top + box_height - 1), fill=background)
     draw.text((left + LABEL_PADDING, top + LABEL_PADDING), corner, fill=foreground, font=font)
 
 
 def draw_number(draw: ImageDraw.ImageDraw, text: str) -> None:
     font = ImageFont.load_default(size=NUMBER_FONT_SIZE)
+
     left, top, right, bottom = draw.textbbox(NUMBER_CENTER, text, font=font, anchor="mm")
     box = (
         left - NUMBER_PADDING,
@@ -146,6 +160,7 @@ def draw_number(draw: ImageDraw.ImageDraw, text: str) -> None:
         right + NUMBER_PADDING,
         bottom + NUMBER_PADDING,
     )
+
     draw.rectangle(box, fill=WHITE, outline=BLACK)
     draw.text(NUMBER_CENTER, text, fill=BLACK, font=font, anchor="mm")
 
@@ -161,13 +176,16 @@ def make_fixture(number_text: str = "") -> Image.Image:
     # Plain pixels: anti-aliased text would add colors outside the palette.
     draw.fontmode = "1"
     font = ImageFont.load_default(size=FONT_SIZE)
+
     draw_frame(draw)
     draw_bars(draw, font)
     draw_detail_strip(image)
     for corner, background in CORNER_LABELS:
         draw_corner_label(draw, font, corner, background)
+
     if number_text:
         draw_number(draw, number_text)
+
     return image
 
 
