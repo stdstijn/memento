@@ -47,15 +47,13 @@ THUMBNAIL_MAX_BYTES = 32 * 1024
 PREVIEW_MAX_BYTES = 128 * 1024
 
 
-# --- Photo conversion ------------------------------------------------------------------------
-
-
 def palette_image() -> Image.Image:
     """Return a palette image holding only the panel colors, for Image.quantize."""
     palette = Image.new("P", (1, 1))
     # Pillow palettes have 256 entries; the unused ones repeat black so they are never chosen.
     colors = list(PALETTE) + [BLACK] * (256 - len(PALETTE))
     palette.putpalette([channel for color in colors for channel in color])
+
     return palette
 
 
@@ -66,6 +64,7 @@ def convert_image(source: Path) -> Image.Image:
             raise ValueError(f"Animated/multi-frame source is unsupported: {source}")
         upright = ImageOps.exif_transpose(image).convert("RGB")
         fitted = ImageOps.fit(upright, SIZE, method=Image.Resampling.LANCZOS)
+
     dithered = fitted.quantize(palette=palette_image(), dither=Image.Dither.FLOYDSTEINBERG)
     return dithered.convert("RGB")
 
@@ -89,9 +88,6 @@ def image_id_from_path(source: Path) -> str:
     return re.sub(r"[^a-z0-9]", "", source.stem.lower())
 
 
-# --- Collection ------------------------------------------------------------------------------
-
-
 def prepare_collection(
     sources: list[Path], output: Path, *, fixture: bool = False, numbered: int = 0
 ) -> list[str]:
@@ -106,6 +102,7 @@ def prepare_collection(
     }
     if fixture:
         makers[FIXTURE_ID] = make_fixture
+
     for source in (Path(source) for source in sources):
         image_id = image_id_from_path(source)
         if not ID_PATTERN.fullmatch(image_id):
@@ -115,6 +112,7 @@ def prepare_collection(
         if not source.is_file():
             raise ValueError(f"Source is not a file: {source}")
         makers[image_id] = partial(convert_image, source)
+
     ids = sorted(makers)
     if not ids or len(ids) > MAX_IMAGES:
         raise ValueError(f"Collection must contain 1..{MAX_IMAGES} images")
@@ -125,6 +123,7 @@ def prepare_collection(
     images.mkdir(parents=True)
     thumbs = output / "memento" / "thumbs"
     thumbs.mkdir()
+
     try:
         for image_id in ids:
             image = makers[image_id]()
@@ -137,16 +136,15 @@ def prepare_collection(
         # The output directory was created above, so removing it only discards partial output.
         shutil.rmtree(output)
         raise
+
     return ids
-
-
-# --- Command line ----------------------------------------------------------------------------
 
 
 def non_negative_int(text: str) -> int:
     value = int(text)
     if value < 0:
         raise argparse.ArgumentTypeError("must be 0 or more")
+
     return value
 
 
@@ -168,16 +166,20 @@ def main() -> int:
         metavar="N",
         help="add N numbered test images img000..img<N-1>",
     )
+
     args = parser.parse_args()
+
     try:
         ids = prepare_collection(
             args.sources, args.output, fixture=args.fixture, numbered=args.numbered
         )
     except (OSError, ValueError, UnidentifiedImageError) as error:
         parser.exit(1, f"Preparation failed: {error}\n")
+
     print(f"Prepared {len(ids)} images in {args.output / 'memento'}")
     print("Photos were center-cropped to 600x448; look at the BMPs before copying them.")
     print("Copy images/ and thumbs/ to /memento/ on the SD card while the frame is off.")
+
     return 0
 
 
