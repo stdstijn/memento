@@ -619,9 +619,10 @@ void MementoApplication::signal_battery_hold()
         }
     }
 
-    bool configured = power_manager.configure_wake_sources(interval_seconds, button_wake);
+    std::uint32_t sleep_seconds = interval_seconds;
+    bool configured = power_manager.configure_wake_sources(sleep_seconds, button_wake);
 
-    // A failed timer returns before the button is set, which would leave nothing to wake the frame.
+    // A saved interval the timer rejects must not leave the frame asleep without its timer.
     if (!configured)
     {
         ESP_LOGE(
@@ -630,7 +631,8 @@ void MementoApplication::signal_battery_hold()
             interval_seconds,
             default_interval_seconds);
 
-        configured = power_manager.configure_wake_sources(default_interval_seconds, button_wake);
+        sleep_seconds = default_interval_seconds;
+        configured = power_manager.configure_wake_sources(sleep_seconds, button_wake);
     }
 
     if (!configured)
@@ -638,7 +640,7 @@ void MementoApplication::signal_battery_hold()
         ESP_LOGE(tag, "wake configuration failed; entering sleep with available sources");
     }
 
-    ESP_LOGI(tag, "entering deep sleep; requested timer interval=%u s", interval_seconds);
+    ESP_LOGI(tag, "entering deep sleep; timer interval=%u s", sleep_seconds);
 
     power_manager.enter_deep_sleep();
 }

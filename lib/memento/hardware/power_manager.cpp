@@ -72,6 +72,31 @@ bool PowerManager::configure_wake_sources(std::uint32_t interval_seconds, Button
         return false;
     }
 
+    // The button is armed before the timer and a failure of one does not skip the other, so a
+    // failing timer still leaves the button to wake the frame.
+    bool button_configured = true;
+
+    if (button_wake == ButtonWake::Armed)
+    {
+        const esp_err_t button_result = esp_sleep_enable_ext0_wakeup(wake_button_pin, 0);
+        if (button_result != ESP_OK)
+        {
+            ESP_LOGE(tag, "button wake configuration failed: %d", button_result);
+            button_configured = false;
+        }
+        else
+        {
+            ESP_LOGD(
+                tag,
+                "button wake configured on GPIO%u",
+                static_cast<unsigned>(wake_button_pin));
+        }
+    }
+    else
+    {
+        ESP_LOGW(tag, "button held; timer wake only to avoid immediate wake loop");
+    }
+
     const std::uint64_t microseconds =
         static_cast<std::uint64_t>(interval_seconds) * microseconds_per_second;
 
@@ -82,25 +107,9 @@ bool PowerManager::configure_wake_sources(std::uint32_t interval_seconds, Button
         return false;
     }
 
-    if (button_wake == ButtonWake::Armed)
-    {
-        const esp_err_t button_result = esp_sleep_enable_ext0_wakeup(wake_button_pin, 0);
-        if (button_result != ESP_OK)
-        {
-            ESP_LOGE(tag, "button wake configuration failed: %d", button_result);
-            return false;
-        }
-
-        ESP_LOGD(tag, "button wake configured on GPIO%u", static_cast<unsigned>(wake_button_pin));
-    }
-    else
-    {
-        ESP_LOGW(tag, "button held; timer wake only to avoid immediate wake loop");
-    }
-
     ESP_LOGD(tag, "configured timer wake in %u s", interval_seconds);
 
-    return true;
+    return button_configured;
 }
 
 bool PowerManager::arm_watchdog(std::uint32_t timeout_milliseconds)
