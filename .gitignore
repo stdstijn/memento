@@ -11,15 +11,5 @@
 .venv/
 __pycache__/
 
-# Case: Soldered's source models, used when the parts were made
-/case/Soldered Inkplate*.step
-
-# Case: local FreeCAD models, exports and reports (only the STEP files of the parts are tracked)
-/case/*.stl
-/case/*.FCStd
-/case/*.FCBak
-/case/*_report.txt
-/case/*.ttf
-
 # The portal page with its stylesheets and scripts inline, written before every firmware build
 /web/portal.bundle.html

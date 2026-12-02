@@ -48,12 +48,10 @@ lint:
 # environments share build metadata.
 check: test-native build build-poc test-web test-tools lint
 
-# Remove build output and caches. Keeps the downloaded libraries, the tool's virtual environment,
-# and the generated case files.
+# Remove build output and caches. Keeps the downloaded libraries and the tool's virtual environment.
 clean:
     rm -rf .pio/build
     find . \( -path ./.pio -o -path '*/.venv' \) -prune -o -type d -name __pycache__ -prune -exec rm -rf {} +
-    rm -f case/*.FCBak
 
 # Also remove the downloaded libraries; the next build downloads them again.
 clean-all: clean
