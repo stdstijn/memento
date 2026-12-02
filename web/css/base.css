@@ -1,0 +1,219 @@
+/* The portal page, following the B3 mockup (documentation/portal-mockups/2-frame-comparison.html):
+   a small phone app on warm paper with a wall tone, ink instead of a bright accent, and the panel's
+   colours only in the photos, the colour band and the bars. Light only, like the e-paper frame.
+   Nothing is loaded from outside, so only system fonts, inline icons and small data: images. */
+
+:root {
+    color-scheme: light;
+    --app: #faf9f6;
+    --wall: #e7e2da;
+    --ink: #26231f;
+    --ink-soft: #6c665d;
+    --rule: #dbd5cb;
+    --danger: #b24238;
+    --danger-soft: #f4e5e0;
+    --danger-button: #f2e1dc;
+    /* Inactive tabs on the ink tab bar */
+    --on-ink-muted: #b9b2a7;
+
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, monospace;
+
+    --page-width: 40rem;
+    --page-padding: 20px;
+    --photo-shadow: 0 0 0 1px rgb(38 35 31 / 0.12), 0 12px 24px -14px rgb(38 35 31 / 0.5);
+
+    /* The floating tab bar: its height and how far above the bottom it floats. */
+    --tab-bar-height: 52px;
+    --tab-bar-offset: 22px;
+    --tab-bar-space: calc(var(--tab-bar-height) + var(--tab-bar-offset) + env(safe-area-inset-bottom));
+
+    /* The seven panel colours as the e-ink shows them, the last quarter of each dithered into the
+       next (7 x 12 pixels). */
+    --colour-band: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFQAAAAECAIAAACfh49hAAAAOElEQVR42mNQU1bEgzY5WRBEF8pMCKJHx7wIIq8yP4LIyq+HIHrz8gGRiAG/54e3/xlGY36E+h8AJ2nmgrc81V0AAAAASUVORK5CYII=");
+
+    /* Grey ordered dither on the panel's white, for photos without a picture */
+    --placeholder: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAGUlEQVR42mM4eWjbm5cPICQDnAXioMvAEQAaaykNpjNDsQAAAABJRU5ErkJggg==") 0 0 / 8px 8px;
+
+    /* Panel colours as the e-ink shows them, for the bars: progress blue, battery green, orange
+       when half and red when low (red is --danger). */
+    --panel-blue: #3a4e8c;
+    --panel-green: #4a764e;
+    --panel-orange: #d07634;
+
+    /* Bars are 20 blocks with 2 px gaps; they fill a whole block at a time, like the panel
+       updating in steps (portal.js rounds the upload to whole blocks). */
+    /* One block and its gap per tile; round repeats it a whole number of times (20). */
+    --bar-blocks: linear-gradient(90deg, #000 calc(100% - 2px), transparent 0) 0 0 / 5% 100% round;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+/* Styled elements that set display would otherwise ignore the hidden attribute. */
+[hidden] {
+    display: none !important;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    margin: 0;
+    background: var(--app);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.5;
+}
+
+/* Kept as weak as the pill rule below, so that rule can set the colour. */
+:where(button) {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
+button:focus-visible,
+.button:focus-visible,
+input:focus-visible,
+summary:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+}
+
+p {
+    margin: 0;
+}
+
+main {
+    max-width: var(--page-width);
+    margin: 0 auto;
+    padding: 18px var(--page-padding) calc(var(--tab-bar-space) + 44px);
+}
+
+/* Each view is a column of blocks with even gaps. */
+.view {
+    display: grid;
+    gap: 20px;
+}
+
+/* :where keeps this weaker than the full-width wall bands, which bleed with negative margins. */
+:where(.view, #editor) > * {
+    margin: 0;
+}
+
+h2 {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+/* Labels: one mono caps style for kickers, tile labels and setting names. */
+.kicker,
+.stat-label {
+    color: var(--ink-soft);
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+/* Soft text comes in two sizes: 0.85rem for body text and 0.78rem for hints. */
+.note {
+    color: var(--ink-soft);
+    font-size: 0.78rem;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* Buttons: ink pills; secondary on the wall tone. :where keeps this rule weaker than the variants
+   and the special buttons (header, tabs, sheets, tiles) in the other files. */
+
+:where(button:not(.tab, .close, .tile-button), .button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--app);
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: center;
+    text-decoration: none;
+    transition: transform 0.1s ease, opacity 0.15s ease;
+}
+
+button:active,
+.button:active {
+    transform: scale(0.97);
+}
+
+button:disabled {
+    opacity: 0.4;
+    cursor: default;
+    transform: none;
+}
+
+button.secondary,
+.button.secondary {
+    background: var(--wall);
+    color: var(--ink);
+}
+
+button.danger {
+    background: var(--danger-button);
+    color: var(--danger);
+}
+
+/* A destructive action that is not the point of its screen: red text that asks first. */
+button.quiet-danger {
+    justify-self: center;
+    width: auto;
+    min-height: 36px;
+    padding: 0 12px;
+    background: none;
+    color: var(--danger);
+    font-size: 0.85rem;
+}
+
+.button-row {
+    display: flex;
+    gap: 8px;
+}
+
+.button-row > * {
+    flex: 1;
+    min-width: 0;
+    padding: 0 12px;
+}
+
+label.button {
+    cursor: pointer;
+}
+
+@keyframes fade-in {
+    from {
+        opacity: 0;
+    }
+}

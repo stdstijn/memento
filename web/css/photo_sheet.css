@@ -1,0 +1,116 @@
+/* The photo sheet: its picture and buttons, the caption, and the confirm questions */
+
+#sheet-picture {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 3px;
+}
+
+.sheet-buttons {
+    display: grid;
+    gap: 8px;
+}
+
+/* Captions: in the sheet the caption is text with a small pencil; a tap swaps in a field in the
+   same place and size. */
+
+.caption-block {
+    display: grid;
+    gap: 4px;
+}
+
+.caption-text {
+    display: inline;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.35;
+    text-align: left;
+}
+
+.caption-text.empty {
+    color: var(--ink-soft);
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.caption-text svg {
+    width: 15px;
+    height: 15px;
+    margin-left: 6px;
+    vertical-align: -1px;
+    fill: none;
+    stroke: var(--ink-soft);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* The wall-toned field of the Add tab; in the sheet it keeps the caption's bold size. */
+.caption-field {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--wall);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.95rem;
+}
+
+.caption-field::placeholder {
+    color: var(--ink-soft);
+}
+
+.caption-field.inline {
+    display: block;
+    min-height: 0;
+    margin-bottom: 2px;
+    padding: 9px 14px;
+    overflow: hidden;
+    overflow-wrap: break-word;
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.35;
+    resize: none;
+}
+
+.caption-field.inline:focus-visible {
+    outline: none;
+}
+
+/* The soft line under the caption, with the byte count or a save message at its right end. */
+.caption-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.caption-limit {
+    text-align: right;
+}
+
+.caption-limit.over {
+    color: var(--danger);
+}
+
+.confirm {
+    display: grid;
+    gap: 8px;
+    color: var(--ink-soft);
+    font-size: 0.85rem;
+}
+
+/* The question itself, right above its two answers. */
+.confirm > span {
+    color: var(--ink);
+    font-weight: 600;
+}

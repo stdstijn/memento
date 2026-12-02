@@ -1,4 +1,4 @@
-// Run with: node --test web/local_time_test.js
+// Run with: node --test web/test/local_time_test.js
 const test = require('node:test');
 const assert = require('node:assert');
 
@@ -8,7 +8,7 @@ const {
     phoneTimeZoneRule,
     sleepAfterPortalSeconds,
     calendarDaysBetween,
-} = require('./local_time.js');
+} = require('../js/local_time.js');
 
 const YEAR = 2026;
 

@@ -1,0 +1,136 @@
+/* The sleep sheet: centred, a moon, the question, what happens, and two answers. */
+.sleep-sheet .sheet-body {
+    justify-items: center;
+    gap: 12px;
+    text-align: center;
+}
+
+.sleep-icon {
+    width: 34px;
+    height: 34px;
+    color: var(--ink);
+    stroke-width: 1.4;
+}
+
+.sleep-title {
+    font-size: 1.15rem;
+}
+
+.sleep-text {
+    max-width: 30ch;
+    color: var(--ink-soft);
+    font-size: 0.85rem;
+}
+
+.sleep-sheet .button-row {
+    width: 100%;
+    margin-top: 8px;
+}
+
+/* The exit screen, shown over the app after Done or Show now: the picture the frame shows, one
+   line saying what the frame does, and a hint. The page fades to paper, then the picture and text
+   fade in twice, like the panel's soft refresh. portal.js hides the app once that is over. None of
+   this with reduced motion (the rule at the end): the exit screen then covers the app at once. */
+
+.finished {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 14px;
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    overflow-y: auto;
+    padding: 30px;
+    background: var(--app);
+    text-align: center;
+    animation: fade-to-paper 0.25s ease-out;
+}
+
+.finished > * {
+    animation: refresh-reveal 1s ease-in-out both;
+}
+
+#finished-picture {
+    width: 230px;
+}
+
+.finished h2 {
+    max-width: 20ch;
+    margin-top: 6px;
+    font-size: 1.2rem;
+    letter-spacing: -0.02em;
+}
+
+.finished p {
+    max-width: 30ch;
+    color: var(--ink-soft);
+    font-size: 0.78rem;
+}
+
+/* After Show now: blocks that fill over the ~30 s the panel takes. Only an illustration; the
+   frame reports nothing back. */
+.wait-bar {
+    width: 230px;
+    height: 8px;
+    background: var(--wall);
+    -webkit-mask: var(--bar-blocks);
+    mask: var(--bar-blocks);
+}
+
+.wait-bar i {
+    display: block;
+    width: 0;
+    height: 100%;
+    background: var(--panel-blue);
+    animation: wait-fill 30s steps(20) forwards;
+}
+
+@keyframes wait-fill {
+    to {
+        width: 100%;
+    }
+}
+
+/* The paper covers the app in the first quarter, before the picture and text first appear. */
+@keyframes fade-to-paper {
+    from {
+        background: transparent;
+    }
+}
+
+/* The picture and text fade in twice: half, out again, then in full. */
+@keyframes refresh-reveal {
+    0%,
+    25% {
+        opacity: 0;
+    }
+
+    37%,
+    55% {
+        opacity: 0.5;
+    }
+
+    67% {
+        opacity: 0;
+    }
+
+    90%,
+    100% {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    /* Without its fill the bar would only be an empty track. */
+    .wait-bar {
+        display: none;
+    }
+
+    *,
+    *::before,
+    *::after {
+        transition: none !important;
+        animation: none !important;
+    }
+}

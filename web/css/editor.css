@@ -1,0 +1,131 @@
+/* Add: choose a photo, then the editor */
+
+.choose-area {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    padding: 44px 20px;
+    border-radius: 12px;
+    background: var(--wall);
+    text-align: center;
+    cursor: pointer;
+    transition: box-shadow 0.15s ease;
+}
+
+.choose-area:hover,
+.choose-area:active {
+    box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.choose-area svg {
+    width: 40px;
+    height: 40px;
+    margin-bottom: 6px;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.4;
+}
+
+.choose-area strong {
+    font-size: 1.1rem;
+}
+
+.choose-area span {
+    color: var(--ink-soft);
+    font-size: 0.85rem;
+}
+
+#editor {
+    display: grid;
+    gap: 20px;
+}
+
+/* The preview with its hint underneath, both on the wall band. */
+.preview-stage {
+    display: grid;
+    gap: 10px;
+    margin: 0 calc(-1 * var(--page-padding));
+    padding: 22px 30px;
+    background: var(--wall);
+}
+
+#drag-hint {
+    text-align: center;
+}
+
+/* Choose another, with Save a copy as a small link under it. */
+.choose-again {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+}
+
+/* An extra next to a main action: underlined ink text instead of a button. */
+.text-link {
+    display: inline-flex;
+    align-items: center;
+    width: auto;
+    min-height: 44px;
+    padding: 0 8px;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+/* A finger on the preview pinches or drags the photo instead of scrolling or zooming the page,
+   and a long press shows the original instead of the phone's image menu. */
+#preview {
+    touch-action: none;
+    -webkit-touch-callout: none;
+    user-select: none;
+    background: #ffffff;
+}
+
+.editor-controls {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.segmented {
+    display: inline-flex;
+    flex: none;
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--wall);
+}
+
+.segmented button {
+    width: auto;
+    min-height: 0;
+    padding: 6px 16px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--ink);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.segmented button.selected {
+    background: var(--app);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+}
+
+.segmented button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+/* min-width: 0 lets the slider shrink below its built-in width instead of widening the page. */
+input[type="range"] {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    accent-color: var(--ink);
+}

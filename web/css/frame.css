@@ -1,0 +1,174 @@
+/* A selector that fills the width, each choice an equal share (the settings). */
+.segmented.wide {
+    display: flex;
+}
+
+.segmented.wide button {
+    flex: 1;
+    padding-inline: 0;
+}
+
+/* Settings on the Frame tab: each one its name above its control, all on one left edge. */
+.settings {
+    display: grid;
+    gap: 20px;
+}
+
+.setting {
+    display: grid;
+    gap: 8px;
+}
+
+/* One line under the settings that says what they add up to. */
+.schedule {
+    padding: 10px 14px;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    font-size: 0.85rem;
+}
+
+.schedule b {
+    font-weight: 600;
+}
+
+/* Two dropdowns side by side, each half the width with a small word above (the quiet hours). */
+.hour-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.hour-pair label {
+    display: grid;
+    gap: 4px;
+    color: var(--ink-soft);
+    font-size: 0.78rem;
+}
+
+/* A native dropdown drawn like a selected segment: paper inside a wall-toned edge, with a chevron.
+   Phones open their own picker (a wheel on an iPhone). */
+.hour-select {
+    width: 100%;
+    min-height: 36px;
+    padding: 0 30px 0 14px;
+    border: 3px solid var(--wall);
+    border-radius: 999px;
+    background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2326231f' stroke-width='1.6'/%3E%3C/svg%3E")
+            no-repeat right 12px center,
+        var(--app);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.hour-select:disabled {
+    opacity: 0.4;
+}
+
+/* Frame: problem banner, status tiles, help and details */
+
+.banner {
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--danger-soft);
+    color: var(--danger);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-top: 1px solid var(--rule);
+    border-left: 1px solid var(--rule);
+    color: var(--ink-soft);
+}
+
+.stat {
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    min-width: 0;
+    padding: 12px 14px;
+    border-right: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+}
+
+.stat-value {
+    color: var(--ink);
+    font-size: 1.4rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
+.stat-detail {
+    color: var(--ink-soft);
+    font-size: 0.78rem;
+}
+
+.meter {
+    display: block;
+    height: 6px;
+    margin-top: 4px;
+    background: var(--wall);
+    -webkit-mask: var(--bar-blocks);
+    mask: var(--bar-blocks);
+}
+
+.meter i {
+    display: block;
+    height: 100%;
+    background: var(--panel-green);
+}
+
+.meter.battery-half i {
+    background: var(--panel-orange);
+}
+
+.meter.battery-low i {
+    background: var(--danger);
+}
+
+.card {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--wall);
+    font-size: 0.85rem;
+}
+
+.card summary {
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.card p,
+.card .facts {
+    margin: 8px 0 0;
+}
+
+.card p {
+    color: var(--ink-soft);
+}
+
+/* Details: a name and its value per row. */
+.facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 14px;
+}
+
+.facts dt {
+    color: var(--ink-soft);
+}
+
+.facts dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}

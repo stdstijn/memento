@@ -1,8 +1,6 @@
-// The phone's time zone as a POSIX TZ rule for the frame's quiet hours (web/local_time_test.js).
+// The phone's time zone as a POSIX TZ rule for the frame's quiet hours (web/test/local_time_test.js).
 // Browsers know the zone's name but the frame has no zone database, so the rule is derived from
 // the offsets the phone reports across one year: "STD-1DST-2,M3.5.0/2,M10.5.0/3".
-
-// ---- Constants ----
 
 // Milliseconds
 const MINUTE_MILLISECONDS = 60 * 1000;
@@ -18,8 +16,6 @@ const SECONDS_PER_DAY = 24 * SECONDS_PER_HOUR;
 const MINUTES_PER_HOUR = 60;
 const DAYS_PER_WEEK = 7;
 const LAST_WEEK = 5;
-
-// ---- POSIX rule text ----
 
 // "-1", "5", "-5:45": POSIX counts hours west of UTC, so the sign is the opposite of the offset.
 function posixOffset(eastMinutes) {
@@ -43,8 +39,6 @@ function clockText(minutes) {
 
     return hours + ':' + String(rest).padStart(2, '0');
 }
-
-// ---- Finding the offset changes ----
 
 // The first whole minute in (before, after] with the offset reported at after.
 function changeMoment(before, after, offsetAt) {
@@ -84,8 +78,6 @@ function offsetChanges(year, offsetAt) {
 
     return changes;
 }
-
-// ---- The rule ----
 
 // "M3.5.0/2": the month, the week of the month (5 for the last) and the weekday of a change, and
 // its local time on the clock that was valid until then.
@@ -133,11 +125,10 @@ function phoneTimeZoneRule() {
     return timeZoneRule(new Date().getFullYear(), offsetAt);
 }
 
-// ---- Quiet hours and the next wake ----
-
 function isQuietSecond(secondOfDay, quiet) {
     const start = quiet.start * SECONDS_PER_HOUR;
     const end = quiet.end * SECONDS_PER_HOUR;
+
     if (start <= end) {
         return secondOfDay >= start && secondOfDay < end;
     }

@@ -1,4 +1,4 @@
-// Run with: node --test web/convert_test.js
+// Run with: node --test web/test/convert_test.js
 const test = require('node:test');
 const assert = require('node:assert');
 const zlib = require('node:zlib');
@@ -28,7 +28,7 @@ const {
     previewFitsDevice,
     crc32,
     encodePalettePng,
-} = require('./convert.js');
+} = require('../js/convert.js');
 
 const BLACK = 0;
 const ORANGE = 6;

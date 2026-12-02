@@ -1,8 +1,6 @@
 // The photo editor: convert, fit, fill, zoom, drag, download and upload. It uses functions and
 // elements of portal.js, which the page loads first.
 
-// ---- Elements ----
-
 const photoPicker = document.getElementById('photo-picker');
 const previewCanvas = document.getElementById('preview');
 const download = document.getElementById('download');
@@ -19,8 +17,6 @@ const dragHint = document.getElementById('drag-hint');
 const newCaption = document.getElementById('new-caption');
 const newCaptionNote = document.getElementById('new-caption-note');
 
-// ---- Constants and state ----
-
 // Bars and transparent areas get this color on purpose instead of transparent black.
 const BACKGROUND_COLOR = 'white';
 
@@ -33,6 +29,7 @@ let ditherPending = false;
 
 // The last conversion, kept for the Upload button.
 let convertedIndices = null;
+
 // The dithered preview, put back after showing the original without dithering again.
 let convertedPixels = null;
 
@@ -49,6 +46,7 @@ let pinch = null;
 // Holding the preview this long without moving shows the original photo until the finger lifts.
 const HOLD_MILLISECONDS = 400;
 const HOLD_MOVE_PIXELS = 6;
+
 let holdTimer = null;
 let holdStart = null;
 let showingOriginal = false;
@@ -56,16 +54,17 @@ let showingOriginal = false;
 // Each wheel step zooms by this factor per pixel of scroll; the dither waits until it stops.
 const WHEEL_ZOOM_PER_PIXEL = 0.002;
 const WHEEL_DITHER_DELAY_MILLISECONDS = 250;
+
 // Some browsers report the wheel in lines instead of pixels.
 const WHEEL_LINE_PIXELS = 16;
-let wheelTimer = null;
 
-// ---- Drawing ----
+let wheelTimer = null;
 
 // A camera photo can have 50 megapixels; it is reduced once to what the deepest zoom still shows
 // at full panel resolution, so redrawing stays fast and the tab keeps its memory.
 function workingCopy(bitmap) {
     const scale = Math.min(1, coverScale(bitmap.width, bitmap.height) * MAXIMUM_ZOOM);
+
     const copy = document.createElement('canvas');
     copy.width = Math.round(bitmap.width * scale);
     copy.height = Math.round(bitmap.height * scale);
@@ -93,7 +92,7 @@ function drawPhoto() {
     return context;
 }
 
-// The preview never scrolls the page (portal.css), so a finger on it can pinch, drag or hold.
+// The preview never scrolls the page (css/editor.css), so a finger on it can pinch, drag or hold.
 function showDragHint() {
     if (photo.draggable) {
         dragHint.textContent = 'Drag to move, pinch to zoom, hold to see the original.';
@@ -104,11 +103,10 @@ function showDragHint() {
     }
 }
 
-// ---- Converting the photo ----
-
 // Dithers the drawn photo and offers it for upload and download.
 function convertPhoto() {
     withdrawConverted();
+
     const context = drawPhoto();
     const pixels = context.getImageData(0, 0, PANEL_WIDTH, PANEL_HEIGHT);
 
@@ -157,6 +155,7 @@ function offerDownload(indices) {
 
 function nextPhotoId() {
     lastIdTime = Math.max(Date.now(), lastIdTime + 1);
+
     return photoId(lastIdTime);
 }
 
@@ -197,13 +196,13 @@ async function previewPicked() {
     fitButton.disabled = false;
     fillButton.disabled = false;
     zoomSlider.disabled = false;
+
     chooseArea.hidden = true;
     chooseNote.hidden = true;
     editorPanel.hidden = false;
+
     fitPhoto();
 }
-
-// ---- Uploading ----
 
 // The editor closes for the upload, so its row sits right under the choose area; it opens again
 // when the photo was not added, with the button back to try once more.
@@ -213,6 +212,7 @@ async function uploadConverted() {
         showToast('The caption is too long');
         return;
     }
+
     uploadConvertedButton.hidden = true;
     editorPanel.hidden = true;
     chooseTitle.textContent = 'Add another photo';
@@ -224,11 +224,14 @@ async function uploadConverted() {
 
     const id = nextPhotoId();
     const file = new File([encodeDisplayBmp(convertedIndices)], id + '.bmp', { type: 'image/bmp' });
+
     let label = caption;
     if (label === '') {
         label = 'Your photo';
     }
+
     const row = addUploadRow(convertedUploads, label);
+
     // Kept first: a new conversion may replace them during the upload.
     const pixels = convertedPixels;
     const indices = convertedIndices;
@@ -239,16 +242,19 @@ async function uploadConverted() {
         chooseArea.hidden = true;
         editorPanel.hidden = false;
         uploadConvertedButton.hidden = false;
+
         if (newCaption.value === '') {
             newCaption.value = caption;
             showNewCaptionCount();
         }
+
         await load();
         return;
     }
 
     await uploadPictures(id, pixels, indices, row.result);
     await uploadCaption(id, caption, row.result);
+
     showToast('Added to the frame');
     await load();
     offerSeeIt(row, id);
@@ -270,8 +276,6 @@ function showNewCaptionCount() {
     showCaptionCount(newCaptionNote, cleanCaption(newCaption.value));
     newCaptionNote.hidden = newCaptionNote.textContent === '';
 }
-
-// ---- Zoom and modes ----
 
 function setZoom(zoom) {
     photo.zoom = zoom;
@@ -318,8 +322,10 @@ function fillPhoto() {
 function changeZoom(zoom) {
     photo.zoom = clamp(zoom, photo.minimumZoom, MAXIMUM_ZOOM);
     zoomSlider.value = photo.zoom;
+
     markMode(null);
     movePhoto(0, 0);
+
     ditherPending = true;
     withdrawConverted();
     drawPhoto();
@@ -344,19 +350,21 @@ function wheelZoomed(event) {
     }
 
     event.preventDefault();
+
     let pixels = event.deltaY;
     if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) {
         pixels *= WHEEL_LINE_PIXELS;
     }
+
     changeZoom(photo.zoom * Math.exp(-pixels * WHEEL_ZOOM_PER_PIXEL));
+
     clearTimeout(wheelTimer);
     wheelTimer = setTimeout(zoomReleased, WHEEL_DITHER_DELAY_MILLISECONDS);
 }
 
-// ---- Pointer gestures ----
-
 function fingerDistance() {
     const [first, second] = Array.from(pointers.values());
+
     return Math.hypot(first.x - second.x, first.y - second.y);
 }
 
@@ -396,6 +404,7 @@ function showOriginal() {
 // Puts the dithered preview back, unless a drag or pinch changed it and a new dither follows.
 function hideOriginal() {
     showingOriginal = false;
+
     if (!ditherPending && convertedPixels) {
         previewCanvas.getContext('2d').putImageData(convertedPixels, 0, 0);
         showDragHint();
@@ -449,11 +458,10 @@ function pointerEnded(event) {
         if (showingOriginal) {
             hideOriginal();
         }
+
         zoomReleased();
     }
 }
-
-// ---- Wiring ----
 
 newCaption.addEventListener('input', showNewCaptionCount);
 photoPicker.addEventListener('change', previewPicked);
@@ -464,6 +472,7 @@ fillButton.addEventListener('click', fillPhoto);
 zoomSlider.addEventListener('input', zoomMoved);
 zoomSlider.addEventListener('change', zoomReleased);
 zoomSlider.addEventListener('pointerup', zoomReleased);
+
 zoomSlider.max = MAXIMUM_ZOOM;
 
 previewCanvas.addEventListener('pointerdown', pointerStarted);

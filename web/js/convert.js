@@ -1,6 +1,4 @@
-// Photo conversion without the DOM, so Node can test it (web/convert_test.js).
-
-// ---- Panel and palette ----
+// Photo conversion without the DOM, so Node can test it (web/test/convert_test.js).
 
 const PANEL_WIDTH = 600;
 const PANEL_HEIGHT = 448;
@@ -32,15 +30,11 @@ const MATCH_PALETTE = [
     [255, 128, 0],
 ];
 
-// ---- Dither ----
-
 // Floyd-Steinberg weights, in sixteenths.
 const ERROR_AHEAD = 7 / 16;
 const ERROR_BELOW_BEHIND = 3 / 16;
 const ERROR_BELOW = 5 / 16;
 const ERROR_BELOW_AHEAD = 1 / 16;
-
-// ---- Display BMP ----
 
 // The display BMP the device accepts (is_valid_display_bmp_header in display_bmp.cpp): 24-bit,
 // uncompressed, bottom-up rows of B, G, R. 600 pixels of 3 bytes need no row padding.
@@ -52,6 +46,7 @@ const BMP_PIXEL_DATA_SIZE = BMP_ROW_SIZE * PANEL_HEIGHT;
 const BMP_FILE_SIZE = BMP_HEADER_SIZE + BMP_PIXEL_DATA_SIZE;
 const BMP_PLANES = 1;
 const BMP_BITS_PER_PIXEL = 24;
+
 // Byte offsets of the header fields written by writeBmpHeader.
 const BMP_FILE_SIZE_OFFSET = 2;
 const BMP_PIXEL_DATA_OFFSET = 10;
@@ -61,8 +56,6 @@ const BMP_HEIGHT_OFFSET = 22;
 const BMP_PLANES_OFFSET = 26;
 const BMP_BITS_PER_PIXEL_OFFSET = 28;
 const BMP_PIXEL_DATA_SIZE_OFFSET = 34;
-
-// ---- Photo id, zoom and the thumbnail and preview pictures ----
 
 const ID_RADIX = 36;
 
@@ -75,15 +68,16 @@ const THUMBNAIL_WIDTH = PANEL_WIDTH / 2;
 const THUMBNAIL_HEIGHT = PANEL_HEIGHT / 2;
 const THUMBNAIL_TYPE = 'image/jpeg';
 const THUMBNAIL_QUALITY = 0.75;
+
 // The device rejects larger thumbnails (max_thumbnail_size in thumbnail.hpp).
 const THUMBNAIL_MAX_BYTES = 32 * 1024;
+
 // The preview is the dithered photo pixel for pixel as a palette PNG (encodePalettePng): exact,
 // and about a fifth of the browser's own full-colour PNG.
 const PREVIEW_TYPE = 'image/png';
+
 // The device rejects larger previews (max_preview_size in thumbnail.hpp).
 const PREVIEW_MAX_BYTES = 128 * 1024;
-
-// ---- Palette PNG ----
 
 // Palette PNG (encodePalettePng): 8-bit indices, colour type 3, no interlace, and filter type 0
 // (none) on every row, which compresses dithered rows about as well as the others.
@@ -91,19 +85,19 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const PNG_BIT_DEPTH = 8;
 const PNG_COLOR_TYPE_PALETTE = 3;
 const PNG_IHDR_SIZE = 13;
+
 // A chunk is its data length, its type, the data and a CRC, each field but the data 4 bytes.
 const PNG_FIELD_SIZE = 4;
 const PNG_DATA_OFFSET = 2 * PNG_FIELD_SIZE;
 const PNG_CHUNK_OVERHEAD = 3 * PNG_FIELD_SIZE;
 const PNG_FILTER_NONE = 0;
+
 // CRC-32 as PNG (and zlib) define it: reflected polynomial, all bits set before and after.
 const CRC32_POLYNOMIAL = 0xedb88320;
 const CRC32_ALL_BITS = 0xffffffff;
 const BYTE_VALUES = 256;
 const BITS_PER_BYTE = 8;
 const LOW_BYTE = 0xff;
-
-// ---- Placing the photo ----
 
 // The scale at which the photo just covers the whole panel.
 function coverScale(sourceWidth, sourceHeight) {
@@ -164,8 +158,6 @@ function panCenter(sourceWidth, sourceHeight, zoom, centerX, centerY, deltaX, de
         y: centerOnAxis(PANEL_HEIGHT, sourceHeight, scale, centerY - deltaY / scale),
     };
 }
-
-// ---- Dithering ----
 
 // The index of the closest colour in `palette` (MATCH_PALETTE unless given).
 function nearestPaletteIndex(red, green, blue, palette = MATCH_PALETTE) {
@@ -258,8 +250,6 @@ function paintIndices(indices, palette, rgba) {
     }
 }
 
-// ---- Encoding the display BMP ----
-
 function writeBmpHeader(view) {
     view.setUint8(0, 'B'.charCodeAt(0));
     view.setUint8(1, 'M'.charCodeAt(0));
@@ -302,8 +292,6 @@ function photoId(milliseconds) {
     return milliseconds.toString(ID_RADIX);
 }
 
-// ---- Thumbnail ----
-
 // Halves both sides by averaging 2 x 2 blocks (`width` and `height` even), so a dither keeps the
 // colour it shows from a distance. Canvas scaling samples only some pixels and differs between
 // browsers. Returns opaque RGBA (ImageData layout).
@@ -326,6 +314,7 @@ function averageHalf(rgba, width, height) {
                     rgba[topLeft + rowSize + CHANNELS_RGBA + channel];
                 half[target + channel] = Math.round(sum / 4);
             }
+
             half[target + CHANNELS_RGB] = CHANNEL_MAX;
         }
     }
@@ -333,12 +322,11 @@ function averageHalf(rgba, width, height) {
     return half;
 }
 
-// ---- Palette PNG encoding ----
-
 const CRC32_TABLE = makeCrc32Table();
 
 function makeCrc32Table() {
     const table = new Uint32Array(BYTE_VALUES);
+
     for (let byte = 0; byte < table.length; ++byte) {
         let value = byte;
         for (let bit = 0; bit < BITS_PER_BYTE; ++bit) {
@@ -348,6 +336,7 @@ function makeCrc32Table() {
                 value >>>= 1;
             }
         }
+
         table[byte] = value;
     }
 
@@ -357,6 +346,7 @@ function makeCrc32Table() {
 // The CRC-32 that PNG chunks carry, over `bytes`.
 function crc32(bytes) {
     let crc = CRC32_ALL_BITS;
+
     for (const byte of bytes) {
         crc = CRC32_TABLE[(crc ^ byte) & LOW_BYTE] ^ (crc >>> BITS_PER_BYTE);
     }
@@ -375,6 +365,7 @@ function pngChunk(type, data) {
     }
 
     chunk.set(data, PNG_DATA_OFFSET);
+
     const crcEnd = PNG_DATA_OFFSET + data.length;
     view.setUint32(crcEnd, crc32(chunk.subarray(PNG_FIELD_SIZE, crcEnd)));
 
@@ -419,8 +410,6 @@ async function encodePalettePng(indices, width, height, palette) {
     return new Uint8Array(await new Blob(parts).arrayBuffer());
 }
 
-// ---- Size limits ----
-
 // Empty or larger blobs are not worth sending: the device rejects them.
 function thumbnailFitsDevice(byteCount) {
     return byteCount > 0 && byteCount <= THUMBNAIL_MAX_BYTES;
@@ -429,8 +418,6 @@ function thumbnailFitsDevice(byteCount) {
 function previewFitsDevice(byteCount) {
     return byteCount > 0 && byteCount <= PREVIEW_MAX_BYTES;
 }
-
-// ---- Node exports ----
 
 // Browsers load this as a plain script; Node's tests load it as a module.
 if (typeof module !== 'undefined') {

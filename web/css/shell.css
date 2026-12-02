@@ -1,0 +1,221 @@
+/* Header: wordmark, count and battery, then the colour band */
+
+header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    max-width: var(--page-width);
+    margin: 0 auto;
+    padding: calc(env(safe-area-inset-top) + 18px) var(--page-padding) 0;
+}
+
+header::after {
+    flex-basis: 100%;
+    height: 4px;
+    margin-top: 12px;
+    background: var(--colour-band) 0 0 / 100% 8px;
+    image-rendering: pixelated;
+    content: "";
+}
+
+h1 {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+}
+
+/* Meta values (counts, dates, byte counts) are plain soft text; mono is kept for labels. */
+h2 small,
+.sheet-added,
+.caption-limit {
+    color: var(--ink-soft);
+    font-size: 0.78rem;
+    font-weight: 400;
+}
+
+/* The one exception to the button styles: Done is a bare line icon like the tab bar's, so it
+   does not compete with the page. It opens the sleep sheet, which says what happens. */
+button.header-sleep {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    min-height: 0;
+    height: 40px;
+    margin: -8px -8px -8px 0;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--ink);
+}
+
+button.header-sleep:active {
+    background: var(--wall);
+}
+
+.header-sleep svg,
+.sleep-icon {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.header-sleep svg {
+    width: 22px;
+    height: 22px;
+    stroke-width: 1.7;
+}
+
+/* Sheets: dialogs that slide up from the bottom, shared by the photo sheet and the sleep sheet */
+
+.sheet {
+    width: 100%;
+    max-width: var(--page-width);
+    margin: auto auto 0;
+    padding: 0;
+    border: 0;
+    border-radius: 24px 24px 0 0;
+    background: var(--app);
+    color: var(--ink);
+}
+
+.sheet[open] {
+    animation: slide-up 0.24s ease-out;
+}
+
+.sheet::backdrop {
+    background: rgb(38 35 31 / 0.4);
+}
+
+/* One spacing scale: 20 px between the sheet's blocks (as between the page's), 8 px between its
+   buttons and 4 px inside the caption block. */
+.sheet-body {
+    display: grid;
+    gap: 20px;
+    padding: 18px 20px calc(34px + env(safe-area-inset-bottom));
+}
+
+.sheet-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.close {
+    padding: 4px 8px;
+    border: 0;
+    background: none;
+    color: var(--ink-soft);
+    font-size: 1.4rem;
+    line-height: 1;
+}
+
+/* Toast: a short message on a paper card just under the colour band, unlike the ink tab bar at
+   the bottom. --toast-top is where the header ends when it shows (showToast); once the header has
+   scrolled away, the toast sits the same gap below the top of the screen. */
+
+#toast {
+    position: fixed;
+    top: max(calc(env(safe-area-inset-top) + 14px), var(--toast-top, 78px));
+    left: 50%;
+    z-index: 20;
+    max-width: calc(100% - 40px);
+    padding: 10px 16px;
+    border-radius: 12px;
+    background: var(--app);
+    box-shadow: 0 0 0 1px var(--rule), 0 12px 24px -14px rgb(38 35 31 / 0.5);
+    color: var(--ink);
+    font-size: 0.85rem;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, -12px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+#toast.visible {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+/* Tab bar: a floating ink pill; the active tab shows its label, the others only their icon */
+
+.tabs {
+    position: fixed;
+    bottom: calc(var(--tab-bar-offset) + env(safe-area-inset-bottom));
+    left: 50%;
+    z-index: 10;
+    display: flex;
+    gap: 4px;
+    padding: 6px;
+    border-radius: 999px;
+    background: var(--ink);
+    box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.5);
+    transform: translateX(-50%);
+}
+
+.tab {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--on-ink-muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.tab svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.tab.active {
+    background: var(--app);
+    color: var(--ink);
+}
+
+/* Hidden like .visually-hidden, so screen readers still name the icon-only tabs. */
+.tab:not(.active) .tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* A dot on the Frame tab when the frame reports a last problem */
+.tab.alert::after {
+    position: absolute;
+    top: 5px;
+    right: 7px;
+    width: 9px;
+    height: 9px;
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    background: var(--danger);
+    content: "";
+}
+
+.tab.alert.active::after {
+    border-color: var(--app);
+}
+
+@keyframes slide-up {
+    from {
+        transform: translateY(100%);
+    }
+}

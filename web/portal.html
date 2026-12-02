@@ -4,7 +4,15 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Memento</title>
-    <link rel="stylesheet" href="/portal.css">
+    <!-- The cascade follows this order: a later file wins over an earlier one -->
+    <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/shell.css">
+    <link rel="stylesheet" href="/css/gallery.css">
+    <link rel="stylesheet" href="/css/photo_sheet.css">
+    <link rel="stylesheet" href="/css/editor.css">
+    <link rel="stylesheet" href="/css/upload.css">
+    <link rel="stylesheet" href="/css/frame.css">
+    <link rel="stylesheet" href="/css/sleep.css">
   </head>
   <body>
     <!-- Header: wordmark and the sleep button -->
@@ -209,9 +217,15 @@
     </nav>
 
     <!-- One global scope: the order matters (see web/README.md) -->
-    <script src="/convert.js"></script>
-    <script src="/local_time.js"></script>
-    <script src="/portal.js"></script>
-    <script src="/editor.js"></script>
+    <script src="/js/convert.js"></script>
+    <script src="/js/local_time.js"></script>
+    <script src="/js/portal.js"></script>
+    <script src="/js/captions.js"></script>
+    <script src="/js/frame.js"></script>
+    <script src="/js/gallery.js"></script>
+    <script src="/js/photo_sheet.js"></script>
+    <script src="/js/upload.js"></script>
+    <script src="/js/sleep.js"></script>
+    <script src="/js/editor.js"></script>
   </body>
 </html>

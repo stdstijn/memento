@@ -27,12 +27,10 @@ monitor:
 test-native:
     {{pio}} test -e native
 
-# Syntax checks, converter and time-zone tests of the portal's browser code.
+# Syntax checks, converter, time-zone and page-load tests of the portal's browser code.
 test-web:
-    node --check web/portal.js
-    node --check web/editor.js
-    node --test web/convert_test.js
-    node --test web/local_time_test.js
+    for script in web/js/*.js; do node --check $script; done
+    node --test web/test/*_test.js
 
 # Tests of the prepare_images tool (needs its virtual environment).
 test-tools:

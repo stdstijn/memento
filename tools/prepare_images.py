@@ -37,7 +37,7 @@ MAX_IMAGES = 1000
 MAX_ID_LENGTH = 16
 ID_PATTERN = re.compile(rf"[a-z0-9]{{1,{MAX_ID_LENGTH}}}", re.ASCII)
 
-# Portal thumbnails, matching the page (web/convert.js): half the panel on each axis.
+# Portal thumbnails, matching the page (web/js/convert.js): half the panel on each axis.
 THUMBNAIL_SIZE = (SIZE[0] // 2, SIZE[1] // 2)
 THUMBNAIL_QUALITY = 75
 # The device rejects larger uploads (max_thumbnail_size in thumbnail.hpp).

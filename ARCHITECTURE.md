@@ -278,7 +278,9 @@ The page and its scripts are embedded in the firmware; photo conversion happens 
 - DNS answers every name with that address. The page is at `http://memento.home.arpa/`; any other
   path redirects there, which makes a phone offer a sign-in pop-up. The Android pop-up cannot pick
   files, so the page tells the user to open the address in a normal browser.
-- `web/` files are embedded with `board_build.embed_files` and sent from flash with `no-store`.
+- `web/` files are embedded with `board_build.embed_files` and sent from flash with `no-store`;
+  `web/inline_assets.py` first puts the stylesheets and scripts inline in the page, so it loads in
+  one request.
   Nothing is loaded from outside.
 - The WPA2 password is the only protection: no HTTPS, no login.
 
@@ -286,7 +288,7 @@ The page and its scripts are embedded in the firmware; photo conversion happens 
 
 | Route | Purpose |
 |---|---|
-| `GET /` and `/portal.css`, `/portal.js`, `/convert.js`, `/editor.js`, `/local_time.js` | the page, its stylesheet and its scripts |
+| `GET /` | the page, with its stylesheets and scripts inline |
 | `GET /api/images` | JSON array of the sorted ids |
 | `GET /api/status` | JSON: the collection (`count`, `max`, `shown`, `current` (the photo on the panel), `next` (the photo picked to come next, or null)), the settings (`interval_seconds`, `quiet` (`{start, end, rule}` with local hours and the POSIX time-zone rule, or null when off)) and the device (`rtc_epoch` (the RTC in UTC seconds, null when not set), `battery_mv` (for calibration), `battery_percent` (null without a battery), `battery_hold` (the saved low-battery hold), `sd_free_bytes`, `network`, `last_problem`) |
 | `GET /images/<id>.bmp` | the display BMP |
@@ -341,7 +343,7 @@ only without that picture.
 
 ### 4.4 Conversion in the browser
 
-`web/convert.js` (no DOM, tested in Node) and `web/editor.js`: the photo is decoded with its EXIF
+`web/js/convert.js` (no DOM, tested in Node) and `web/js/editor.js`: the photo is decoded with its EXIF
 orientation, drawn on a 600 × 448 canvas with Fit, Fill, zoom and drag, dithered to the seven panel
 colors with serpentine Floyd-Steinberg, and encoded as a display BMP. The preview shows the dithered
 result, so it is exactly what the panel will show. Converted photos are named by the upload time in
@@ -406,8 +408,8 @@ pio run -e memento_app             # firmware
 pio run -e memento_poc             # hardware bring-up firmware
 pio run -e memento_app -t upload   # flash the firmware
 pio device monitor -b 115200       # logs
-node --check web/portal.js         # syntax of the page code
-node --test web/convert_test.js    # converter tests
+node --check web/js/portal.js      # syntax of the page code, for each script
+node --test web/test/*_test.js     # converter, time-zone and page-load tests
 ```
 
 A `justfile` wraps these commands (`just` lists them, `just check` runs everything). PlatformIO is
@@ -419,12 +421,13 @@ after another: the environments share build metadata. A new source in
 | Suite | What it covers |
 |---|---|
 | Native (Unity, in `test/`) | the `_logic` libraries, `mode_for_wake`, the error policy and the quiet-hours sleep |
-| Node (`web/convert_test.js`) | placement, dithering, BMP encoding and the thumbnail helpers of `web/convert.js` |
-| Node (`web/local_time_test.js`) | the POSIX rule `web/local_time.js` derives, for real zones from Node's zone database |
+| Node (`web/test/convert_test.js`) | placement, dithering, BMP encoding and the thumbnail helpers of `web/js/convert.js` |
+| Node (`web/test/local_time_test.js`) | the POSIX rule `web/js/local_time.js` derives, for real zones from Node's zone database |
+| Node (`web/test/load_test.js`) | the page's scripts load together in the order `portal.html` lists them: no duplicate names, none used too early |
 | `tools/prepare_images.py` | the PC tool; `python -m unittest discover -p "*_test.py"` inside its virtual environment |
 
-The device libraries, the hardware wrappers, the portal routes and the page behavior (`portal.js`,
-`editor.js`) are not unit-tested: they need the board or a browser.
+The device libraries, the hardware wrappers, the portal routes and the page behavior (the scripts
+of `web/`) are not unit-tested: they need the board or a browser.
 
 **Test-only build flags**, set per build and not meant for normal use:
 `PLATFORMIO_BUILD_FLAGS=-DMEMENTO_CYCLE_TEST_INTERVAL_SECONDS=60` makes the timer wake every 60 s,

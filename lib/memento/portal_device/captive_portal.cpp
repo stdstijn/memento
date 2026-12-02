@@ -6,21 +6,11 @@
 
 #include <cstddef>
 
-// The page, its stylesheet and its scripts are embedded by board_build.embed_files in
-// platformio.ini, so they are served from flash; the AP has no internet, so nothing may be loaded
-// from outside.
-extern const char portal_html_start[] asm("_binary_web_portal_html_start");
-extern const char portal_html_end[] asm("_binary_web_portal_html_end");
-extern const char portal_css_start[] asm("_binary_web_portal_css_start");
-extern const char portal_css_end[] asm("_binary_web_portal_css_end");
-extern const char portal_js_start[] asm("_binary_web_portal_js_start");
-extern const char portal_js_end[] asm("_binary_web_portal_js_end");
-extern const char convert_js_start[] asm("_binary_web_convert_js_start");
-extern const char convert_js_end[] asm("_binary_web_convert_js_end");
-extern const char editor_js_start[] asm("_binary_web_editor_js_start");
-extern const char editor_js_end[] asm("_binary_web_editor_js_end");
-extern const char local_time_js_start[] asm("_binary_web_local_time_js_start");
-extern const char local_time_js_end[] asm("_binary_web_local_time_js_end");
+// The page, with its stylesheets and scripts inline (web/inline_assets.py), is embedded by
+// board_build.embed_files in platformio.ini, so it is served from flash; the AP has no internet,
+// so nothing may be loaded from outside.
+extern const char portal_html_start[] asm("_binary_web_portal_bundle_html_start");
+extern const char portal_html_end[] asm("_binary_web_portal_bundle_html_end");
 
 namespace memento
 {
@@ -69,46 +59,7 @@ struct EmbeddedFile
 };
 
 constexpr etl::array embedded_files{
-    EmbeddedFile{
-        "/",
-        "text/html",
-        portal_html_start,
-        portal_html_end,
-        "page",
-    },
-    EmbeddedFile{
-        "/portal.css",
-        "text/css",
-        portal_css_start,
-        portal_css_end,
-        "stylesheet",
-    },
-    EmbeddedFile{
-        "/portal.js",
-        "text/javascript",
-        portal_js_start,
-        portal_js_end,
-        "script",
-    },
-    EmbeddedFile{
-        "/convert.js",
-        "text/javascript",
-        convert_js_start,
-        convert_js_end,
-        "converter",
-    },
-    EmbeddedFile{
-        "/editor.js",
-        "text/javascript",
-        editor_js_start,
-        editor_js_end,
-        "editor",
-    },
-    EmbeddedFile{"/local_time.js",
-        "text/javascript",
-        local_time_js_start,
-        local_time_js_end,
-        "local time"},
+    EmbeddedFile{"/", "text/html", portal_html_start, portal_html_end, "page"},
 };
 
 } // namespace

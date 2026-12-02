@@ -20,3 +20,6 @@ __pycache__/
 /hardware/case/*.FCBak
 /hardware/case/*_report.txt
 /hardware/case/*.ttf
+
+# The portal page with its stylesheets and scripts inline, written before every firmware build
+/web/portal.bundle.html
