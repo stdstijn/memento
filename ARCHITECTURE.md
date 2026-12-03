@@ -408,6 +408,7 @@ session then ends only on a press or the 30 min cap.
 | One button, told apart by press duration | No extra hardware |
 | A captive portal instead of an app | Nothing to build or install; any browser works |
 | Access point at `192.0.2.1`, page at `memento.home.arpa` | Android drops its captive-portal check when the probe resolves to a private address such as the default `192.168.4.1` (no pop-up); `192.0.2.0/24` is reserved for documentation (RFC 5737) and never routed. `home.arpa` is reserved for home networks and not forced to HTTPS |
+| No DHCP option 114 (RFC 8910 captive-portal API) | Android ignores an `http://` API address ("Invalid captive portal API protocol: http", measured on a Samsung S24, Android 16); the frame cannot get a certificate phones trust for `memento.home.arpa` or `192.0.2.1` |
 | Default credentials in the firmware, optional `wifi.txt`, never written by the device | Changeable without reflashing; deleting the file is the recovery; security is deliberately light |
 | No panel message when the portal starts | A refresh takes too long; the Wi-Fi network appearing is the signal. A failed start is the exception (2.5) |
 | The status LED uses LEDC's hardware fades; a timer only turns a breath around or toggles a blink | Effects keep running while a refresh blocks the main loop. The ESP32 cannot stop a fade, so the LED waits for one to end before it changes or turns off |
