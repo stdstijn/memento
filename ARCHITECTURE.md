@@ -278,7 +278,7 @@ The page and its scripts are embedded in the firmware; photo conversion happens 
 
 ### 4.1 Network
 
-- WPA2 access point at `4.3.2.1`, with the credentials from `wifi.txt` or the firmware defaults.
+- WPA2 access point at `192.0.2.1`, with the credentials from `wifi.txt` or the firmware defaults.
 - DNS answers every name with that address. The page is at `http://memento.home.arpa/`; any other
   path redirects there, which makes a phone offer a sign-in pop-up. The Android pop-up cannot pick
   files, so the page tells the user to open the address in a normal browser.
@@ -405,7 +405,7 @@ session then ends only on a press or the 30 min cap.
 | The wake timer is the ESP32 deep-sleep timer | No time synchronization is needed. The cost: an absolute schedule is lost after power loss |
 | One button, told apart by press duration | No extra hardware |
 | A captive portal instead of an app | Nothing to build or install; any browser works |
-| Access point at `4.3.2.1`, page at `memento.home.arpa` | Android sent no captive-portal probe at the private default `192.168.4.1`; `home.arpa` is reserved for home networks and not forced to HTTPS |
+| Access point at `192.0.2.1`, page at `memento.home.arpa` | Android drops its captive-portal check when the probe resolves to a private address such as the default `192.168.4.1` (no pop-up); `192.0.2.0/24` is reserved for documentation (RFC 5737) and never routed. `home.arpa` is reserved for home networks and not forced to HTTPS |
 | Default credentials in the firmware, optional `wifi.txt`, never written by the device | Changeable without reflashing; deleting the file is the recovery; security is deliberately light |
 | No panel message when the portal starts | A refresh takes too long; the Wi-Fi network appearing is the signal. A failed start is the exception (2.5) |
 | The status LED uses LEDC's hardware fades; a timer only turns a breath around or toggles a blink | Effects keep running while a refresh blocks the main loop. The ESP32 cannot stop a fade, so the LED waits for one to end before it changes or turns off |

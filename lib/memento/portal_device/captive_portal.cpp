@@ -18,9 +18,10 @@ namespace
 
 constexpr char tag[] = "Portal";
 
-// Android skips its captive-portal probe at a private address such as the default 192.168.4.1, so
-// it would never offer the sign-in pop-up.
-const IPAddress access_point_address(4, 3, 2, 1);
+// Android drops its captive-portal check when the probe name resolves to a private address such as
+// the default 192.168.4.1, so it would never offer the sign-in pop-up. 192.0.2.0/24 is reserved for
+// documentation (RFC 5737) and never routed, so this address belongs to no one.
+const IPAddress access_point_address(192, 0, 2, 1);
 const IPAddress access_point_subnet(255, 255, 255, 0);
 
 // DNS answers every name with the AP address; home.arpa is reserved for home networks (RFC 8375)
