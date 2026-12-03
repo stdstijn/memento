@@ -281,7 +281,9 @@ The page and its scripts are embedded in the firmware; photo conversion happens 
 - WPA2 access point at `192.0.2.1`, with the credentials from `wifi.txt` or the firmware defaults.
 - DNS answers every name with that address. The page is at `http://memento.home.arpa/`; any other
   path redirects there, which makes a phone offer a sign-in pop-up. The Android pop-up cannot pick
-  files, so the page tells the user to open the address in a normal browser.
+  files, so the page tells the user to turn off mobile data and open the address in a normal
+  browser: with mobile data on, a browser sends its requests over the mobile network and never
+  reaches the frame.
 - `web/` files are embedded with `board_build.embed_files` and sent from flash with `no-store`;
   `web/inline_assets.py` first puts the stylesheets and scripts inline in the page, so it loads in
   one request.
