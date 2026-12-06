@@ -1,0 +1,5 @@
+title: Memento
+description: An e-paper photo frame. How to use it.
+theme: minima
+titles_from_headings:
+  strip_title: true
