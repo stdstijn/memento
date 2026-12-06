@@ -108,20 +108,25 @@ press shows a new photo, and everything works as usual again.
 
 ## Updating the firmware
 
-The firmware is the frame's own software. You only need to update it when you are sent a new
-firmware file (`firmware.bin`).
+The firmware is the frame's own software. New versions are published on the project's
+[releases page](https://github.com/stdstijn/memento/releases), each with a short list of what
+changed. You don't have to update: a frame keeps working on the version it has.
 
-1. Open the web page in your normal browser (not the Wi-Fi sign-in window).
-2. On the **Frame** tab, under **Help**, open **Firmware update**, tap **Choose file** and pick the file, then tap
-   **Install**.
-3. When it is done, the frame restarts and its light shows a rainbow. The new firmware is running.
+1. Download `firmware.bin` from the release onto your phone first, while it still has internet:
+   the frame's Wi-Fi has none.
+2. Open the web page in your normal browser (not the Wi-Fi sign-in window).
+3. On the **Frame** tab, under **Help**, open **Firmware update**, tap **Choose file** and pick
+   `firmware.bin`, then tap **Install**.
+4. When it is done, the frame restarts and its light shows a rainbow. The new firmware is running.
    The photo stays.
 
 A red blink means the update was not installed, and the old firmware still runs. If a new firmware
 fails at its first start, the frame goes back to the old one by itself, and the web page says so.
-An update never touches your photos, captions or settings.
+An update keeps your photos and captions. Your settings stay too, unless the release notes say
+that this version resets them.
 
-You can see the version that runs on the **Frame** tab, under **Help → Details**.
+You can see the version that runs on the **Frame** tab, under **Help → Details**. A frame on a 
+version before v1.0.0 has no Firmware update section and must be updated once over USB.
 
 ## Your own Wi-Fi name and password
 
@@ -129,8 +134,8 @@ Put the memory card in a computer and create a file `memento/wifi.txt` with two 
 name, then the password (at least 8 characters).
 
 ```
-OurFrame
-a-good-password
+YourFrame
+very-good-password
 ```
 
 Delete the file to go back to **Memento** / **memoment**.
