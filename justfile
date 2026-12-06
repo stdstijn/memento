@@ -15,13 +15,13 @@ build:
 build-poc:
     {{ pio }} run -e memento_poc
 
-# Build and flash the hardware bring-up firmware.
-flash-poc:
-    {{ pio }} run -e memento_poc -t upload
-
 # Build and flash the firmware.
 flash:
     {{ pio }} run -e memento_app -t upload
+
+# Build and flash the hardware bring-up firmware.
+flash-poc:
+    {{ pio }} run -e memento_poc -t upload
 
 # Show the device log.
 monitor:
