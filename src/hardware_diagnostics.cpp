@@ -7,9 +7,11 @@
 #include "power_manager.hpp"
 #include "rtc_manager.hpp"
 #include "sd_card_manager.hpp"
+#include "status_led.hpp"
 
 #include <Arduino.h>
 #include <Inkplate.h>
+#include <etl/array.h>
 #include <etl/error_handler.h>
 
 #include <cstdint>
@@ -32,6 +34,58 @@ memento::PowerManager power_manager;
 memento::ButtonManager button_manager;
 memento::RTCManager rtc_clock(inkplate);
 memento::BatteryMonitor battery_monitor(inkplate);
+memento::StatusLed status_led;
+
+// Copies of the application's LED colors and timings (private to the application, which this
+// firmware may not use), so they can be judged on the board. Keep them in step by hand.
+struct NamedLedColor
+{
+    const char* name;
+    memento::LedColor color;
+};
+
+constexpr memento::LedColor held_color{48, 48, 48};
+constexpr memento::LedColor short_press_color{0, 64, 0};
+constexpr memento::LedColor long_press_color{0, 0, 64};
+constexpr memento::LedColor hold_color{64, 24, 0};
+constexpr memento::LedColor portal_color{0, 0, 64};
+constexpr memento::LedColor problem_color{64, 0, 0};
+
+constexpr etl::array steady_led_colors{
+    NamedLedColor{"held (button down)", held_color},
+    NamedLedColor{"short press", short_press_color},
+    NamedLedColor{"long press", long_press_color},
+    NamedLedColor{"hold", hold_color},
+    NamedLedColor{"portal", portal_color},
+    NamedLedColor{"problem / update failed", problem_color},
+    NamedLedColor{"rainbow red", {64, 0, 0}},
+    NamedLedColor{"rainbow yellow", {48, 48, 0}},
+    NamedLedColor{"rainbow green", {0, 64, 0}},
+    NamedLedColor{"rainbow cyan", {0, 48, 48}},
+    NamedLedColor{"rainbow blue", {0, 0, 64}},
+    NamedLedColor{"rainbow purple", {48, 0, 64}},
+};
+
+constexpr etl::array power_on_rainbow{
+    memento::led_dark,
+    memento::LedColor{64, 0, 0},
+    memento::LedColor{48, 48, 0},
+    memento::LedColor{0, 64, 0},
+    memento::LedColor{0, 48, 48},
+    memento::LedColor{0, 0, 64},
+    memento::LedColor{48, 0, 64},
+    memento::led_dark,
+};
+
+constexpr std::uint32_t steady_color_milliseconds = 3000;
+constexpr std::uint32_t pause_milliseconds = 1000;
+constexpr std::uint32_t power_on_step_milliseconds = 250;
+constexpr std::uint32_t short_press_fade_milliseconds = 1000;
+constexpr std::uint32_t hold_fade_milliseconds = 2000;
+constexpr std::uint32_t portal_breath_milliseconds = 4000;
+constexpr std::uint32_t problem_blink_milliseconds = 1000;
+constexpr std::uint32_t update_failed_blink_milliseconds = 250;
+constexpr std::uint32_t effect_milliseconds = 8000;
 
 void log_etl_error(const etl::exception& error)
 {
@@ -91,6 +145,66 @@ void log_sd_root()
     }
 
     root.close();
+}
+
+void log_led_step(const char* name, memento::LedColor color)
+{
+    ESP_LOGI(tag, "LED %s rgb=(%u, %u, %u)", name, color.red, color.green, color.blue);
+}
+
+void pause_dark()
+{
+    status_led.show(memento::led_dark);
+    delay(pause_milliseconds);
+}
+
+// Every color and effect the application uses, each named in the log, about 70 s in all.
+void show_led_colors()
+{
+    if (!status_led.initialize())
+    {
+        ESP_LOGE(tag, "status LED unavailable");
+        return;
+    }
+
+    for (const NamedLedColor& entry : steady_led_colors)
+    {
+        log_led_step(entry.name, entry.color);
+        status_led.show(entry.color);
+        delay(steady_color_milliseconds);
+        pause_dark();
+    }
+
+    ESP_LOGI(tag, "LED power-on rainbow sweep");
+    status_led.sweep_and_wait(power_on_rainbow, power_on_step_milliseconds);
+    pause_dark();
+
+    log_led_step("short press fade-out", short_press_color);
+    status_led.fade_out(short_press_color, short_press_fade_milliseconds);
+    delay(short_press_fade_milliseconds);
+    pause_dark();
+
+    log_led_step("hold fade-out", hold_color);
+    status_led.fade_out(hold_color, hold_fade_milliseconds);
+    delay(hold_fade_milliseconds);
+    pause_dark();
+
+    log_led_step("portal breathe", portal_color);
+    status_led.breathe(portal_color, portal_breath_milliseconds);
+    delay(effect_milliseconds);
+    pause_dark();
+
+    log_led_step("problem blink", problem_color);
+    status_led.blink(problem_color, problem_blink_milliseconds);
+    delay(effect_milliseconds);
+    pause_dark();
+
+    log_led_step("update failed blink", problem_color);
+    status_led.blink(problem_color, update_failed_blink_milliseconds);
+    delay(effect_milliseconds);
+
+    status_led.turn_off();
+    ESP_LOGI(tag, "LED colors done");
 }
 
 void show_pattern_under_watchdog()
@@ -162,6 +276,7 @@ void setup()
 
     if (wake_reason == memento::WakeReason::PowerOn || wake_reason == memento::WakeReason::Button)
     {
+        show_led_colors();
         show_pattern_under_watchdog();
     }
 
