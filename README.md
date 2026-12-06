@@ -46,7 +46,8 @@ which you can copy to the card or upload through the web page.
 ## Documentation
 
 How the firmware is built, the file formats on the card and the design decisions are in
-[`ARCHITECTURE.md`](ARCHITECTURE.md).
+[`ARCHITECTURE.md`](ARCHITECTURE.md). What changed in each version is in
+[`CHANGELOG.md`](CHANGELOG.md).
 
 ## License
 
