@@ -402,7 +402,7 @@ session then ends only on a press or the 30 min cap.
 | State on the SD card in two checksummed slots, not NVS | It must survive power loss, the card is needed anyway, and a loss mid-write damages at most one slot |
 | Shuffle bag | A random pick per wake repeats photos too often with a small collection |
 | Progress resets when the file set changes; the portal keeps it | Progress is by sorted index, so it is only valid for one file set |
-| No state migration | Nothing is released yet; the format may change |
+| No state migration | Migration code for a 244-byte record is not worth its risk. A firmware with a new state version starts from the defaults: the round restarts, and the interval and quiet hours must be set again; photos, captions, thumbnails and `wifi.txt` are untouched. Since a frame is in use, a release that changes the version says so in `CHANGELOG.md` |
 | Display-ready BMPs, converted in the browser | The preview is the exact stored file, the device needs no image decoder, and an upload takes a few seconds. It replaced an earlier plan to convert on the device |
 | The wake timer is the ESP32 deep-sleep timer | No time synchronization is needed. The cost: an absolute schedule is lost after power loss |
 | One button, told apart by press duration | No extra hardware |
@@ -438,7 +438,9 @@ after another: the environments share build metadata. A new source in
 `src/` or in the native test build must be added to that environment's `build_src_filter` in
 `platformio.ini`. Changes to `web/` need a firmware rebuild, because the files are embedded.
 `build_info.py` gives `build_info.cpp` the `git describe` version, the build time and the machine
-name, which the boot log and `/api/status` show; only that file recompiles for them.
+name, which the boot log and `/api/status` show; only that file recompiles for them. Releases are
+tagged `vMAJOR.MINOR.PATCH` and listed in `CHANGELOG.md`, so a build on a tag reports `v1.0.0`, a build
+three commits later `v1.0.0-3-g<hash>`, and `-dirty` marks uncommitted changes.
 
 | Suite | What it covers |
 |---|---|
