@@ -34,7 +34,9 @@ async function finishSession() {
 
     let title = 'Sleeping now';
     const next = describeNextPhoto();
-    if (next !== '') {
+    if (next !== '' && nextId !== null) {
+        title = 'Your pick comes ' + next;
+    } else if (next !== '') {
         title = 'Next photo ' + next;
     }
 
@@ -93,13 +95,27 @@ function describeKeptPhoto() {
     return 'It keeps showing the photo it shows now.';
 }
 
+// Which photo comes next: the photo picked with Show next, by its caption when it has one.
+function describeComingPhoto() {
+    if (nextId === null) {
+        return 'The next photo';
+    }
+
+    const caption = captions.get(nextId);
+    if (caption) {
+        return 'Your pick, “' + caption + '”,';
+    }
+
+    return 'Your pick';
+}
+
 // Says which photo stays on the frame and when the next one comes.
 function openSleepSheet() {
     let text = describeKeptPhoto();
     const next = describeNextPhoto();
 
     if (next !== '') {
-        text += ' The next photo comes ' + next + '.';
+        text += ' ' + describeComingPhoto() + ' comes ' + next + '.';
     }
 
     sleepText.textContent = text;
