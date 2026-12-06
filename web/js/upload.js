@@ -70,19 +70,57 @@ function uploadFile(file, progress, result) {
     });
 }
 
-// Halves the dithered pixels to the thumbnail JPEG; null when the browser could not encode it.
-function makeThumbnail(pixels) {
-    const half = averageHalf(pixels.data, pixels.width, pixels.height);
-
+// The thumbnail scaled to `percent` of its full size as a JPEG; null when the browser could not
+// encode it. High-quality smoothing averages the dither further, instead of picking pixels.
+function encodeThumbnail(full, percent) {
     const canvas = document.createElement('canvas');
-    canvas.width = THUMBNAIL_WIDTH;
-    canvas.height = THUMBNAIL_HEIGHT;
+    canvas.width = Math.max(1, Math.round((THUMBNAIL_WIDTH * percent) / PERCENT_PER_WHOLE));
+    canvas.height = Math.max(1, Math.round((THUMBNAIL_HEIGHT * percent) / PERCENT_PER_WHOLE));
 
-    const thumbnailPixels = new ImageData(half, THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT);
-
-    canvas.getContext('2d').putImageData(thumbnailPixels, 0, 0);
+    const context = canvas.getContext('2d');
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(full, 0, 0, canvas.width, canvas.height);
 
     return new Promise((resolve) => canvas.toBlob(resolve, THUMBNAIL_TYPE, THUMBNAIL_QUALITY));
+}
+
+// Halves the dithered pixels to the thumbnail JPEG. Safari keeps the colour at full resolution,
+// so its JPEG of the dither can be twice Chrome's: one that does not fit the device is made
+// smaller, at the largest whole percent of its size that fits (binary search, about 7 encodes).
+// Returns the full-size JPEG when even 1% does not fit, and null when the browser cannot encode.
+async function makeThumbnail(pixels) {
+    const half = averageHalf(pixels.data, pixels.width, pixels.height);
+
+    const full = document.createElement('canvas');
+    full.width = THUMBNAIL_WIDTH;
+    full.height = THUMBNAIL_HEIGHT;
+    full.getContext('2d').putImageData(new ImageData(half, THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT), 0, 0);
+
+    const fullBlob = await encodeThumbnail(full, PERCENT_PER_WHOLE);
+    if (!fullBlob || thumbnailFitsDevice(fullBlob.size)) {
+        return fullBlob;
+    }
+
+    // Every percent up to `fitting` is known to fit, every one from `tooLarge` on is not.
+    let fitting = 0;
+    let tooLarge = PERCENT_PER_WHOLE;
+    let best = fullBlob;
+    while (tooLarge - fitting > 1) {
+        const percent = Math.floor((fitting + tooLarge) / 2);
+        const blob = await encodeThumbnail(full, percent);
+        if (!blob) {
+            return null;
+        }
+
+        if (thumbnailFitsDevice(blob.size)) {
+            fitting = percent;
+            best = blob;
+        } else {
+            tooLarge = percent;
+        }
+    }
+
+    return best;
 }
 
 // The dithered photo's palette indices as an exact palette PNG; resolves with null when the
