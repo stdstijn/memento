@@ -12,6 +12,15 @@ are added from a phone or laptop through a web page the frame serves itself, wit
   show it, and upload it. You can also see the photos and delete them.
 - Photos live on the microSD card. The frame sleeps the rest of the time.
 
+<p>
+  <img src="docs/images/portal-photos.jpg" width="250" alt="The Photos tab: the photo on the frame and the collection">
+  <img src="docs/images/portal-editor.jpg" width="250" alt="The editor: a photo dithered to the panel's seven colors">
+  <img src="docs/images/portal-frame.jpg" width="250" alt="The Frame tab: battery, round, interval and quiet hours">
+</p>
+
+The web page on a phone: the photos, the editor that shows the photo as the panel will, and the frame's
+settings. More screens are in [`docs/images/`](docs/images/).
+
 ## Hardware
 
 - [Soldered Inkplate 6COLOR](https://soldered.com/products/inkplate-6color-e-paper-display) (ESP32,
