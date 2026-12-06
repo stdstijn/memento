@@ -79,10 +79,14 @@ const PREVIEW_TYPE = 'image/png';
 // The device rejects larger previews (max_preview_size in thumbnail.hpp).
 const PREVIEW_MAX_BYTES = 128 * 1024;
 
-// Palette PNG (encodePalettePng): 8-bit indices, colour type 3, no interlace, and filter type 0
-// (none) on every row, which compresses dithered rows about as well as the others.
+// Palette PNG (encodePalettePng): 4-bit indices, two per byte with the left pixel in the high
+// half, colour type 3, no interlace, and filter type 0 (none) on every row, which compresses
+// dithered rows about as well as the others. 4 bits hold the seven colours and halve the size of
+// data that does not compress.
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const PNG_BIT_DEPTH = 8;
+const PNG_BIT_DEPTH = 4;
+const PNG_PIXELS_PER_BYTE = 2;
+const PNG_HIGH_NIBBLE_SHIFT = 4;
 const PNG_COLOR_TYPE_PALETTE = 3;
 const PNG_IHDR_SIZE = 13;
 
@@ -393,10 +397,19 @@ async function encodePalettePng(indices, width, height, palette) {
     const colors = new Uint8Array(palette.length * CHANNELS_RGB);
     palette.forEach((color, index) => colors.set(color, index * CHANNELS_RGB));
 
-    const rows = new Uint8Array(height * (width + 1));
+    const rowSize = 1 + Math.ceil(width / PNG_PIXELS_PER_BYTE);
+    const rows = new Uint8Array(height * rowSize);
     for (let y = 0; y < height; ++y) {
-        rows[y * (width + 1)] = PNG_FILTER_NONE;
-        rows.set(indices.subarray(y * width, (y + 1) * width), y * (width + 1) + 1);
+        rows[y * rowSize] = PNG_FILTER_NONE;
+        for (let x = 0; x < width; ++x) {
+            const offset = y * rowSize + 1 + Math.floor(x / PNG_PIXELS_PER_BYTE);
+            let index = indices[y * width + x];
+            if (x % PNG_PIXELS_PER_BYTE === 0) {
+                index <<= PNG_HIGH_NIBBLE_SHIFT;
+            }
+
+            rows[offset] |= index;
+        }
     }
 
     const parts = [

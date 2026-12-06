@@ -325,18 +325,22 @@ test('a palette PNG holds the palette and decodes back to the same indices', asy
     const header = chunks[0].data;
     assert.strictEqual(header.readUInt32BE(0), width);
     assert.strictEqual(header.readUInt32BE(4), height);
-    assert.deepStrictEqual([...header.subarray(8)], [8, 3, 0, 0, 0]);
+    assert.deepStrictEqual([...header.subarray(8)], [4, 3, 0, 0, 0]);
 
     assert.deepStrictEqual([...chunks[1].data], MATCH_PALETTE.flat());
 
+    // Two pixels per byte, left one in the high half; the odd width leaves the last half empty.
+    const rowSize = 1 + Math.ceil(width / 2);
     const rows = zlib.inflateSync(chunks[2].data);
-    assert.strictEqual(rows.length, height * (width + 1));
+    assert.strictEqual(rows.length, height * rowSize);
     for (let y = 0; y < height; ++y) {
-        assert.strictEqual(rows[y * (width + 1)], 0);
-        assert.deepStrictEqual(
-            [...rows.subarray(y * (width + 1) + 1, (y + 1) * (width + 1))],
-            [...indices.subarray(y * width, (y + 1) * width)],
-        );
+        assert.strictEqual(rows[y * rowSize], 0);
+        const unpacked = [];
+        for (const byte of rows.subarray(y * rowSize + 1, (y + 1) * rowSize)) {
+            unpacked.push(byte >> 4, byte & 0x0f);
+        }
+        assert.deepStrictEqual(unpacked.slice(0, width), [...indices.subarray(y * width, (y + 1) * width)]);
+        assert.strictEqual(unpacked[width], 0);
     }
 
     assert.strictEqual(chunks[3].data.length, 0);
