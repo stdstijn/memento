@@ -56,6 +56,24 @@ and every error path returns to the code that calls it.
 
 ### 2.1 Domains and rules
 
+```mermaid
+flowchart TD
+    web["web: the page in the browser"] -. HTTP routes .-> application
+    application --> domains
+    application --> hardware
+    subgraph domains["domains, never using each other"]
+        image
+        state
+        portal
+    end
+    domains --> hardware
+    domains --> core
+    hardware --> core
+```
+
+An arrow means "may use". Each domain is a `_logic` library (portable) and a `_device` library
+(board-backed) that uses it.
+
 | Domain | Owns |
 |---|---|
 | **application** | coordinates the others; wake modes and their policy; watchdog and sleep; the portal routes |
@@ -75,6 +93,24 @@ and every error path returns to the code that calls it.
 ### 2.2 The wake flow
 
 `main.cpp` calls `setup()` and then `run()`; `run()` never returns.
+
+```mermaid
+flowchart TD
+    wake([wake]) --> setup["setup: wake reason, short or long press"]
+    setup --> mode{mode_for_wake}
+    mode -- "timer, short press" --> cycle["Cycle: next photo, refresh, save state"]
+    mode -- "long press" --> portal["Portal: Wi-Fi and page until Done, a press or a time limit"]
+    mode -- "power-on, reset, unknown" --> sleeponly[Sleep only]
+    portal -- "Show now" --> cycle
+    cycle --> problem["problem message, button wakes only"]
+    portal --> problem
+    problem --> sleep(["go_to_sleep: deep sleep, timer and button armed"])
+    sleeponly --> sleep
+    cycle -. "hang: watchdog reset" .-> sleeponly
+    portal -. "hang: watchdog reset; new firmware: restart" .-> sleeponly
+```
+
+Every path ends in `go_to_sleep`: a hang becomes a reset, and a reset wakes as sleep only.
 
 1. `setup()` reads the wake reason and, on a button wake, samples the press: short if released
    before 3 s, long if still held.
@@ -275,6 +311,26 @@ file makes the portal use the firmware defaults and logs why. The password is ne
 
 A Wi-Fi access point, a DNS server and a small web server that run only during a portal session.
 The page and its scripts are embedded in the firmware; photo conversion happens in the browser.
+
+A session from a phone, with the routes of 4.2:
+
+```mermaid
+sequenceDiagram
+    participant P as Phone
+    participant F as Frame
+    Note over F: long press: access point, DNS, web server
+    P->>F: join the frame's Wi-Fi (WPA2)
+    P->>F: connectivity check (DNS answers 192.0.2.1)
+    F-->>P: redirect to http://memento.home.arpa/
+    P->>F: GET / and /api/status, /api/images
+    P->>F: POST /api/time (the phone's clock)
+    Note over P: pick, crop and dither a photo
+    P->>F: POST /api/images (display BMP)
+    F-->>P: checked and stored
+    P->>F: POST /api/thumbs/{id}, /api/previews/{id}
+    P->>F: POST /api/finish (Done)
+    Note over F: Wi-Fi off, deep sleep
+```
 
 ### 4.1 Network
 
