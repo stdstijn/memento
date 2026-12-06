@@ -44,7 +44,7 @@ THUMBNAIL_QUALITY = 75
 THUMBNAIL_MAX_BYTES = 32 * 1024
 # Portal previews, matching the page: the display image pixel for pixel as a palette PNG. The
 # device rejects larger ones (max_preview_size in thumbnail.hpp).
-PREVIEW_MAX_BYTES = 128 * 1024
+PREVIEW_MAX_BYTES = 136 * 1024
 
 
 def palette_image() -> Image.Image:

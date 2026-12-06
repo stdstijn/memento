@@ -288,6 +288,19 @@ test('only previews within the device limit are sent', () => {
     assert.ok(!previewFitsDevice(0));
 });
 
+// Deflate never makes data larger than stored blocks do (5 bytes per block of at most 65 535),
+// so this is the largest panel-sized preview encodePalettePng can make.
+test('a panel-sized preview that does not compress still fits the device', () => {
+    const rowBytes = PANEL_HEIGHT * (1 + PANEL_WIDTH / 2);
+    const zlibBytes = 2 + rowBytes + 5 * Math.ceil(rowBytes / 65535) + 4;
+    const chunkOverhead = 12;
+    const pngBytes =
+        8 + (chunkOverhead + 13) + (chunkOverhead + MATCH_PALETTE.length * 3) +
+        (chunkOverhead + zlibBytes) + chunkOverhead;
+
+    assert.ok(previewFitsDevice(pngBytes), pngBytes + ' bytes');
+});
+
 // The chunks of a PNG as { type, data }, after checking the signature and every CRC with zlib's.
 function readPngChunks(bytes) {
     const buffer = Buffer.from(bytes);

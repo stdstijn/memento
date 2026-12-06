@@ -77,7 +77,7 @@ const THUMBNAIL_MAX_BYTES = 32 * 1024;
 const PREVIEW_TYPE = 'image/png';
 
 // The device rejects larger previews (max_preview_size in thumbnail.hpp).
-const PREVIEW_MAX_BYTES = 128 * 1024;
+const PREVIEW_MAX_BYTES = 136 * 1024;
 
 // Palette PNG (encodePalettePng): 4-bit indices, two per byte with the left pixel in the high
 // half, colour type 3, no interlace, and filter type 0 (none) on every row, which compresses

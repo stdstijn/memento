@@ -9,7 +9,9 @@ namespace memento
 {
 
 inline constexpr std::uint64_t max_thumbnail_size = 32 * 1024;
-inline constexpr std::uint64_t max_preview_size = 128 * 1024;
+// A panel-sized 4-bit palette PNG fits even when it does not compress at all (134 848 bytes of
+// rows plus the zlib and PNG framing), so every preview the page makes is accepted.
+inline constexpr std::uint64_t max_preview_size = 136 * 1024;
 
 inline constexpr std::size_t jpeg_start_marker_size = 3;
 inline constexpr std::size_t jpeg_end_marker_size = 2;
