@@ -8,6 +8,8 @@ A battery-powered e-paper photo frame for the Inkplate 6COLOR. It shows one phot
 shuffled collection, changes it every few hours or on a button press, and sleeps in between. Photos
 are added from a phone or laptop through a web page the frame serves itself, with no app and no cloud.
 
+**Have a Memento frame?** Read the [user guide](https://stdstijn.github.io/memento/).
+
 ## How it works
 
 - **Short button press:** shows the next photo. The frame also does this on its own every 6 hours by
