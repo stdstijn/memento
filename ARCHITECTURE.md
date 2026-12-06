@@ -282,7 +282,7 @@ file makes the portal use the firmware defaults and logs why. The password is ne
 
 - **What:** the thumbnail is a JPEG of the dithered photo at 300 × 224 (half the panel), about
   15–25 KB, at most 32 KB, for the portal's list. The preview is the dithered photo pixel for pixel
-  as a 600 × 448 PNG, at most 128 KB, a fast stand-in for the BMP in the portal's photo sheet. The
+  as a 600 × 448 PNG, at most 136 KB, a fast stand-in for the BMP in the portal's photo sheet. The
   frame works without either.
 - **Path** derived from the id, so it costs no RAM per photo. The wake-time listing does not read
   `thumbs/`, and neither file is part of the collection fingerprint or the state record.

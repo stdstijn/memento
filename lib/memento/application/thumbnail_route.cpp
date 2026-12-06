@@ -205,7 +205,7 @@ void ThumbnailRoute::answer_upload()
             message = "not a JPEG of at most 32 KB";
             if (kind == ThumbnailStore::Kind::Preview)
             {
-                message = "not a PNG of at most 128 KB";
+                message = "not a PNG of at most 136 KB";
             }
             break;
         }
