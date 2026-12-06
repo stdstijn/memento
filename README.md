@@ -50,7 +50,15 @@ Run the `pio` commands one after another: the environments share build metadata.
 separate hardware bring-up program.
 
 After the first flash over USB, a later firmware can also be installed from the portal (Frame tab,
-Firmware update) with `.pio/build/memento_app/firmware.bin`.
+Help, Firmware update) with `.pio/build/memento_app/firmware.bin`. To update a frame that is far
+from a USB cable:
+
+1. Build on a clean, tagged commit, so the version reads like `v1.0.1` and not `-dirty`.
+2. Install that build through the portal on your own board first, then check a timer wake, a short
+   press and a long press into the portal. The rollback only catches a firmware that crashes before
+   its first sleep; one that sleeps fine with a broken wake or portal cannot be replaced remotely.
+3. Send `.pio/build/memento_app/firmware.bin`, never the `memento_poc` build.
+4. Ask for the Version line under Help, Details afterwards.
 
 If you have [just](https://github.com/casey/just) installed, `just` lists shortcuts for the same
 commands and for the web and tool tests; `just check` runs everything before a commit.
