@@ -79,4 +79,8 @@ How the firmware is built, the file formats on the card and the design decisions
 
 ## License
 
-MIT, see [`LICENSE`](LICENSE).
+MIT, see [`LICENSE`](LICENSE). The case parts in [`case/`](case/) are derived from Soldered's
+hardware design and keep its TAPR Open Hardware License.
+
+The firmware includes InkplateLibrary (LGPL-3.0), the Arduino core for the ESP32 with ESP-IDF, and
+the Embedded Template Library, each under its own licence.
