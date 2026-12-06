@@ -6,7 +6,7 @@ Printed parts for the Memento frame, based on [Soldered's official Inkplate 6COL
 - a **desk stand** that hooks into the keyhole slots on the back,
 - a **cleaned-up back shell**: printed text removed, room for the LED, a short engraved text and an outline for a QR sticker (for example the captive portal's address).
 
-The STEP files in this folder are the printed versions, ready to print and editable in any CAD program. They were made with two FreeCAD scripts that kept every dimension as a parameter and checked the parts for collisions. The scripts are not maintained any more; they are in the git history at commit `bc6277e` (`hardware/case/memento_case.py` and `memento_case_stand.py`).
+The STEP files in this folder are the printed versions, ready to print and editable in any CAD program. They were made with two FreeCAD scripts that kept every dimension as a parameter and checked the parts for collisions; the bezel and the back shell were then refined by hand in FreeCAD. The scripts are not maintained any more; they are in the git history at commit `bc6277e` (`hardware/case/memento_case.py` and `memento_case_stand.py`).
 
 ## Parts
 
@@ -40,9 +40,13 @@ None of the parts need supports. The lens flange overhangs by 1.1 mm on its hidd
 - **Light slot:** a 25 × 1.6 mm through slot, centred on the display window, with a 0.3 mm chamfer on the front edge.
 - **Lens recess:** 0.7 mm deep, in the back of the front plate.
 - **Bosses:** two Ø4.6 mm bosses with Ø2.2 × 3 mm holes, for the LED holder.
+- **USB port:** refined around the USB opening.
 
 **Back shell** (`Soldered Inkplate 6Color v1.2.0. Bottom v1.1.4`):
-- **LED pocket:** a pocket in the ledge inside the bottom wall for the LED flange: x −3.03..4.6, y −58.75..−58.0, z 1..4 in the case frame.
+- **LED pocket:** a round pocket in the ledge inside the bottom wall for the LED flange.
+- **Bottom wall:** thicker.
+- **Inside corners:** rounded.
+- **USB port:** refined around the USB opening.
 - **Text removed:** the Soldered logo, the Soldered URL inside, the USB logo and "OPEN HERE" are filled flush. The "I/O" and "WAKE" labels are kept.
 - **New text:** engraved 0.4 mm deep on the back, in Noto Sans Bold.
 - **QR outline:** a 0.6 mm rounded outline for a 33.8 × 33.8 mm sticker with 2.5 mm corners, above the text.
