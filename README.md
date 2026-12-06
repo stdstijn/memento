@@ -6,10 +6,14 @@ are added from a phone or laptop through a web page the frame serves itself, wit
 
 ## How it works
 
-- **Short button press:** shows the next photo. The frame also does this on its own every 6 hours.
+- **Short button press:** shows the next photo. The frame also does this on its own every 6 hours by
+  default (3, 6, 12 or 24 h can be chosen on the web page), with optional quiet hours at night.
 - **Hold the button for 3 seconds:** starts the frame's Wi-Fi network and a web page at
   `http://memento.home.arpa`. There you pick a photo, crop and preview it exactly as the panel will
-  show it, and upload it. You can also see the photos and delete them.
+  show it, and upload it. You can also give photos a caption, delete them, show one now or pick the
+  next one, and install a new firmware.
+- An RGB light in the case shows what the frame is doing, and a low battery stops the photo changes
+  until it is charged.
 - Photos live on the microSD card. The frame sleeps the rest of the time.
 
 <p>
@@ -25,8 +29,12 @@ settings. More screens are in [`docs/images/`](docs/images/).
 
 - [Soldered Inkplate 6COLOR](https://soldered.com/products/inkplate-6color-e-paper-display) (ESP32,
   600 × 448 e-paper with 7 colors)
-- a microSD card (FAT32 recommended) and a Li-ion battery
-- optional printable case parts and a desk stand in [`case/`](case/)
+- a microSD card (FAT32 recommended, exFAT also works)
+- a single-cell LiPo battery on the board's battery connector; the frame uses an Adafruit 258
+  (PKCell LP503562, 3.7 V, 1200 mAh, JST plug)
+- a 5 mm diffused common-cathode RGB LED on the board's GPIO pads: red on IO26, green on IO25,
+  blue on IO4, each through a series resistor chosen for your LED, cathode to GND
+- optional printable case parts and a desk stand in [`case/`](case/), with the LED's light line
 
 ## Build and flash
 
