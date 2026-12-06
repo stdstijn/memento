@@ -1,6 +1,8 @@
 # Memento
 
-<img src="docs/images/frame-render.jpg" width="600" alt="Render of the Memento frame: a wooden bezel around the e-paper photo, with a blue light line below it">
+<p align="center">
+  <img src="docs/images/frame-render.jpg" width="600" alt="Render of the Memento frame: a wooden bezel around the e-paper photo, with a blue light line below it">
+</p>
 
 A battery-powered e-paper photo frame for the Inkplate 6COLOR. It shows one photo at a time from a
 shuffled collection, changes it every few hours or on a button press, and sleeps in between. Photos
@@ -18,7 +20,7 @@ are added from a phone or laptop through a web page the frame serves itself, wit
   until it is charged.
 - Photos live on the microSD card. The frame sleeps the rest of the time.
 
-<p>
+<p align="center">
   <img src="docs/images/portal-photos.jpg" width="250" alt="The Photos tab: the photo on the frame and the collection">
   <img src="docs/images/portal-editor.jpg" width="250" alt="The editor: a photo dithered to the panel's seven colors">
   <img src="docs/images/portal-frame.jpg" width="250" alt="The Frame tab: battery, round, interval and quiet hours">

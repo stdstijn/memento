@@ -1,6 +1,8 @@
 # Using Memento
 
-<img src="images/frame-render.jpg" width="600" alt="Render of the Memento frame: a wooden bezel around the e-paper photo, with a blue light line below it">
+<p align="center">
+  <img src="images/frame-render.jpg" width="600" alt="Render of the Memento frame: a wooden bezel around the e-paper photo, with a blue light line below it">
+</p>
 
 Memento is a photo frame with an e-paper screen. It shows one of your photos, changes to another
 one every few hours, and sleeps in between, so a charged battery lasts a long time. You add photos
@@ -64,7 +66,7 @@ When the frame changes photos by itself, the light stays off.
 Your phone may show a Wi-Fi sign-in window first. That window cannot pick photos, so close it and
 use your normal browser.
 
-<p>
+<p align="center">
   <img src="images/portal-photos.jpg" width="240" alt="The Photos tab">
   <img src="images/portal-editor.jpg" width="240" alt="Adding a photo">
   <img src="images/portal-frame.jpg" width="240" alt="The Frame tab">
@@ -86,7 +88,7 @@ The page has three tabs at the bottom.
   quiet hours the frame changes no photo, and the first new photo of the day comes when they end.
   The button still works at night.
 
-<p>
+<p align="center">
   <img src="images/portal-photo-sheet.jpg" width="240" alt="A photo with Show now and Show next">
   <img src="images/portal-sleep.jpg" width="240" alt="Letting the frame sleep">
 </p>
