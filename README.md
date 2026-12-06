@@ -1,5 +1,7 @@
 # Memento
 
+<img src="docs/images/frame-render.jpg" width="600" alt="Render of the Memento frame: a wooden bezel around the e-paper photo, with a blue light line below it">
+
 A battery-powered e-paper photo frame for the Inkplate 6COLOR. It shows one photo at a time from a
 shuffled collection, changes it every few hours or on a button press, and sleeps in between. Photos
 are added from a phone or laptop through a web page the frame serves itself, with no app and no cloud.

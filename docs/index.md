@@ -1,5 +1,7 @@
 # Using Memento
 
+<img src="images/frame-render.jpg" width="600" alt="Render of the Memento frame: a wooden bezel around the e-paper photo, with a blue light line below it">
+
 Memento is a photo frame with an e-paper screen. It shows one of your photos, changes to another
 one every few hours, and sleeps in between, so a charged battery lasts a long time. You add photos
 from your phone through a web page that the frame makes itself. There is no app, no account and no
