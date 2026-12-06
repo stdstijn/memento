@@ -7,6 +7,18 @@ one every few hours, and sleeps in between, so a charged battery lasts a long ti
 from your phone through a web page that the frame makes itself. There is no app, no account and no
 internet connection.
 
+**Contents**
+
+- [The buttons](#the-buttons)
+- [The light](#the-light)
+- [Adding photos from your phone](#adding-photos-from-your-phone)
+- [Messages on the screen](#messages-on-the-screen)
+- [Battery](#battery)
+- [Updating the firmware](#updating-the-firmware)
+- [Your own Wi-Fi name and password](#your-own-wi-fi-name-and-password)
+- [If something goes wrong](#if-something-goes-wrong)
+- [Photos from a computer](#photos-from-a-computer)
+
 ## The buttons
 
 The frame has two buttons:
