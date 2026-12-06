@@ -14,7 +14,7 @@ page that the frame serves itself (its own Wi-Fi network), so there is no app an
 | Board | Soldered Inkplate 6COLOR: ESP32 with PSRAM, 600 × 448 e-paper with 7 colors, no partial refresh |
 | Storage | microSD, FAT32 recommended (exFAT also works) |
 | Input | the board's wake button; a short and a long press are told apart by duration |
-| Light | a common-cathode RGB LED in the case on IO25 (red), IO26 (green) and IO4 (blue), driven by LEDC |
+| Light | a common-cathode RGB LED in the case on IO26 (red), IO25 (green) and IO4 (blue), driven by LEDC |
 | Power | single-cell LiPo; the firmware reads its voltage and turns it into a percentage (curve not yet calibrated) |
 | Stack | Arduino framework on PlatformIO (`espressif32@8.0.0`), InkplateLibrary 11.2.1, ETL, C++ gnu++20 |
 
