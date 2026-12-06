@@ -1,0 +1,147 @@
+# Using Memento
+
+Memento is a photo frame with an e-paper screen. It shows one of your photos, changes to another
+one every few hours, and sleeps in between, so a charged battery lasts a long time. You add photos
+from your phone through a web page that the frame makes itself. There is no app, no account and no
+internet connection.
+
+## The button
+
+The frame has one button.
+
+| You do | The frame does |
+|---|---|
+| Press it briefly | Shows the next photo. The screen takes about 30 seconds to change. |
+| Hold it for 3 seconds, then let go | Starts its own Wi-Fi network and web page (below). The photo stays. |
+
+The frame also changes the photo by itself, every 6 hours unless you choose otherwise. Every photo
+comes once before any photo comes again.
+
+## The light
+
+| Light | Meaning |
+|---|---|
+| Rainbow | The frame was switched on, or has just installed a new firmware |
+| White | You are holding the button |
+| Blue | You have held long enough: let go and the web page starts |
+| One green fade | A short press: a new photo is on its way |
+| Slow blue breathing | The web page is open |
+| Steady blue | A firmware update is arriving |
+| Red blinking | A message is being drawn on the screen (below), or a firmware update failed |
+| One amber fade | The battery is low: the frame is waiting to be charged (below) |
+
+When the frame changes photos by itself, the light stays off.
+
+## Adding photos from your phone
+
+1. Hold the button for 3 seconds and let go. The light breathes blue.
+2. Turn off **mobile data** on your phone. Otherwise the browser may try to reach the frame over the
+   internet and never find it.
+3. Join the Wi-Fi network **Memento** with password **memoment**. Your own name and password can be
+   set instead (see "Your own Wi-Fi name and password" below).
+4. Open **http://memento.home.arpa** in your browser. If that address doesn't open, use
+   **http://192.0.2.1**.
+
+Your phone may show a Wi-Fi sign-in window first. That window cannot pick photos, so close it and
+use your normal browser.
+
+<p>
+  <img src="images/portal-photos.jpg" width="240" alt="The Photos tab">
+  <img src="images/portal-editor.jpg" width="240" alt="Adding a photo">
+  <img src="images/portal-frame.jpg" width="240" alt="The Frame tab">
+</p>
+
+The page has three tabs at the bottom.
+
+- **Photos** shows the photo on the frame now and all the photos on the frame. Tap a photo to give
+  it a caption, to show it now, to show it next, or to delete it.
+  - **Show now** changes the frame to that photo within about 30 seconds and closes the page.
+  - **Show next** makes it the next photo the frame shows. After that the frame goes on with the
+    others as usual.
+- **Add** lets you pick a photo. The preview shows it exactly as the frame will, in the screen's
+  seven colors. **Fit** shows the whole photo with borders, and **Fill** covers the whole screen.
+  Pinch or use the slider to zoom, and drag to choose the part you want. Add a caption if you like,
+  then tap **Add to the frame**. It takes a few seconds.
+- **Frame** shows the battery and how many photos have been shown in this round. You can also
+  change how often a new photo comes (every 3, 6, 12 or 24 hours) and set **quiet hours**. During
+  quiet hours the frame changes no photo, and the first new photo of the day comes when they end.
+  The button still works at night.
+
+<p>
+  <img src="images/portal-photo-sheet.jpg" width="240" alt="A photo with Show now and Show next">
+  <img src="images/portal-sleep.jpg" width="240" alt="Letting the frame sleep">
+</p>
+
+**When you are done**, tap the moon at the top right, then **Sleep now**. The frame also goes back
+to sleep after a short press of its button, after 10 minutes without anything happening on the
+page, or after 30 minutes in any case.
+
+The frame's screen keeps its photo without power, so it does not matter that the frame sleeps.
+
+## Messages on the screen
+
+After a button press, the frame may show a message instead of a photo. When the frame changes
+photos by itself it never shows these messages. It keeps the photo instead, and the web page tells
+you about the problem the next time you open it.
+
+| Message | What to do |
+|---|---|
+| No photos yet. | Add photos through the web page (the message tells you how). |
+| SD card not readable. | Take the memory card out and put it back firmly, then press the button. If it happens again, check the card on a computer. |
+| A photo could not be shown. | Press the button again for another photo. If the same photo keeps failing, delete it in the web page. |
+| The portal could not start. | The memory card could not be read when you held the button. Reseat the card and try again. |
+| Wi-Fi could not start. | Hold the button for 3 seconds again. |
+
+## Battery
+
+The battery level is shown on the **Frame** tab. Charge the frame with a USB cable.
+
+When the battery gets low (15%), the frame shows one more photo with **Please charge** in the
+bottom-right corner. Then it stops changing photos, so it does not run flat. While it waits, the
+button only gives an amber flash, and the web page does not start. Plug in the USB cable. The next
+press shows a new photo, and everything works as usual again.
+
+## Updating the firmware
+
+The firmware is the frame's own software. You only need to update it when you are sent a new
+firmware file (`firmware.bin`).
+
+1. Open the web page in your normal browser (not the Wi-Fi sign-in window).
+2. On the **Frame** tab, under **Help**, open **Firmware update**, tap **Choose file** and pick the file, then tap
+   **Install**.
+3. When it is done, the frame restarts and its light shows a rainbow. The new firmware is running.
+   The photo stays.
+
+A red blink means the update was not installed, and the old firmware still runs. If a new firmware
+fails at its first start, the frame goes back to the old one by itself, and the web page says so.
+An update never touches your photos, captions or settings.
+
+You can see the version that runs on the **Frame** tab, under **Help → Details**.
+
+## Your own Wi-Fi name and password
+
+Put the memory card in a computer and create a file `memento/wifi.txt` with two lines: the network
+name, then the password (at least 8 characters).
+
+```
+OurFrame
+a-good-password
+```
+
+Delete the file to go back to **Memento** / **memoment**.
+
+## If something goes wrong
+
+- **The frame doesn't respond to the button.** The battery may be empty. Charge it for a while,
+  then press the button.
+- **The photos come in a strange order, or the frame forgets its settings.** Deleting
+  `memento/state_a.bin` and `memento/state_b.bin` from the memory card starts the frame afresh. Your
+  photos and captions stay. The interval and quiet hours go back to their defaults, so set them
+  again in the web page.
+- **The web page won't start at all, even with a good card and a charged battery.** The frame can
+  always be repaired over USB with a computer: see the [project page](https://github.com/stdstijn/memento).
+
+## Photos from a computer
+
+Photos can also be prepared on a computer and copied to the memory card. See
+[`tools/`](https://github.com/stdstijn/memento/tree/main/tools) in the project.

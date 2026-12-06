@@ -54,6 +54,9 @@ which you can copy to the card or upload through the web page.
 
 ## Documentation
 
+How to use the frame (the button, the light, the web page, the battery and updates) is in the
+user guide, [`docs/index.md`](docs/index.md).
+
 How the firmware is built, the file formats on the card and the design decisions are in
 [`ARCHITECTURE.md`](ARCHITECTURE.md). What changed in each version is in
 [`CHANGELOG.md`](CHANGELOG.md).
