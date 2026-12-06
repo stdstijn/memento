@@ -148,7 +148,9 @@ and tested): it starts at 15% or below and ends at 30% or above, and a reading t
 "Please charge" in a small label in the bottom-right corner and saves the flag, so the frame keeps a
 photo on the panel while it waits. While the hold lasts, cycles stop there without a refresh and sleep
 the normal interval; the first cycle above 30% shows a photo without the label and clears the flag.
-The portal is not held.
+The portal is held too, because Wi-Fi would drain the battery further: a long press while the hold
+is on gives the amber fade and sleeps. It decides with a fresh reading, so on USB power the portal
+starts.
 
 **Portal:** check the card, remove stale upload files, list the images, arm the restart backstop,
 start the access point, DNS and web server, then loop: feed the watchdog, serve one DNS and one
