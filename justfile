@@ -48,8 +48,8 @@ lint:
     cd {{ tool }} && ruff check
     clang-format --dry-run --Werror $(git ls-files 'lib/*.cpp' 'lib/*.hpp' 'src/*.cpp' 'test/*.cpp')
 
-# Everything to run before a commit. The PlatformIO runs follow one another, because the
-# environments share build metadata.
+# The PlatformIO runs follow one another, because the environments share build metadata.
+# Everything to run before a commit.
 check: test-native build build-poc test-web test-tools lint
 
 # Remove build output and caches. Keeps the downloaded libraries and the tool's virtual environment.
