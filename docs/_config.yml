@@ -3,3 +3,9 @@ description: An e-paper photo frame. How to use it.
 theme: minima
 titles_from_headings:
   strip_title: true
+# The frame render is the preview image when the guide's link is shared in a chat.
+defaults:
+  - scope:
+      path: ""
+    values:
+      image: /images/frame-render.jpg

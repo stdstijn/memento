@@ -1,0 +1,119 @@
+---
+---
+
+// The guide wears the portal's colours (web/css/base.css), so the site and the frame's own page
+// look like one thing. Minima reads these variables, so they must come before the import.
+$base-font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+$text-color: #26231f;
+$background-color: #faf9f6;
+$brand-color: #3a4e8c;
+$grey-color: #6c665d;
+$grey-color-light: #dbd5cb;
+
+@import "minima";
+
+$wall-color: #e7e2da;
+$mono-font-family: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, monospace;
+
+// The portal's seven panel colours, the last quarter of each dithered into the next.
+$colour-band: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFQAAAAECAIAAACfh49hAAAAOElEQVR42mNQU1bEgzY5WRBEF8pMCKJHx7wIIq8yP4LIyq+HIHrz8gGRiAG/54e3/xlGY36E+h8AJ2nmgrc81V0AAAAASUVORK5CYII=");
+
+// The portal's header: a bold lowercase wordmark with the colour band underneath, at text width.
+.site-header {
+  border-top: 0;
+  border-bottom: 0;
+
+  .wrapper::after {
+    flex-basis: 100%;
+    height: 4px;
+    margin-bottom: 8px;
+    background-image: $colour-band;
+    background-size: 100% 8px;
+    image-rendering: pixelated;
+    content: "";
+  }
+}
+
+.site-title,
+.site-title:visited {
+  color: $text-color;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  text-transform: lowercase;
+}
+
+.page-content h1,
+.page-content h2,
+.page-content h3 {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+// The portal's label style: small mono capitals in the soft ink.
+.kicker {
+  color: $grey-color;
+  font-family: $mono-font-family;
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+
+  strong {
+    font-weight: 400;
+  }
+}
+
+// The portal's photo shadow, so the screenshots sit on the page like prints.
+.page-content img {
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px rgba(38, 35, 31, 0.12), 0 12px 24px -14px rgba(38, 35, 31, 0.5);
+}
+
+// Tables as the portal's lists: thin rules between rows and mono caps labels, no boxes or stripes.
+table {
+  border: 0;
+
+  tr,
+  tr:nth-child(even) {
+    background: none;
+  }
+
+  th,
+  td {
+    padding: 10px 14px 10px 0;
+    border: 0;
+    border-bottom: 1px solid $grey-color-light;
+    color: $text-color;
+  }
+
+  th {
+    background: none;
+    color: $grey-color;
+    font-family: $mono-font-family;
+    font-size: 0.7rem;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    text-align: left;
+    text-transform: uppercase;
+  }
+}
+
+// Code on the wall tone, like the portal's quiet panels; minima's lavender box goes.
+pre,
+code,
+.highlight,
+.highlighter-rouge .highlight {
+  border: 0;
+  border-radius: 6px;
+  background: $wall-color;
+  font-family: $mono-font-family;
+  font-size: 0.85rem;
+}
+
+pre code {
+  background: none;
+}
+
+.site-footer {
+  border-top: 1px solid $grey-color-light;
+  color: $grey-color;
+}

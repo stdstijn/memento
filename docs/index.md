@@ -9,17 +9,24 @@ one every few hours, and sleeps in between, so a charged battery lasts a long ti
 from your phone through a web page that the frame makes itself. There is no app, no account and no
 internet connection.
 
-**Contents**
+<p class="kicker"><strong>Contents</strong></p>
 
+- [The first time](#the-first-time)
 - [The buttons](#the-buttons)
-- [The light](#the-light)
 - [Adding photos from your phone](#adding-photos-from-your-phone)
+- [The light](#the-light)
 - [Messages on the screen](#messages-on-the-screen)
 - [Battery](#battery)
 - [Updating the firmware](#updating-the-firmware)
 - [Your own Wi-Fi name and password](#your-own-wi-fi-name-and-password)
 - [If something goes wrong](#if-something-goes-wrong)
 - [Photos from a computer](#photos-from-a-computer)
+
+## The first time
+
+1. Switch the frame on with the **I/O** button. The light shows a rainbow.
+2. If the battery is low, charge the frame with a USB cable first (see "Battery" below).
+3. Add your photos from your phone (see "Adding photos from your phone" below).
 
 ## The buttons
 
@@ -38,21 +45,6 @@ The frame has two buttons:
 The frame also changes the photo by itself, every 6 hours unless you choose otherwise. Every photo
 comes once before any photo comes again.
 
-## The light
-
-| Light | Meaning |
-|---|---|
-| Rainbow | The frame was switched on, or has just installed a new firmware |
-| White | You are holding the button |
-| Blue | You have held long enough: let go and the web page starts |
-| One green fade | A short press: a new photo is on its way |
-| Slow blue breathing | The web page is open |
-| Steady blue | A firmware update is arriving |
-| Red blinking | A message is being drawn on the screen (below), or a firmware update failed |
-| One amber fade | The battery is low: the frame is waiting to be charged (below) |
-
-When the frame changes photos by itself, the light stays off.
-
 ## Adding photos from your phone
 
 1. Hold the button for 3 seconds and let go. The light breathes blue.
@@ -67,12 +59,12 @@ Your phone may show a Wi-Fi sign-in window first. That window cannot pick photos
 use your normal browser.
 
 <p align="center">
-  <img src="images/portal-photos.jpg" width="240" alt="The Photos tab">
-  <img src="images/portal-editor.jpg" width="240" alt="Adding a photo">
-  <img src="images/portal-frame.jpg" width="240" alt="The Frame tab">
+  <img src="images/portal-photos.jpg" width="30%" alt="The Photos tab">
+  <img src="images/portal-editor.jpg" width="30%" alt="Adding a photo">
+  <img src="images/portal-frame.jpg" width="30%" alt="The Frame tab">
 </p>
 
-The page has three tabs at the bottom.
+The frame holds up to 1000 photos. The page has three tabs at the bottom.
 
 - **Photos** shows the photo on the frame now and all the photos on the frame. Tap a photo to give
   it a caption, to show it now, to show it next, or to delete it.
@@ -89,8 +81,8 @@ The page has three tabs at the bottom.
   The button still works at night.
 
 <p align="center">
-  <img src="images/portal-photo-sheet.jpg" width="240" alt="A photo with Show now and Show next">
-  <img src="images/portal-sleep.jpg" width="240" alt="Letting the frame sleep">
+  <img src="images/portal-photo-sheet.jpg" width="30%" alt="A photo with Show now and Show next">
+  <img src="images/portal-sleep.jpg" width="30%" alt="Letting the frame sleep">
 </p>
 
 **When you are done**, tap the moon at the top right, then **Sleep now**. The frame also goes back
@@ -98,6 +90,21 @@ to sleep after a short press of its button, after 10 minutes without anything ha
 page, or after 30 minutes in any case.
 
 The frame's screen keeps its photo without power, so it does not matter that the frame sleeps.
+
+## The light
+
+| Light | Meaning |
+|---|---|
+| Rainbow | The frame was switched on, or has just installed a new firmware |
+| White | You are holding the button |
+| Blue | You have held long enough: let go and the web page starts |
+| One green fade | A short press: a new photo is on its way |
+| Slow blue breathing | The web page is open |
+| Steady blue | A firmware update is arriving |
+| Red blinking | A message is being drawn on the screen (below), or a firmware update failed |
+| One amber fade | The battery is low: the frame is waiting to be charged (below) |
+
+When the frame changes photos by itself, the light stays off.
 
 ## Messages on the screen
 
@@ -110,7 +117,7 @@ you about the problem the next time you open it.
 | No photos yet. | Add photos through the web page (the message tells you how). |
 | SD card not readable. | Take the memory card out and put it back firmly, then press the button. If it happens again, check the card on a computer. |
 | A photo could not be shown. | Press the button again for another photo. If the same photo keeps failing, delete it in the web page. |
-| The portal could not start. | The memory card could not be read when you held the button. Reseat the card and try again. |
+| The portal could not start. | The web page could not start, because the memory card could not be read when you held the button. Reseat the card and try again. |
 | Wi-Fi could not start. | Hold the button for 3 seconds again. |
 
 ## Battery
@@ -119,8 +126,8 @@ The battery level is shown on the **Frame** tab. Charge the frame with a USB cab
 
 When the battery gets low (15%), the frame shows one more photo with **Please charge** in the
 bottom-right corner. Then it stops changing photos, so it does not run flat. While it waits, the
-button only gives an amber flash, and the web page does not start. Plug in the USB cable. The next
-press shows a new photo, and everything works as usual again.
+button only gives an amber flash, and the web page does not start. Plug in the USB cable: once the
+battery is back at 30%, the next press shows a new photo and everything works as usual again.
 
 ## Updating the firmware
 
@@ -141,8 +148,7 @@ fails at its first start, the frame goes back to the old one by itself, and the 
 An update keeps your photos and captions. Your settings stay too, unless the release notes say
 that this version resets them.
 
-You can see the version that runs on the **Frame** tab, under **Help → Details**. A frame on a 
-version before v1.0.0 has no Firmware update section and must be updated once over USB.
+You can see the version that runs on the **Frame** tab, under **Help → Details**.
 
 ## Your own Wi-Fi name and password
 
