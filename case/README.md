@@ -4,7 +4,7 @@ Printed parts for the Memento frame, based on [Soldered's official Inkplate 6COL
 
 - a **light line** in the bottom border of the bezel: a short, softly glowing line lit by one RGB LED that shows the frame's status,
 - a **desk stand** that hooks into the keyhole slots on the back,
-- a **cleaned-up back shell**: printed text removed, room for the LED, a short engraved text and an outline for a QR sticker (for example the captive portal's address).
+- a **cleaned-up back shell**: printed text removed, room for the LED, a short engraved text and an outline for a QR sticker (`guide_qr.svg` links to the user guide).
 
 The STEP files in this folder are the printed versions, ready to print and editable in any CAD program. They were made with two FreeCAD scripts that kept every dimension as a parameter and checked the parts for collisions; the bezel and the back shell were then refined by hand in FreeCAD. The scripts are not maintained any more; they are in the git history at commit `bc6277e` (`hardware/case/memento_case.py` and `memento_case_stand.py`).
 
@@ -49,7 +49,7 @@ None of the parts need supports. The lens flange overhangs by 1.1 mm on its hidd
 - **USB port:** refined around the USB opening.
 - **Text removed:** the Soldered logo, the Soldered URL inside, the USB logo and "OPEN HERE" are filled flush. The "I/O" and "WAKE" labels are kept.
 - **New text:** engraved 0.4 mm deep on the back, in Noto Sans Bold.
-- **QR outline:** a 0.6 mm rounded outline for a 33.8 × 33.8 mm sticker with 2.5 mm corners, above the text.
+- **QR outline:** a 0.6 mm rounded outline for a 33.8 × 33.8 mm sticker with 2.5 mm corners, above the text. `guide_qr.svg` is that sticker at its exact size: print it at 100 %.
 
 ## Licence
 
