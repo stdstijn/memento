@@ -34,7 +34,9 @@ The frame has two buttons:
 
 - **I/O** (right) is the power button: it switches the frame off and on. Off, it uses no battery,
   and the screen keeps its photo. When you switch it on, the light shows a rainbow, the photo stays,
-  and the next photo comes after the usual time.
+  and the next photo comes after the usual time. While the USB cable is plugged in, the frame
+  cannot switch fully off. To switch it off and on again, unplug the cable first, and wait 10
+  seconds before you switch it on.
 - **WAKE** (left) is the button you use every day. In this guide, "the button" means this one.
 
 | You do | The frame does |
@@ -165,7 +167,8 @@ Delete the file to go back to **Memento** / **memoment**.
 ## If something goes wrong
 
 - **The frame doesn't respond to the button.** Check that the frame is switched on with **I/O**.
-  Otherwise the battery may be empty: charge it for a while, then press the button.
+  If it still doesn't respond, unplug the USB cable, switch it off, wait 10 seconds and switch it
+  on. Otherwise the battery may be empty: charge it for a while, then press the button.
 - **The photos come in a strange order, or the frame forgets its settings.** Deleting
   `memento/state_a.bin` and `memento/state_b.bin` from the memory card starts the frame afresh. Your
   photos and captions stay. The interval and quiet hours go back to their defaults, so set them
