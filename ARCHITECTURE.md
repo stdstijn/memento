@@ -114,14 +114,16 @@ flowchart TD
 
 Every path ends in `go_to_sleep`: a hang becomes a reset, and a reset wakes as sleep only.
 
-1. `setup()` reads the wake reason; a button wake lights white at once.
+1. `setup()` reads the wake reason; a button wake lights white at once, or amber when the frame
+   remembers the battery hold.
 2. It arms the 120 s watchdog and initializes the display (no refresh). A failure of either turns
    the wake into a sleep-only wake.
 3. On a button wake it follows the press (`follow_button`). A frame already in the battery hold
    (the saved flag, copied to RTC memory as `remembered_hold`) reads the battery and, still in the
-   hold, fades amber and stops. Otherwise the ladder counts from the app's start: let go before
-   1 s is a tap (the white fades), green at 1 s means a short press (a green fade at the release),
-   blue at 5 s a long press. Most taps are over before the first check.
+   hold, fades the amber and stops; a hold that has ended turns the light white and clears the RTC
+   copy. Otherwise the ladder counts from the app's start: let go before 1 s is a tap (the white
+   fades), green at 1 s means a short press (a green fade at the release), blue at 5 s a long press.
+   Most taps are over before the first check.
 4. `mode_for_wake` picks the mode (2.3). A long press waits up to 10 s for the release. For the
    cycle and portal modes and a power-on it mounts the SD card.
 5. `run()` runs the mode, shows a problem message if the policy allows (2.5), and calls
