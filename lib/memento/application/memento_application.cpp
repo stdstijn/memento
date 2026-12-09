@@ -44,8 +44,8 @@ constexpr std::uint32_t seconds_per_minute = 60;
 // Status LED: low levels, because the light sits next to a photo. Timer wakes stay dark. Blue and
 // green may look dim at 3.3 V; the colours are a first guess until the LED is seen in the case.
 // Amber says the battery hold refused a button press; the photo already carries the charge note.
-// White fading out answers a tap: the frame is on and does nothing else.
-// A rainbow, unlike any other wake, says the frame was switched on.
+// White fading out answers a tap, and the first boot of a new firmware: the frame is on and does
+// nothing else. A power-on stays dark.
 constexpr LedColor held_color{48, 48, 48};
 constexpr LedColor long_press_color{0, 0, 64};
 constexpr LedColor short_press_color{0, 64, 0};
@@ -53,18 +53,6 @@ constexpr LedColor hold_color{64, 24, 0};
 constexpr std::uint32_t short_press_fade_milliseconds = 1000;
 constexpr std::uint32_t tap_fade_milliseconds = 1000;
 constexpr std::uint32_t hold_fade_milliseconds = 2000;
-
-constexpr etl::array power_on_rainbow{
-    led_dark,
-    LedColor{64, 0, 0},
-    LedColor{48, 48, 0},
-    LedColor{0, 64, 0},
-    LedColor{0, 48, 48},
-    LedColor{0, 0, 64},
-    LedColor{48, 0, 64},
-    led_dark,
-};
-constexpr std::uint32_t power_on_step_milliseconds = 250;
 
 // Drawn over the photo when the hold starts, so the frame still shows a photo while it waits.
 constexpr char charge_note[] = "Please charge";
@@ -248,20 +236,14 @@ void MementoApplication::setup()
     wake_reason = power_manager.get_wake_reason();
 
     // The first boot of a firmware installed through the portal leaves the photo as it is: it runs
-    // as a power-on, whose rainbow says the new firmware runs. A problem recorded by the previous
-    // firmware is dropped; it may lay out that record differently.
+    // as a power-on, and the tap's white fade says the new firmware runs. A problem recorded by the
+    // previous firmware is dropped; it may lay out that record differently.
     if (power_manager.firmware_pending())
     {
         ESP_LOGI(tag, "new firmware: first boot (%s wake) runs as a power-on", wake_reason.c_str());
         wake_reason = WakeReason::PowerOn;
         problems.clear_recorded();
-    }
-
-    // A power-on goes straight back to sleep without a refresh, so the light is its only sign. It
-    // blocks for the whole rainbow, which a power-on can spare.
-    if (wake_reason == WakeReason::PowerOn)
-    {
-        status_led.sweep_and_wait(power_on_rainbow, power_on_step_milliseconds);
+        status_led.fade_out(held_color, tap_fade_milliseconds);
     }
 
     // White at once says the press was seen. The press counts from here, and the display start
