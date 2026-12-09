@@ -109,8 +109,8 @@ The frame's screen keeps its photo without power, so it does not matter that the
 | Blue | Let go now and the web page starts |
 | Slow blue breathing | The web page is open |
 | Steady blue | A firmware update is arriving |
-| Red blinking | A message is being drawn on the screen (below), or a firmware update failed |
-| One amber fade | The battery is low: the frame is waiting to be charged (below) |
+| Red blinking | A message is being drawn on the screen instead of a photo (below), or a firmware update failed |
+| One amber fade, instead of white, green or blue | The battery is too low: the screen says **Please charge**, and the frame waits to be charged (below) |
 
 When the frame changes photos by itself, or when you switch it on, the light stays off.
 
