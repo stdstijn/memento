@@ -22,7 +22,7 @@ void test_wake_policy()
 
     TEST_ASSERT_TRUE(
         memento::mode_for_wake(memento::WakeReason::Button, memento::ButtonAction::None) ==
-        memento::ApplicationMode::Cycle);
+        memento::ApplicationMode::SleepOnly);
 
     TEST_ASSERT_TRUE(
         memento::mode_for_wake(memento::WakeReason::Button, memento::ButtonAction::Long) ==

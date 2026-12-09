@@ -69,6 +69,25 @@ constexpr std::uint32_t power_on_step_milliseconds = 250;
 // Drawn over the photo when the hold starts, so the frame still shows a photo while it waits.
 constexpr char charge_note[] = "Please charge";
 
+// The saved hold flag, kept through deep sleep so a press can tell at once that the frame is in the
+// battery hold. Updated whenever the state is loaded or saved; Off after a power loss, when the
+// cycle decides from the card's flag as before.
+RTC_DATA_ATTR constinit BatteryHold remembered_hold = BatteryHold::Off;
+
+// What is left of `threshold_milliseconds` since `start_milliseconds`, 0 once it has passed.
+std::uint32_t milliseconds_left(
+    std::uint32_t start_milliseconds,
+    std::uint32_t threshold_milliseconds)
+{
+    const std::uint32_t elapsed_milliseconds = millis() - start_milliseconds;
+    if (elapsed_milliseconds >= threshold_milliseconds)
+    {
+        return 0;
+    }
+
+    return threshold_milliseconds - elapsed_milliseconds;
+}
+
 BatteryHold saved_hold(const FrameState& state)
 {
     if (state.low_battery_hold)
@@ -245,15 +264,12 @@ void MementoApplication::setup()
         status_led.sweep_and_wait(power_on_rainbow, power_on_step_milliseconds);
     }
 
+    // White at once says the press was seen. The press counts from here, and the display start
+    // below takes place while it is held; a frame in the battery hold also reads the battery then.
+    const std::uint32_t press_start_milliseconds = millis();
     if (wake_reason == WakeReason::Button)
     {
-        const std::uint32_t press_start_milliseconds = millis();
-        button_action = follow_press();
-        ESP_LOGI(
-            tag,
-            "pressed %u ms -> %s",
-            millis() - press_start_milliseconds,
-            button_action.c_str());
+        status_led.show(held_color);
     }
 
     if (!led_ready)
@@ -278,21 +294,8 @@ void MementoApplication::setup()
         ESP_LOGW(tag, "recovered from watchdog reset; skipping cycle");
     }
 
-    application_mode = mode_for_wake(wake_reason, button_action);
-
-    if (application_mode == ApplicationMode::Portal)
-    {
-        ESP_LOGI(tag, "portal: waiting for release");
-
-        if (!button_manager.wait_for_release(portal_release_timeout_milliseconds))
-        {
-            ESP_LOGW(tag, "portal skipped: button still held");
-            application_mode = ApplicationMode::SleepOnly;
-        }
-    }
-
-    // Armed after the LED and button setup and the press sample, whose waits are all bounded (about
-    // 16 s at most), so the cycle gets nearly its whole budget.
+    // Armed before the display starts, so a hang there is covered. The press and the portal's wait
+    // for the release (about 16 s at most) come out of its budget.
     cycle_watchdog_armed = power_manager.arm_watchdog(cycle_watchdog_timeout_milliseconds);
 
     if (!cycle_watchdog_armed)
@@ -311,6 +314,24 @@ void MementoApplication::setup()
 
     // After the display, whose initialization starts the I2C bus the RTC is on.
     log_clock(rtc_manager);
+
+    if (wake_reason == WakeReason::Button)
+    {
+        follow_button(press_start_milliseconds);
+    }
+
+    application_mode = mode_for_wake(wake_reason, button_action);
+
+    if (application_mode == ApplicationMode::Portal)
+    {
+        ESP_LOGI(tag, "portal: waiting for release");
+
+        if (!button_manager.wait_for_release(portal_release_timeout_milliseconds))
+        {
+            ESP_LOGW(tag, "portal skipped: button still held");
+            application_mode = ApplicationMode::SleepOnly;
+        }
+    }
 
     // A chip reset leaves the IO expander as it was, so the SD card may still be powered from an
     // interrupted wake. Display initialization switches it off, which is all a wake with nothing
@@ -364,6 +385,7 @@ void MementoApplication::run()
 FrameState MementoApplication::load_frame_state()
 {
     FrameState state = state_store.load();
+    remembered_hold = saved_hold(state);
 
     if (state.interval_seconds == 0)
     {
@@ -388,14 +410,37 @@ void MementoApplication::load_saved_interval()
     ESP_LOGI(tag, "power-on: sleeping the saved interval of %u s", sleep_interval_seconds);
 }
 
+// A frame already in the battery hold refuses a new photo and the portal, so a press there turns
+// the light amber instead of climbing the ladder, and stays None, which only sleeps. Only then is
+// the battery read: a frame charged back to the hold's end runs the ladder as usual.
+void MementoApplication::follow_button(std::uint32_t press_start_milliseconds)
+{
+    if (remembered_hold == BatteryHold::On &&
+        battery_hold_after(BatteryHold::On, battery_monitor.read_percent()) == BatteryHold::On)
+    {
+        ESP_LOGI(
+            tag,
+            "press refused: battery hold (%u ms into the press)",
+            millis() - press_start_milliseconds);
+        signal_battery_hold();
+        return;
+    }
+
+    button_action = follow_press(press_start_milliseconds);
+    ESP_LOGI(
+        tag,
+        "pressed %u ms -> %s",
+        millis() - press_start_milliseconds,
+        button_action.c_str());
+}
+
 // The light follows the press: white while held, green once letting go shows the next photo, blue
 // once it starts the portal. A tap and a short press get a soft confirmation at the release; blue
 // stays until the portal starts. Hold times count from the first check after boot.
-ButtonAction MementoApplication::follow_press()
+ButtonAction MementoApplication::follow_press(std::uint32_t press_start_milliseconds)
 {
-    status_led.show(held_color);
-
-    if (button_manager.wait_for_release(short_press_milliseconds))
+    if (button_manager.wait_for_release(
+            milliseconds_left(press_start_milliseconds, short_press_milliseconds)))
     {
         status_led.fade_out(held_color, tap_fade_milliseconds);
         return ButtonAction::Tap;
@@ -403,7 +448,8 @@ ButtonAction MementoApplication::follow_press()
 
     status_led.show(short_press_color);
 
-    if (button_manager.wait_for_release(long_press_milliseconds - short_press_milliseconds))
+    if (button_manager.wait_for_release(
+            milliseconds_left(press_start_milliseconds, long_press_milliseconds)))
     {
         status_led.fade_out(short_press_color, short_press_fade_milliseconds);
         return ButtonAction::Short;
@@ -540,6 +586,7 @@ void MementoApplication::run_cycle()
         return;
     }
 
+    remembered_hold = saved_hold(candidate);
     problems.clear_recorded();
 
     ESP_LOGI(

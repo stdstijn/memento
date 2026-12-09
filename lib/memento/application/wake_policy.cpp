@@ -33,8 +33,8 @@ ApplicationMode mode_for_button(ButtonAction button)
         case ButtonAction::None:
         default:
         {
-            // A button wake without a sample still cycles, as before.
-            return ApplicationMode::Cycle;
+            // A press refused in the battery hold only sleeps.
+            return ApplicationMode::SleepOnly;
         }
     }
 }

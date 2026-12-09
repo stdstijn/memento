@@ -42,8 +42,10 @@ private:
     // Loads the saved state and takes its interval as the next sleep interval.
     FrameState load_frame_state();
 
+    void follow_button(std::uint32_t press_start_milliseconds);
+    [[nodiscard]] ButtonAction follow_press(std::uint32_t press_start_milliseconds);
+
     // A power-on sleeps the saved interval instead of the default (reads_saved_interval).
-    [[nodiscard]] ButtonAction follow_press();
     void load_saved_interval();
     void keep_planned_wake();
 
