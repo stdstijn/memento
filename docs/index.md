@@ -24,32 +24,39 @@ internet connection.
 
 ## The first time
 
-1. Switch the frame on with the **I/O** button. The light shows a rainbow.
-2. If the battery is low, charge the frame with a USB cable first (see "Battery" below).
-3. Add your photos from your phone (see "Adding photos from your phone" below).
+1. Switch the frame on with the **I/O** button, and leave it on.
+2. Press the **WAKE** button briefly. The light fades white: the frame is on.
+3. If the battery is low, charge the frame with a USB cable first (see "Battery" below).
+4. Add your photos from your phone (see "Adding photos from your phone" below).
 
 ## The buttons
 
 The frame has two buttons:
 
-- **I/O** (right) is the power button: it switches the frame off and on. Off, it uses no battery,
-  and the screen keeps its photo. When you switch it on, the light shows a rainbow, the photo stays,
-  and the next photo comes after the usual time. While the USB cable is plugged in, the frame
-  cannot switch fully off. To switch it off and on again, unplug the cable first, and wait 10
-  seconds before you switch it on.
-- **WAKE** (left) is the button you use every day. In this guide, "the button" means this one.
+- **WAKE** (left) is the button you use. In this guide, "the button" means this one.
+- **I/O** (right) is the main switch. Leave it on. Switch it off only to store or ship the frame:
+  off, it uses no battery, and the screen keeps its photo. While the USB cable is plugged in, the
+  frame cannot switch fully off.
 
-| You do | The frame does |
-|---|---|
-| Press it briefly | Shows the next photo. The screen takes about 30 seconds to change. |
-| Hold it for 3 seconds, then let go | Starts its own Wi-Fi network and web page (below). The photo stays. |
+While you hold the button, the light tells you when to let go:
+
+| You do | The light | The frame does |
+|---|---|---|
+| Press it briefly | Fades white | Nothing else: it shows that the frame is on. |
+| Hold it until the light turns green (about 1 second), then let go | White, then green | Shows the next photo. The screen takes about 30 seconds to change. |
+| Hold it until the light turns blue (about 5 seconds), then let go | White, green, then blue | Starts its own Wi-Fi network and web page (below). The photo stays. |
+
+If the light turns amber instead, the battery is low (see "Battery" below). Held until blue by
+mistake? Press the button once to close the web page again.
 
 The frame also changes the photo by itself, every 6 hours unless you choose otherwise. Every photo
-comes once before any photo comes again.
+comes once before any photo comes again. A short press to check the frame does not put off the
+next photo.
 
 ## Adding photos from your phone
 
-1. Hold the button for 3 seconds and let go. The light breathes blue.
+1. Hold the button until the light turns blue (about 5 seconds), then let go. The light breathes
+   blue.
 2. Turn off **mobile data** on your phone. Otherwise the browser may try to reach the frame over the
    internet and never find it.
 3. Join the Wi-Fi network **Memento** with password **memoment**. Your own name and password can be
@@ -88,8 +95,8 @@ The frame holds up to 1000 photos. The page has three tabs at the bottom.
 </p>
 
 **When you are done**, tap the moon at the top right, then **Sleep now**. The frame also goes back
-to sleep after a short press of its button, after 10 minutes without anything happening on the
-page, or after 30 minutes in any case.
+to sleep when you press its button, after 10 minutes without anything happening on the page, or
+after 30 minutes in any case.
 
 The frame's screen keeps its photo without power, so it does not matter that the frame sleeps.
 
@@ -97,16 +104,15 @@ The frame's screen keeps its photo without power, so it does not matter that the
 
 | Light | Meaning |
 |---|---|
-| Rainbow | The frame was switched on, or has just installed a new firmware |
-| White | You are holding the button |
-| Blue | You have held long enough: let go and the web page starts |
-| One green fade | A short press: a new photo is on its way |
+| White | The frame is on: while you hold the button, after a short press, and once after a firmware update |
+| Green | Let go now for the next photo. A green fade after you let go: a new photo is on its way |
+| Blue | Let go now and the web page starts |
 | Slow blue breathing | The web page is open |
 | Steady blue | A firmware update is arriving |
 | Red blinking | A message is being drawn on the screen (below), or a firmware update failed |
 | One amber fade | The battery is low: the frame is waiting to be charged (below) |
 
-When the frame changes photos by itself, the light stays off.
+When the frame changes photos by itself, or when you switch it on, the light stays off.
 
 ## Messages on the screen
 
@@ -117,10 +123,10 @@ you about the problem the next time you open it.
 | Message | What to do |
 |---|---|
 | No photos yet. | Add photos through the web page (the message tells you how). |
-| SD card not readable. | Take the memory card out and put it back firmly, then press the button. If it happens again, check the card on a computer. |
-| A photo could not be shown. | Press the button again for another photo. If the same photo keeps failing, delete it in the web page. |
-| The portal could not start. | The web page could not start, because the memory card could not be read when you held the button. Reseat the card and try again. |
-| Wi-Fi could not start. | Hold the button for 3 seconds again. |
+| SD card not readable. | Take the memory card out and put it back firmly, then hold the button until the light turns green. If it happens again, check the card on a computer. |
+| A photo could not be shown. | Hold the button until the light turns green for another photo. If the same photo keeps failing, delete it in the web page. |
+| The portal could not start. | The web page could not start, because the memory card could not be read when you held the button. Reseat the card, then hold the button until the light turns blue. |
+| Wi-Fi could not start. | Hold the button until the light turns blue again. |
 
 ## Battery
 
@@ -128,8 +134,8 @@ The battery level is shown on the **Frame** tab. Charge the frame with a USB cab
 
 When the battery gets low (15%), the frame shows one more photo with **Please charge** in the
 bottom-right corner. Then it stops changing photos, so it does not run flat. While it waits, the
-button only gives an amber flash, and the web page does not start. Plug in the USB cable: once the
-battery is back at 30%, the next press shows a new photo and everything works as usual again.
+light fades amber when you press the button, and nothing else happens: no new photo and no web
+page. Plug in the USB cable: once the battery is back at 30%, the button works as usual again.
 
 ## Updating the firmware
 
@@ -142,8 +148,8 @@ changed. You don't have to update: a frame keeps working on the version it has.
 2. Open the web page in your normal browser (not the Wi-Fi sign-in window).
 3. On the **Frame** tab, under **Help**, open **Firmware update**, tap **Choose file** and pick
    `firmware.bin`, then tap **Install**.
-4. When it is done, the frame restarts and its light shows a rainbow. The new firmware is running.
-   The photo stays.
+4. When it is done, the frame restarts and its light fades white once. The new firmware is
+   running. The photo stays.
 
 A red blink means the update was not installed, and the old firmware still runs. If a new firmware
 fails at its first start, the frame goes back to the old one by itself, and the web page says so.
@@ -166,9 +172,9 @@ Delete the file to go back to **Memento** / **memoment**.
 
 ## If something goes wrong
 
-- **The frame doesn't respond to the button.** Check that the frame is switched on with **I/O**.
-  If it still doesn't respond, unplug the USB cable, switch it off, wait 10 seconds and switch it
-  on. Otherwise the battery may be empty: charge it for a while, then press the button.
+- **The light stays off when you press the button.** Check that **I/O** is on. If it is, unplug
+  the USB cable, switch I/O off, wait 10 seconds, switch it on again and press the button.
+  Otherwise the battery may be empty: charge it for a while, then press the button.
 - **The photos come in a strange order, or the frame forgets its settings.** Deleting
   `memento/state_a.bin` and `memento/state_b.bin` from the memory card starts the frame afresh. Your
   photos and captions stay. The interval and quiet hours go back to their defaults, so set them
