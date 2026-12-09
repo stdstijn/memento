@@ -62,18 +62,16 @@ constexpr char charge_note[] = "Please charge";
 // cycle decides from the card's flag as before.
 RTC_DATA_ATTR constinit BatteryHold remembered_hold = BatteryHold::Off;
 
-// What is left of `threshold_milliseconds` since `start_milliseconds`, 0 once it has passed.
-std::uint32_t milliseconds_left(
-    std::uint32_t start_milliseconds,
-    std::uint32_t threshold_milliseconds)
+// What is left until `threshold_milliseconds` after the app started, 0 once it has passed.
+std::uint32_t milliseconds_left(std::uint32_t threshold_milliseconds)
 {
-    const std::uint32_t elapsed_milliseconds = millis() - start_milliseconds;
-    if (elapsed_milliseconds >= threshold_milliseconds)
+    const std::uint32_t now_milliseconds = millis();
+    if (now_milliseconds >= threshold_milliseconds)
     {
         return 0;
     }
 
-    return threshold_milliseconds - elapsed_milliseconds;
+    return threshold_milliseconds - now_milliseconds;
 }
 
 BatteryHold saved_hold(const FrameState& state)
@@ -246,9 +244,8 @@ void MementoApplication::setup()
         status_led.fade_out(held_color, tap_fade_milliseconds);
     }
 
-    // White at once says the press was seen. The press counts from here, and the display start
-    // below takes place while it is held; a frame in the battery hold also reads the battery then.
-    const std::uint32_t press_start_milliseconds = millis();
+    // White at once says the press was seen. The display start below takes place while it is held;
+    // a frame in the battery hold also reads the battery then.
     if (wake_reason == WakeReason::Button)
     {
         status_led.show(held_color);
@@ -299,7 +296,7 @@ void MementoApplication::setup()
 
     if (wake_reason == WakeReason::Button)
     {
-        follow_button(press_start_milliseconds);
+        follow_button();
     }
 
     application_mode = mode_for_wake(wake_reason, button_action);
@@ -395,49 +392,55 @@ void MementoApplication::load_saved_interval()
 // A frame already in the battery hold refuses a new photo and the portal, so a press there turns
 // the light amber instead of climbing the ladder, and stays None, which only sleeps. Only then is
 // the battery read: a frame charged back to the hold's end runs the ladder as usual.
-void MementoApplication::follow_button(std::uint32_t press_start_milliseconds)
+void MementoApplication::follow_button()
 {
     if (remembered_hold == BatteryHold::On &&
         battery_hold_after(BatteryHold::On, battery_monitor.read_percent()) == BatteryHold::On)
     {
-        ESP_LOGI(
-            tag,
-            "press refused: battery hold (%u ms into the press)",
-            millis() - press_start_milliseconds);
+        ESP_LOGI(tag, "press refused: battery hold (%u ms after start)", millis());
         signal_battery_hold();
         return;
     }
 
-    button_action = follow_press(press_start_milliseconds);
-    ESP_LOGI(
-        tag,
-        "pressed %u ms -> %s",
-        millis() - press_start_milliseconds,
-        button_action.c_str());
+    button_action = follow_press();
 }
 
 // The light follows the press: white while held, green once letting go shows the next photo, blue
 // once it starts the portal. A tap and a short press get a soft confirmation at the release; blue
-// stays until the portal starts. Hold times count from the first check after boot.
-ButtonAction MementoApplication::follow_press(std::uint32_t press_start_milliseconds)
+// stays until the portal starts. Hold times count from the app's start, the earliest moment the
+// frame can count; the boot before it is not counted.
+ButtonAction MementoApplication::follow_press()
 {
-    if (button_manager.wait_for_release(
-            milliseconds_left(press_start_milliseconds, short_press_milliseconds)))
+    // A tap is usually over before the frame first checks the button.
+    if (!button_manager.is_pressed())
     {
         status_led.fade_out(held_color, tap_fade_milliseconds);
+        ESP_LOGI(tag, "released before the first check -> Tap");
+        return ButtonAction::Tap;
+    }
+
+    const etl::optional<std::uint32_t> tap_release =
+        button_manager.wait_for_release(milliseconds_left(short_press_milliseconds));
+    if (tap_release.has_value())
+    {
+        status_led.fade_out(held_color, tap_fade_milliseconds);
+        ESP_LOGI(tag, "released %u ms after start -> Tap", tap_release.value());
         return ButtonAction::Tap;
     }
 
     status_led.show(short_press_color);
 
-    if (button_manager.wait_for_release(
-            milliseconds_left(press_start_milliseconds, long_press_milliseconds)))
+    const etl::optional<std::uint32_t> short_release =
+        button_manager.wait_for_release(milliseconds_left(long_press_milliseconds));
+    if (short_release.has_value())
     {
         status_led.fade_out(short_press_color, short_press_fade_milliseconds);
+        ESP_LOGI(tag, "released %u ms after start -> Short", short_release.value());
         return ButtonAction::Short;
     }
 
     status_led.show(long_press_color);
+    ESP_LOGI(tag, "held %u ms after start -> Long", long_press_milliseconds);
     return ButtonAction::Long;
 }
 

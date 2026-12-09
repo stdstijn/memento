@@ -49,9 +49,9 @@ std::uint32_t ButtonManager::sample_press_duration(std::uint32_t limit_milliseco
     return *release_start_milliseconds - press_start_milliseconds;
 }
 
-bool ButtonManager::wait_for_release(std::uint32_t timeout_milliseconds)
+etl::optional<std::uint32_t> ButtonManager::wait_for_release(std::uint32_t timeout_milliseconds)
 {
-    return wait_for_debounced_release(millis(), timeout_milliseconds).has_value();
+    return wait_for_debounced_release(millis(), timeout_milliseconds);
 }
 
 etl::optional<std::uint32_t> ButtonManager::wait_for_debounced_release(

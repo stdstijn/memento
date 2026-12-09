@@ -20,8 +20,9 @@ public:
     // Measures the observed press until a debounced release, at most `limit_milliseconds`.
     [[nodiscard]] std::uint32_t sample_press_duration(std::uint32_t limit_milliseconds);
 
-    // Waits for a debounced release; returns false when the button is still held at the timeout.
-    [[nodiscard]] bool wait_for_release(std::uint32_t timeout_milliseconds);
+    // Waits for a debounced release; returns when it began (`millis()`), or nothing when the button
+    // is still held at the timeout.
+    [[nodiscard]] etl::optional<std::uint32_t> wait_for_release(std::uint32_t timeout_milliseconds);
 
 private:
     // Returns when a debounced release started, or nothing when the button is still held once
