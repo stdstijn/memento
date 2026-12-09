@@ -122,7 +122,7 @@ void test_portal_session_ends_on_button()
             session_start_milliseconds,
             session_start_milliseconds,
             session_start_milliseconds,
-            memento::ButtonAction::Short,
+            memento::ButtonAction::Tap,
             memento::FinishRequest::None) == memento::PortalExitReason::Button);
 
     TEST_ASSERT_TRUE(
@@ -138,7 +138,7 @@ void test_portal_session_ends_on_button()
             cap_end,
             session_start_milliseconds,
             session_start_milliseconds,
-            memento::ButtonAction::Short,
+            memento::ButtonAction::Tap,
             memento::FinishRequest::None) == memento::PortalExitReason::Button);
 }
 
@@ -168,7 +168,7 @@ void test_portal_session_ends_on_finish_request()
             session_start_milliseconds,
             session_start_milliseconds,
             session_start_milliseconds,
-            memento::ButtonAction::Short,
+            memento::ButtonAction::Tap,
             memento::FinishRequest::Requested) == memento::PortalExitReason::Button);
 }
 

@@ -9,7 +9,48 @@ namespace
 constexpr std::uint8_t hold_enter_percent = 15;
 constexpr std::uint8_t hold_leave_percent = 30;
 
+ApplicationMode mode_for_button(ButtonAction button)
+{
+    switch (button)
+    {
+        case ButtonAction::Tap:
+        {
+            // A tap only shows that the frame is on.
+            return ApplicationMode::SleepOnly;
+        }
+        case ButtonAction::Short:
+        {
+            return ApplicationMode::Cycle;
+        }
+        case ButtonAction::Long:
+        {
+            return ApplicationMode::Portal;
+        }
+        case ButtonAction::None:
+        default:
+        {
+            // A button wake without a sample still cycles, as before.
+            return ApplicationMode::Cycle;
+        }
+    }
+}
+
 } // namespace
+
+ButtonAction button_action_for(std::uint32_t held_milliseconds)
+{
+    if (held_milliseconds < short_press_milliseconds)
+    {
+        return ButtonAction::Tap;
+    }
+
+    if (held_milliseconds < long_press_milliseconds)
+    {
+        return ButtonAction::Short;
+    }
+
+    return ButtonAction::Long;
+}
 
 ApplicationMode mode_for_wake(WakeReason reason, ButtonAction button)
 {
@@ -21,14 +62,7 @@ ApplicationMode mode_for_wake(WakeReason reason, ButtonAction button)
         }
         case WakeReason::Button:
         {
-            if (button == ButtonAction::Long)
-            {
-                return ApplicationMode::Portal;
-            }
-            else
-            {
-                return ApplicationMode::Cycle;
-            }
+            return mode_for_button(button);
         }
         case WakeReason::PowerOn:
         case WakeReason::WatchdogReset:

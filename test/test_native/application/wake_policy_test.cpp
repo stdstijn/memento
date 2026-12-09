@@ -13,6 +13,10 @@ void test_wake_policy()
         memento::ApplicationMode::Cycle);
 
     TEST_ASSERT_TRUE(
+        memento::mode_for_wake(memento::WakeReason::Button, memento::ButtonAction::Tap) ==
+        memento::ApplicationMode::SleepOnly);
+
+    TEST_ASSERT_TRUE(
         memento::mode_for_wake(memento::WakeReason::Button, memento::ButtonAction::Short) ==
         memento::ApplicationMode::Cycle);
 
@@ -31,6 +35,18 @@ void test_wake_policy()
     TEST_ASSERT_TRUE(
         memento::mode_for_wake(memento::WakeReason::Unknown, memento::ButtonAction::None) ==
         memento::ApplicationMode::SleepOnly);
+}
+
+void test_wake_policy_button_action_from_the_hold_time()
+{
+    using memento::button_action_for;
+    using memento::ButtonAction;
+
+    TEST_ASSERT_TRUE(button_action_for(0) == ButtonAction::Tap);
+    TEST_ASSERT_TRUE(button_action_for(999) == ButtonAction::Tap);
+    TEST_ASSERT_TRUE(button_action_for(1000) == ButtonAction::Short);
+    TEST_ASSERT_TRUE(button_action_for(4999) == ButtonAction::Short);
+    TEST_ASSERT_TRUE(button_action_for(5000) == ButtonAction::Long);
 }
 
 void test_wake_policy_reads_the_saved_interval_only_at_power_on()
@@ -73,6 +89,7 @@ void test_wake_policy_battery_hold_never_holds_without_a_battery()
 void run_wake_policy_tests()
 {
     RUN_TEST(test_wake_policy);
+    RUN_TEST(test_wake_policy_button_action_from_the_hold_time);
     RUN_TEST(test_wake_policy_reads_the_saved_interval_only_at_power_on);
     RUN_TEST(test_wake_policy_battery_hold_starts_at_15_percent);
     RUN_TEST(test_wake_policy_battery_hold_ends_only_at_30_percent);

@@ -28,7 +28,7 @@ constexpr char tag[] = "App";
 
 constexpr std::uint32_t cycle_watchdog_timeout_milliseconds = 120000;
 
-// The long press is reported after 2.5 s while the button is still held.
+// The long press is reported after 5 s while the button is still held.
 constexpr std::uint32_t portal_release_timeout_milliseconds = 10000;
 
 // A button held while going to sleep would wake the chip at once, so sleep waits this long for
@@ -44,12 +44,14 @@ constexpr std::uint32_t seconds_per_minute = 60;
 // Status LED: low levels, because the light sits next to a photo. Timer wakes stay dark. Blue and
 // green may look dim at 3.3 V; the colours are a first guess until the LED is seen in the case.
 // Amber says the battery hold refused a button press; the photo already carries the charge note.
+// White fading out answers a tap: the frame is on and does nothing else.
 // A rainbow, unlike any other wake, says the frame was switched on.
 constexpr LedColor held_color{48, 48, 48};
 constexpr LedColor long_press_color{0, 0, 64};
 constexpr LedColor short_press_color{0, 64, 0};
 constexpr LedColor hold_color{64, 24, 0};
 constexpr std::uint32_t short_press_fade_milliseconds = 1000;
+constexpr std::uint32_t tap_fade_milliseconds = 1000;
 constexpr std::uint32_t hold_fade_milliseconds = 2000;
 
 constexpr etl::array power_on_rainbow{
@@ -246,16 +248,38 @@ void MementoApplication::setup()
     if (wake_reason == WakeReason::Button)
     {
         status_led.show(held_color);
-        button_action = button_manager.classify_press(button_manager.sample_press_duration());
 
-        // Blue at the threshold says "let go now"; a short press only gets a soft confirmation.
-        if (button_action == ButtonAction::Long)
+        const std::uint32_t held_milliseconds =
+            button_manager.sample_press_duration(long_press_milliseconds);
+
+        button_action = button_action_for(held_milliseconds);
+
+        ESP_LOGI(tag, "pressed %u ms -> %s", held_milliseconds, button_action.c_str());
+
+        // A tap and a short press get a soft confirmation; blue at the threshold says "let go".
+        switch (button_action)
         {
-            status_led.show(long_press_color);
-        }
-        else
-        {
-            status_led.fade_out(short_press_color, short_press_fade_milliseconds);
+            case ButtonAction::Tap:
+            {
+                status_led.fade_out(held_color, tap_fade_milliseconds);
+                break;
+            }
+            case ButtonAction::Short:
+            {
+                status_led.fade_out(short_press_color, short_press_fade_milliseconds);
+                break;
+            }
+            case ButtonAction::Long:
+            {
+                status_led.show(long_press_color);
+                break;
+            }
+            case ButtonAction::None:
+            default:
+            {
+                // button_action_for never gives None.
+                break;
+            }
         }
     }
 
@@ -295,7 +319,7 @@ void MementoApplication::setup()
     }
 
     // Armed after the LED and button setup and the press sample, whose waits are all bounded (about
-    // 13 s at most), so the cycle gets nearly its whole budget.
+    // 16 s at most), so the cycle gets nearly its whole budget.
     cycle_watchdog_armed = power_manager.arm_watchdog(cycle_watchdog_timeout_milliseconds);
 
     if (!cycle_watchdog_armed)

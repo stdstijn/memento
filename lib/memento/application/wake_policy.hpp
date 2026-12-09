@@ -27,6 +27,13 @@ struct ApplicationMode
     ETL_END_ENUM_TYPE
 };
 
+// How long a press is held, counted from the first check after boot: a normal tap is already
+// released by then. From the short press on the light turns green, from the long press blue.
+inline constexpr std::uint32_t short_press_milliseconds = 1000;
+inline constexpr std::uint32_t long_press_milliseconds = 5000;
+
+[[nodiscard]] ButtonAction button_action_for(std::uint32_t held_milliseconds);
+
 [[nodiscard]] ApplicationMode mode_for_wake(WakeReason reason, ButtonAction button);
 
 // Whether a sleep-only wake reads the saved interval from the card, so its sleep is as long as

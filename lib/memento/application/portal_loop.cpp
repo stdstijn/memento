@@ -18,6 +18,10 @@ constexpr char tag[] = "PortalLoop";
 
 constexpr std::uint32_t portal_loop_delay_milliseconds = 10;
 
+// A press ends the session at its release, or after this long held; a button still held then is
+// waited out before sleep.
+constexpr std::uint32_t press_release_timeout_milliseconds = 2500;
+
 } // namespace
 
 PortalLoop::PortalLoop(
@@ -52,11 +56,12 @@ void PortalLoop::serve()
         captive_portal.handle();
         delay(portal_loop_delay_milliseconds);
 
-        // Any press ends the session; sampling it waits for a debounced release.
+        // Any press ends the session, after a debounced release; its kind does not matter.
         ButtonAction button = ButtonAction::None;
         if (button_manager.is_pressed())
         {
-            button = button_manager.classify_press(button_manager.sample_press_duration());
+            static_cast<void>(button_manager.wait_for_release(press_release_timeout_milliseconds));
+            button = ButtonAction::Tap;
         }
 
         exit_reason = portal_exit_reason(

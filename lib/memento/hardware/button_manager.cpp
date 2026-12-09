@@ -12,7 +12,6 @@ namespace
 constexpr char tag[] = "Button";
 
 constexpr std::uint32_t debounce_milliseconds = 50;
-constexpr std::uint32_t long_press_threshold_milliseconds = 2500;
 constexpr std::uint32_t sample_interval_milliseconds = 10;
 
 } // namespace
@@ -31,7 +30,7 @@ bool ButtonManager::is_pressed() const
     return digitalRead(wake_button_pin) == LOW;
 }
 
-std::uint32_t ButtonManager::sample_press_duration()
+std::uint32_t ButtonManager::sample_press_duration(std::uint32_t limit_milliseconds)
 {
     if (!is_pressed())
     {
@@ -40,11 +39,11 @@ std::uint32_t ButtonManager::sample_press_duration()
 
     const std::uint32_t press_start_milliseconds = millis();
     const etl::optional<std::uint32_t> release_start_milliseconds =
-        wait_for_debounced_release(press_start_milliseconds, long_press_threshold_milliseconds);
+        wait_for_debounced_release(press_start_milliseconds, limit_milliseconds);
 
     if (!release_start_milliseconds)
     {
-        return long_press_threshold_milliseconds;
+        return limit_milliseconds;
     }
 
     return *release_start_milliseconds - press_start_milliseconds;
@@ -53,20 +52,6 @@ std::uint32_t ButtonManager::sample_press_duration()
 bool ButtonManager::wait_for_release(std::uint32_t timeout_milliseconds)
 {
     return wait_for_debounced_release(millis(), timeout_milliseconds).has_value();
-}
-
-ButtonAction ButtonManager::classify_press(std::uint32_t duration_milliseconds) const
-{
-    ButtonAction action = ButtonAction::Short;
-
-    if (duration_milliseconds >= long_press_threshold_milliseconds)
-    {
-        action = ButtonAction::Long;
-    }
-
-    ESP_LOGI(tag, "pressed %u ms -> %s", duration_milliseconds, action.c_str());
-
-    return action;
 }
 
 etl::optional<std::uint32_t> ButtonManager::wait_for_debounced_release(
