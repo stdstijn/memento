@@ -410,6 +410,8 @@ void MementoApplication::follow_button()
             return;
         }
 
+        // Only the RTC copy: the card's flag clears at the next saved cycle.
+        remembered_hold = BatteryHold::Off;
         status_led.show(held_color);
     }
 
