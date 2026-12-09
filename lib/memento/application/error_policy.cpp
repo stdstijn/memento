@@ -10,24 +10,25 @@ namespace
 
 constexpr etl::array card_unreadable_lines{
     "SD card not readable.",
-    "Check the card,",
-    "then press the button.",
+    "Check the card, then hold",
+    "the button until green.",
 };
 
 constexpr etl::array photo_unreadable_lines{
     "A photo could not be shown.",
-    "Press the button again.",
+    "Hold the button until green",
+    "for another photo.",
 };
 
 constexpr etl::array portal_no_card_lines{
     "The portal could not start.",
-    "Check the card,",
-    "then try again.",
+    "Check the card, then hold",
+    "the button until blue.",
 };
 
 constexpr etl::array portal_no_wifi_lines{
     "Wi-Fi could not start.",
-    "Hold the button 3 s",
+    "Hold the button until blue",
     "to try again.",
 };
 

@@ -38,8 +38,8 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 8"/></svg>
           <strong>Welcome to your frame</strong>
           <ul>
-            <li>A short press on its button shows the next photo.</li>
-            <li>Hold it for 3 seconds to come back to this page.</li>
+            <li>Hold its button until the light turns green (about 1 second) for the next photo.</li>
+            <li>Hold it until the light turns blue (about 5 seconds) to come back to this page.</li>
           </ul>
           <button id="welcome-add">Add your first photo</button>
         </div>
@@ -121,8 +121,10 @@
         <h2>Help</h2>
         <details class="card">
           <summary>How the frame works</summary>
-          <p>A short press on the frame's button shows the next photo. Hold it for 3 seconds to open
-            this page again.</p>
+          <p>Hold the frame's button until its light turns green (about 1 second), then let go: the
+            next photo comes. Hold it until the light turns blue (about 5 seconds) to open this page
+            again. A short press only shows that the frame is on: the light fades white, or amber
+            when the battery needs charging.</p>
           <p>Join the frame's Wi-Fi and open memento.home.arpa in your browser. The Wi-Fi sign-in
             window can't pick photos, and with mobile data on the browser can't reach the frame, so
             turn mobile data off first.</p>
@@ -199,7 +201,7 @@
         <svg class="sleep-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.6A7.5 7.5 0 0 1 9.4 4.5a7.5 7.5 0 1 0 10.1 10.1z"/></svg>
         <strong class="sleep-title">Let the frame sleep?</strong>
         <p id="sleep-text" class="sleep-text"></p>
-        <p class="note">Hold the frame's button for 3 seconds to come back here.</p>
+        <p class="note">Hold the frame's button until its light turns blue (about 5 seconds) to come back here.</p>
         <div class="button-row">
           <button id="sleep-cancel" class="secondary">Not now</button>
           <button id="finish">Sleep now</button>
@@ -214,7 +216,7 @@
       <canvas id="finished-picture" width="600" height="448"></canvas>
       <h2 id="finished-title">Sleeping now</h2>
       <span id="finished-wait" class="wait-bar" hidden><i></i></span>
-      <p id="finished-text">Hold the frame's button for 3 seconds to come back here.</p>
+      <p id="finished-text">Hold the frame's button until its light turns blue (about 5 seconds) to come back here.</p>
     </div>
 
     <!-- Tab bar -->

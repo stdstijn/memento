@@ -40,7 +40,11 @@ async function finishSession() {
         title = 'Next photo ' + next;
     }
 
-    showFinishedScreen(onFramePicture, title, "Hold the frame's button for 3 seconds to come back here.");
+    showFinishedScreen(
+        onFramePicture,
+        title,
+        "Hold the frame's button until its light turns blue (about 5 seconds) to come back here."
+    );
 }
 
 // "at 06:00", "tomorrow at 06:00" or "on Friday at 06:00": the clock time the frame wakes at.

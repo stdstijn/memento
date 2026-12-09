@@ -515,7 +515,7 @@ void MementoApplication::run_cycle()
             const WifiCredentials credentials = load_wifi_credentials(sd_card_manager);
             const etl::array empty_collection_message{
                 "No photos yet.",
-                "Hold the button 3 s,",
+                "Hold the button until blue,",
                 "then join Wi-Fi:",
                 credentials.ssid.c_str(),
                 "and browse to",

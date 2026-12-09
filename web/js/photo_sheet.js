@@ -92,7 +92,7 @@ async function toggleNext() {
 
     if (picking) {
         nextId = id;
-        showToast("Shows next: press the frame's button or wait for the timer");
+        showToast("Shows next: hold the frame's button until its light turns green, or wait for the timer");
     } else {
         nextId = null;
         showToast('Back to the shuffle');
@@ -145,7 +145,8 @@ async function showNow() {
     showFinishedScreen(
         sheetPicture,
         'Changing to this photo',
-        'About 30 seconds, then the frame sleeps. Hold its button for 3 seconds to come back here.'
+        'About 30 seconds, then the frame sleeps. Hold its button until its light turns blue ' +
+            '(about 5 seconds) to come back here.'
     );
 }
 
