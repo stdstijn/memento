@@ -13,7 +13,7 @@ page that the frame serves itself (its own Wi-Fi network), so there is no app an
 |---|---|
 | Board | Soldered Inkplate 6COLOR: ESP32 with PSRAM, 600 × 448 e-paper with 7 colors, no partial refresh |
 | Storage | microSD, FAT32 recommended (exFAT also works) |
-| Input | the board's wake button; a short and a long press are told apart by duration |
+| Input | the board's wake button; a tap, a short press (held until the light turns green, 1 s) and a long press (until blue, 5 s) are told apart by how long it is held |
 | Light | a common-cathode RGB LED in the case on IO26 (red), IO25 (green) and IO4 (blue), driven by LEDC |
 | Power | single-cell LiPo; the firmware reads its voltage and turns it into a percentage (curve not yet calibrated) |
 | Stack | Arduino framework on PlatformIO (`espressif32@8.0.0`), InkplateLibrary 11.2.1, ETL, C++ gnu++20 |
@@ -27,8 +27,10 @@ program) and `native` (unit tests on the host).
 |---|---|
 | Power-on, reset button, watchdog reset, unknown | sleeps again; the panel is not changed |
 | Timer (default 6 h) | shows the next photo |
-| Button, short press | shows the next photo |
-| Button, held 3 s | after the release, starts the portal: Wi-Fi network and web page. The panel is not changed |
+| Button, tap | the light fades white, nothing else; the frame sleeps what is left of its timer |
+| Button, held until green (1 s) | shows the next photo |
+| Button, held until blue (5 s) | after the release, starts the portal: Wi-Fi network and web page. The panel is not changed |
+| Button, in the battery hold | the light fades amber at once, nothing else |
 
 - A refresh takes about 30 s and is the only thing that changes the panel.
 - Photos are shuffled with a shuffle bag: every photo once per round, then a new round.
@@ -96,11 +98,11 @@ An arrow means "may use". Each domain is a `_logic` library (portable) and a `_d
 
 ```mermaid
 flowchart TD
-    wake([wake]) --> setup["setup: wake reason, short or long press"]
+    wake([wake]) --> setup["setup: wake reason, tap, short or long press"]
     setup --> mode{mode_for_wake}
     mode -- "timer, short press" --> cycle["Cycle: next photo, refresh, save state"]
     mode -- "long press" --> portal["Portal: Wi-Fi and page until Done, a press or a time limit"]
-    mode -- "power-on, reset, unknown" --> sleeponly[Sleep only]
+    mode -- "power-on, reset, unknown, tap, press in the hold" --> sleeponly[Sleep only]
     portal -- "Show now" --> cycle
     cycle --> problem["problem message, button wakes only"]
     portal --> problem
@@ -112,15 +114,22 @@ flowchart TD
 
 Every path ends in `go_to_sleep`: a hang becomes a reset, and a reset wakes as sleep only.
 
-1. `setup()` reads the wake reason and, on a button wake, samples the press: short if released
-   before 3 s, long if still held.
-2. `mode_for_wake` picks the mode (2.3). A long press waits up to 10 s for the release.
-3. It arms the 120 s watchdog, initializes the display (no refresh) and, for the cycle and portal
-   modes and a power-on, mounts the SD card. A failure of the watchdog or the display turns the wake into a
-   sleep-only wake.
-4. `run()` runs the mode, shows a problem message if the policy allows (2.5), and calls
-   `go_to_sleep`.
-5. `go_to_sleep` powers the SD card down, waits up to 60 s if the button is still held (a held
+1. `setup()` reads the wake reason; a button wake lights white at once.
+2. It arms the 120 s watchdog and initializes the display (no refresh). A failure of either turns
+   the wake into a sleep-only wake.
+3. On a button wake it follows the press (`follow_button`). A frame already in the battery hold
+   (the saved flag, copied to RTC memory as `remembered_hold`) reads the battery and, still in the
+   hold, fades amber and stops. Otherwise the ladder counts from the app's start: let go before
+   1 s is a tap (the white fades), green at 1 s means a short press (a green fade at the release),
+   blue at 5 s a long press. Most taps are over before the first check.
+4. `mode_for_wake` picks the mode (2.3). A long press waits up to 10 s for the release. For the
+   cycle and portal modes and a power-on it mounts the SD card.
+5. `run()` runs the mode, shows a problem message if the policy allows (2.5), and calls
+   `go_to_sleep`. A button wake that does not cycle (a tap, a press in the hold) sleeps what is left
+   of the timer armed for the previous sleep (`remaining_sleep_seconds`, at least 60 s), so checking
+   the frame does not put off the next photo; the power manager keeps that planned wake in RTC
+   memory.
+6. `go_to_sleep` powers the SD card down, waits up to 60 s if the button is still held (a held
    button would wake the chip at once), sets the timer and button wakes, disarms the watchdog and
    enters deep sleep. The interval comes from the saved state, or the 6 h default; a portal reads
    the state again when it ends, so a new interval from the page applies to that sleep. With quiet
@@ -135,11 +144,12 @@ logged, and a later cycle may repeat the photo. A picked photo counts as shown f
 used once: one that is gone is skipped, and one that fails to load is cleared and saved, so a broken
 file cannot fail every later wake.
 
-**Status LED:** a short rainbow when the frame is switched on, white while the button is held at a
-button wake, blue once it counts as a long press ("let go now"), one green fade for a short press,
-one amber fade when the battery hold refuses a press, slow blue breathing while the portal runs, red
-blinking while a problem is drawn on the panel. Timer wakes stay dark, and the LED is turned off and
-its pins released before every sleep.
+**Status LED:** white means the frame is listening: while the button is held, fading out after a
+tap, and once at the first boot of a new firmware. Green at 1 s and blue at 5 s say "let go now" for
+a photo or the portal; a short press ends in a green fade. One amber fade when the battery hold
+refuses a press (instead of the ladder), slow blue breathing while the portal runs, red blinking
+while a problem is drawn on the panel. A power-on and timer wakes stay dark, and the LED is turned
+off and its pins released before every sleep.
 
 **Battery hold:** right after loading the state the cycle reads the battery percentage
 (`battery_curve`, in `hardware`) and decides the hold (`battery_hold_after` in `wake_policy`, pure
@@ -148,9 +158,11 @@ and tested): it starts at 15% or below and ends at 30% or above, and a reading t
 "Please charge" in a small label in the bottom-right corner and saves the flag, so the frame keeps a
 photo on the panel while it waits. While the hold lasts, cycles stop there without a refresh and sleep
 the normal interval; the first cycle above 30% shows a photo without the label and clears the flag.
-The portal is held too, because Wi-Fi would drain the battery further: a long press while the hold
-is on gives the amber fade and sleeps. It decides with a fresh reading, so on USB power the portal
-starts.
+The portal is held too, because Wi-Fi would drain the battery further. A press while the hold is on
+fades amber at once and sleeps, without green or blue: the RTC copy of the flag tells the press,
+and a fresh reading at the press ends the hold once the battery is back at 30%. Without that copy
+(after a power loss, until the next load of the state) the cycle and the portal decide from the
+card's flag as before: green or blue, then amber.
 
 **Portal:** check the card, remove stale upload files, list the images, arm the restart backstop,
 start the access point, DNS and web server, then loop: feed the watchdog, serve one DNS and one
@@ -161,8 +173,10 @@ HTTP request, sample the button, ask whether the session ends. Afterwards stop W
 | Wake reason | Button | Mode |
 |---|---|---|
 | Timer | any | Cycle |
+| Button | tap | Sleep only (what is left of the timer) |
 | Button | short | Cycle |
 | Button | long | Portal |
+| Button | none (refused in the battery hold) | Sleep only (what is left of the timer) |
 | Power-on, watchdog reset, unknown | any | Sleep only |
 
 `mode_for_wake` is a pure function with native tests. A software restart (including the restart
@@ -170,7 +184,8 @@ backstop) counts as unknown, so it sleeps instead of resuming whatever was runni
 the saved interval for its sleep (`reads_saved_interval`); the other sleep-only wakes sleep the 6 h
 default without touching the card, because after a reset the card may be what hung. The one
 exception is the first boot of a firmware installed through the portal (4.3): it runs as a power-on
-whatever the reset reason, so it plays the rainbow, sleeps the saved interval and leaves the photo.
+whatever the reset reason, so it fades the light white once, sleeps the saved interval and leaves
+the photo.
 
 ### 2.4 Safety nets
 
