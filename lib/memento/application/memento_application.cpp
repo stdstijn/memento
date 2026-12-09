@@ -247,40 +247,13 @@ void MementoApplication::setup()
 
     if (wake_reason == WakeReason::Button)
     {
-        status_led.show(held_color);
-
-        const std::uint32_t held_milliseconds =
-            button_manager.sample_press_duration(long_press_milliseconds);
-
-        button_action = button_action_for(held_milliseconds);
-
-        ESP_LOGI(tag, "pressed %u ms -> %s", held_milliseconds, button_action.c_str());
-
-        // A tap and a short press get a soft confirmation; blue at the threshold says "let go".
-        switch (button_action)
-        {
-            case ButtonAction::Tap:
-            {
-                status_led.fade_out(held_color, tap_fade_milliseconds);
-                break;
-            }
-            case ButtonAction::Short:
-            {
-                status_led.fade_out(short_press_color, short_press_fade_milliseconds);
-                break;
-            }
-            case ButtonAction::Long:
-            {
-                status_led.show(long_press_color);
-                break;
-            }
-            case ButtonAction::None:
-            default:
-            {
-                // button_action_for never gives None.
-                break;
-            }
-        }
+        const std::uint32_t press_start_milliseconds = millis();
+        button_action = follow_press();
+        ESP_LOGI(
+            tag,
+            "pressed %u ms -> %s",
+            millis() - press_start_milliseconds,
+            button_action.c_str());
     }
 
     if (!led_ready)
@@ -413,6 +386,31 @@ void MementoApplication::load_saved_interval()
 
     load_frame_state();
     ESP_LOGI(tag, "power-on: sleeping the saved interval of %u s", sleep_interval_seconds);
+}
+
+// The light follows the press: white while held, green once letting go shows the next photo, blue
+// once it starts the portal. A tap and a short press get a soft confirmation at the release; blue
+// stays until the portal starts. Hold times count from the first check after boot.
+ButtonAction MementoApplication::follow_press()
+{
+    status_led.show(held_color);
+
+    if (button_manager.wait_for_release(short_press_milliseconds))
+    {
+        status_led.fade_out(held_color, tap_fade_milliseconds);
+        return ButtonAction::Tap;
+    }
+
+    status_led.show(short_press_color);
+
+    if (button_manager.wait_for_release(long_press_milliseconds - short_press_milliseconds))
+    {
+        status_led.fade_out(short_press_color, short_press_fade_milliseconds);
+        return ButtonAction::Short;
+    }
+
+    status_led.show(long_press_color);
+    return ButtonAction::Long;
 }
 
 // A button wake without a cycle, such as a tap, sleeps what is left of the timer, so checking the

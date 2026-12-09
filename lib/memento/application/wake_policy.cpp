@@ -41,21 +41,6 @@ ApplicationMode mode_for_button(ButtonAction button)
 
 } // namespace
 
-ButtonAction button_action_for(std::uint32_t held_milliseconds)
-{
-    if (held_milliseconds < short_press_milliseconds)
-    {
-        return ButtonAction::Tap;
-    }
-
-    if (held_milliseconds < long_press_milliseconds)
-    {
-        return ButtonAction::Short;
-    }
-
-    return ButtonAction::Long;
-}
-
 ApplicationMode mode_for_wake(WakeReason reason, ButtonAction button)
 {
     switch (reason)

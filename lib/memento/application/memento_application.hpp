@@ -43,6 +43,7 @@ private:
     FrameState load_frame_state();
 
     // A power-on sleeps the saved interval instead of the default (reads_saved_interval).
+    [[nodiscard]] ButtonAction follow_press();
     void load_saved_interval();
     void keep_planned_wake();
 

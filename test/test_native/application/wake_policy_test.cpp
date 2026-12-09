@@ -37,18 +37,6 @@ void test_wake_policy()
         memento::ApplicationMode::SleepOnly);
 }
 
-void test_wake_policy_button_action_from_the_hold_time()
-{
-    using memento::button_action_for;
-    using memento::ButtonAction;
-
-    TEST_ASSERT_TRUE(button_action_for(0) == ButtonAction::Tap);
-    TEST_ASSERT_TRUE(button_action_for(999) == ButtonAction::Tap);
-    TEST_ASSERT_TRUE(button_action_for(1000) == ButtonAction::Short);
-    TEST_ASSERT_TRUE(button_action_for(4999) == ButtonAction::Short);
-    TEST_ASSERT_TRUE(button_action_for(5000) == ButtonAction::Long);
-}
-
 void test_wake_policy_remaining_sleep_keeps_the_planned_wake()
 {
     using memento::remaining_sleep_seconds;
@@ -115,7 +103,6 @@ void test_wake_policy_battery_hold_never_holds_without_a_battery()
 void run_wake_policy_tests()
 {
     RUN_TEST(test_wake_policy);
-    RUN_TEST(test_wake_policy_button_action_from_the_hold_time);
     RUN_TEST(test_wake_policy_remaining_sleep_keeps_the_planned_wake);
     RUN_TEST(test_wake_policy_remaining_sleep_is_at_least_a_minute);
     RUN_TEST(test_wake_policy_remaining_sleep_without_a_plausible_planned_wake);

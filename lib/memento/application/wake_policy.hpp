@@ -32,8 +32,6 @@ struct ApplicationMode
 inline constexpr std::uint32_t short_press_milliseconds = 1000;
 inline constexpr std::uint32_t long_press_milliseconds = 5000;
 
-[[nodiscard]] ButtonAction button_action_for(std::uint32_t held_milliseconds);
-
 [[nodiscard]] ApplicationMode mode_for_wake(WakeReason reason, ButtonAction button);
 
 // The sleep after a button wake that does not cycle, such as a tap: what is left of the planned
