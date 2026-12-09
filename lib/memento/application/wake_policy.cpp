@@ -9,6 +9,36 @@ namespace
 constexpr std::uint8_t hold_enter_percent = 15;
 constexpr std::uint8_t hold_leave_percent = 30;
 
+constexpr std::uint32_t shortest_remaining_sleep_seconds = 60;
+// The longest interval is 24 h, and quiet hours stretch a sleep by less than a day.
+constexpr std::uint32_t longest_planned_sleep_seconds = 2 * 24 * 60 * 60;
+
+ApplicationMode mode_for_button(ButtonAction button)
+{
+    switch (button)
+    {
+        case ButtonAction::Tap:
+        {
+            // A tap only shows that the frame is on.
+            return ApplicationMode::SleepOnly;
+        }
+        case ButtonAction::Short:
+        {
+            return ApplicationMode::Cycle;
+        }
+        case ButtonAction::Long:
+        {
+            return ApplicationMode::Portal;
+        }
+        case ButtonAction::None:
+        default:
+        {
+            // A press refused in the battery hold only sleeps.
+            return ApplicationMode::SleepOnly;
+        }
+    }
+}
+
 } // namespace
 
 ApplicationMode mode_for_wake(WakeReason reason, ButtonAction button)
@@ -21,14 +51,7 @@ ApplicationMode mode_for_wake(WakeReason reason, ButtonAction button)
         }
         case WakeReason::Button:
         {
-            if (button == ButtonAction::Long)
-            {
-                return ApplicationMode::Portal;
-            }
-            else
-            {
-                return ApplicationMode::Cycle;
-            }
+            return mode_for_button(button);
         }
         case WakeReason::PowerOn:
         case WakeReason::WatchdogReset:
@@ -38,6 +61,26 @@ ApplicationMode mode_for_wake(WakeReason reason, ButtonAction button)
             return ApplicationMode::SleepOnly;
         }
     }
+}
+
+std::uint32_t remaining_sleep_seconds(etl::optional<std::uint32_t> seconds_until_planned_wake)
+{
+    if (!seconds_until_planned_wake.has_value())
+    {
+        return default_interval_seconds;
+    }
+
+    if (seconds_until_planned_wake.value() > longest_planned_sleep_seconds)
+    {
+        return default_interval_seconds;
+    }
+
+    if (seconds_until_planned_wake.value() < shortest_remaining_sleep_seconds)
+    {
+        return shortest_remaining_sleep_seconds;
+    }
+
+    return seconds_until_planned_wake.value();
 }
 
 bool reads_saved_interval(WakeReason reason)

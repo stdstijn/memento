@@ -12,9 +12,12 @@ are added from a phone or laptop through a web page the frame serves itself, wit
 
 ## How it works
 
-- **Short button press:** shows the next photo. The frame also does this on its own every 6 hours by
-  default (3, 6, 12 or 24 h can be chosen on the web page), with optional quiet hours at night.
-- **Hold the button for 3 seconds:** starts the frame's Wi-Fi network and a web page at
+- **Short button press:** the light fades white to show the frame is on; nothing else happens.
+- **Hold the button until the light turns green (about 1 second):** shows the next photo. The frame
+  also does this on its own every 6 hours by default (3, 6, 12 or 24 h can be chosen on the web
+  page), with optional quiet hours at night.
+- **Hold the button until the light turns blue (about 5 seconds):** starts the frame's Wi-Fi network
+  and a web page at
   `http://memento.home.arpa`. There you pick a photo, crop and preview it exactly as the panel will
   show it, and upload it. You can also give photos a caption, delete them, show one now or pick the
   next one, and install a new firmware.

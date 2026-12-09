@@ -26,6 +26,9 @@ constexpr unsigned long serial_baud = 115200;
 constexpr std::uint32_t diagnostic_interval_seconds = 60;
 constexpr std::uint32_t diagnostic_watchdog_timeout_milliseconds = 120000;
 
+// The bring-up only logs how long the button was held; the application decides what that means.
+constexpr std::uint32_t press_sample_limit_milliseconds = 5000;
+
 Inkplate inkplate;
 
 memento::SDCardManager sd_card_manager(inkplate);
@@ -103,10 +106,10 @@ void log_wake(memento::WakeReason wake_reason)
 
     if (wake_reason == memento::WakeReason::Button)
     {
-        const memento::ButtonAction button_action =
-            button_manager.classify_press(button_manager.sample_press_duration());
+        const std::uint32_t held_milliseconds =
+            button_manager.sample_press_duration(press_sample_limit_milliseconds);
 
-        ESP_LOGI(tag, "button action=%s (duration after boot only)", button_action.c_str());
+        ESP_LOGI(tag, "button held %u ms (after boot only)", held_milliseconds);
     }
 }
 

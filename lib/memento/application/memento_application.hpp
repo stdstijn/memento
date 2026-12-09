@@ -42,8 +42,12 @@ private:
     // Loads the saved state and takes its interval as the next sleep interval.
     FrameState load_frame_state();
 
+    void follow_button();
+    [[nodiscard]] ButtonAction follow_press();
+
     // A power-on sleeps the saved interval instead of the default (reads_saved_interval).
     void load_saved_interval();
+    void keep_planned_wake();
 
     void run_cycle();
     void run_portal();

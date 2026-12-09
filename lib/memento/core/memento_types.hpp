@@ -89,12 +89,14 @@ struct ButtonAction
 {
     enum enum_type
     {
+        Tap,
         Short,
         Long,
         None,
     };
 
     ETL_DECLARE_ENUM_TYPE(ButtonAction, std::uint8_t)
+    ETL_ENUM_TYPE(Tap, "Tap")
     ETL_ENUM_TYPE(Short, "Short")
     ETL_ENUM_TYPE(Long, "Long")
     ETL_ENUM_TYPE(None, "None")

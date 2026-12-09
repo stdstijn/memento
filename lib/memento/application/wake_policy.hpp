@@ -27,7 +27,18 @@ struct ApplicationMode
     ETL_END_ENUM_TYPE
 };
 
+// How long a press is held, counted from the first check after boot: a normal tap is already
+// released by then. From the short press on the light turns green, from the long press blue.
+inline constexpr std::uint32_t short_press_milliseconds = 1000;
+inline constexpr std::uint32_t long_press_milliseconds = 5000;
+
 [[nodiscard]] ApplicationMode mode_for_wake(WakeReason reason, ButtonAction button);
+
+// The sleep after a button wake that does not cycle, such as a tap: what is left of the planned
+// sleep, so checking the frame does not put off the next photo, and at least a minute. Without a
+// planned wake, or with one further away than any sleep can be, it is the default interval.
+[[nodiscard]] std::uint32_t remaining_sleep_seconds(
+    etl::optional<std::uint32_t> seconds_until_planned_wake);
 
 // Whether a sleep-only wake reads the saved interval from the card, so its sleep is as long as
 // the others. Only a power-on does: after a watchdog reset or a crash the card may be what hung,
