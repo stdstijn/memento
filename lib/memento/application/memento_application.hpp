@@ -44,6 +44,7 @@ private:
 
     // A power-on sleeps the saved interval instead of the default (reads_saved_interval).
     void load_saved_interval();
+    void keep_planned_wake();
 
     void run_cycle();
     void run_portal();

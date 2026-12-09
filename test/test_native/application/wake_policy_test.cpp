@@ -49,6 +49,32 @@ void test_wake_policy_button_action_from_the_hold_time()
     TEST_ASSERT_TRUE(button_action_for(5000) == ButtonAction::Long);
 }
 
+void test_wake_policy_remaining_sleep_keeps_the_planned_wake()
+{
+    using memento::remaining_sleep_seconds;
+
+    TEST_ASSERT_EQUAL_UINT32(60, remaining_sleep_seconds(60));
+    TEST_ASSERT_EQUAL_UINT32(3600, remaining_sleep_seconds(3600));
+    TEST_ASSERT_EQUAL_UINT32(172800, remaining_sleep_seconds(172800));
+}
+
+void test_wake_policy_remaining_sleep_is_at_least_a_minute()
+{
+    using memento::remaining_sleep_seconds;
+
+    TEST_ASSERT_EQUAL_UINT32(60, remaining_sleep_seconds(0));
+    TEST_ASSERT_EQUAL_UINT32(60, remaining_sleep_seconds(59));
+}
+
+void test_wake_policy_remaining_sleep_without_a_plausible_planned_wake()
+{
+    using memento::default_interval_seconds;
+    using memento::remaining_sleep_seconds;
+
+    TEST_ASSERT_EQUAL_UINT32(default_interval_seconds, remaining_sleep_seconds(etl::nullopt));
+    TEST_ASSERT_EQUAL_UINT32(default_interval_seconds, remaining_sleep_seconds(172801));
+}
+
 void test_wake_policy_reads_the_saved_interval_only_at_power_on()
 {
     TEST_ASSERT_TRUE(memento::reads_saved_interval(memento::WakeReason::PowerOn));
@@ -90,6 +116,9 @@ void run_wake_policy_tests()
 {
     RUN_TEST(test_wake_policy);
     RUN_TEST(test_wake_policy_button_action_from_the_hold_time);
+    RUN_TEST(test_wake_policy_remaining_sleep_keeps_the_planned_wake);
+    RUN_TEST(test_wake_policy_remaining_sleep_is_at_least_a_minute);
+    RUN_TEST(test_wake_policy_remaining_sleep_without_a_plausible_planned_wake);
     RUN_TEST(test_wake_policy_reads_the_saved_interval_only_at_power_on);
     RUN_TEST(test_wake_policy_battery_hold_starts_at_15_percent);
     RUN_TEST(test_wake_policy_battery_hold_ends_only_at_30_percent);

@@ -3,10 +3,13 @@
 
 #include <Arduino.h>
 #include <esp_ota_ops.h>
+#include <esp_rtc_time.h>
 #include <esp_sleep.h>
 #include <esp_system.h>
 #include <esp_task_wdt.h>
 #include <esp_timer.h>
+
+#include <limits>
 
 namespace memento
 {
@@ -21,6 +24,11 @@ constexpr std::uint32_t milliseconds_per_second = 1000;
 constexpr std::uint64_t microseconds_per_millisecond = 1000ULL;
 // The framework starts the task watchdog watching the idle task on core 0; keep that watch.
 constexpr std::uint32_t watchdog_idle_core_mask = 1U << 0;
+
+// When the armed timer fires, on the RTC counter, which keeps counting through deep sleep; 0 when
+// no timer was armed since the power came on. RTC_DATA_ATTR keeps it through deep sleep, not
+// through a power loss.
+RTC_DATA_ATTR constinit std::uint64_t planned_wake_microseconds = 0;
 
 void restart_from_backstop(void*)
 {
@@ -113,9 +121,36 @@ bool PowerManager::configure_wake_sources(std::uint32_t interval_seconds, Button
         return false;
     }
 
+    planned_wake_microseconds = esp_rtc_get_time_us() + microseconds;
+
     ESP_LOGD(tag, "configured timer wake in %u s", interval_seconds);
 
     return button_configured;
+}
+
+etl::optional<std::uint32_t> PowerManager::seconds_until_planned_wake() const
+{
+    if (planned_wake_microseconds == 0)
+    {
+        return etl::nullopt;
+    }
+
+    const std::uint64_t now_microseconds = esp_rtc_get_time_us();
+    if (now_microseconds >= planned_wake_microseconds)
+    {
+        return 0;
+    }
+
+    const std::uint64_t seconds =
+        (planned_wake_microseconds - now_microseconds) / microseconds_per_second;
+
+    // Only a corrupted value can be this far off; the policy does not trust it either.
+    if (seconds > std::numeric_limits<std::uint32_t>::max())
+    {
+        return std::numeric_limits<std::uint32_t>::max();
+    }
+
+    return static_cast<std::uint32_t>(seconds);
 }
 
 bool PowerManager::arm_watchdog(std::uint32_t timeout_milliseconds)

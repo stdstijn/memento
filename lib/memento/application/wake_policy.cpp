@@ -9,6 +9,10 @@ namespace
 constexpr std::uint8_t hold_enter_percent = 15;
 constexpr std::uint8_t hold_leave_percent = 30;
 
+constexpr std::uint32_t shortest_remaining_sleep_seconds = 60;
+// The longest interval is 24 h, and quiet hours stretch a sleep by less than a day.
+constexpr std::uint32_t longest_planned_sleep_seconds = 2 * 24 * 60 * 60;
+
 ApplicationMode mode_for_button(ButtonAction button)
 {
     switch (button)
@@ -72,6 +76,26 @@ ApplicationMode mode_for_wake(WakeReason reason, ButtonAction button)
             return ApplicationMode::SleepOnly;
         }
     }
+}
+
+std::uint32_t remaining_sleep_seconds(etl::optional<std::uint32_t> seconds_until_planned_wake)
+{
+    if (!seconds_until_planned_wake.has_value())
+    {
+        return default_interval_seconds;
+    }
+
+    if (seconds_until_planned_wake.value() > longest_planned_sleep_seconds)
+    {
+        return default_interval_seconds;
+    }
+
+    if (seconds_until_planned_wake.value() < shortest_remaining_sleep_seconds)
+    {
+        return shortest_remaining_sleep_seconds;
+    }
+
+    return seconds_until_planned_wake.value();
 }
 
 bool reads_saved_interval(WakeReason reason)

@@ -2,6 +2,8 @@
 
 #include "memento_types.hpp"
 
+#include <etl/optional.h>
+
 #include <cstdint>
 
 namespace memento
@@ -27,6 +29,10 @@ public:
     [[nodiscard]] bool configure_wake_sources(
         std::uint32_t interval_seconds,
         ButtonWake button_wake);
+
+    // Seconds until the timer armed for the previous sleep would fire, 0 once that time has
+    // passed; nothing when no timer was armed since the power came on
+    [[nodiscard]] etl::optional<std::uint32_t> seconds_until_planned_wake() const;
 
     // Enables the hardware watchdog with timeout
     [[nodiscard]] bool arm_watchdog(std::uint32_t timeout_milliseconds);

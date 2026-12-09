@@ -371,7 +371,14 @@ void MementoApplication::run()
         }
         case ApplicationMode::SleepOnly:
         {
-            load_saved_interval();
+            if (wake_reason == WakeReason::Button)
+            {
+                keep_planned_wake();
+            }
+            else
+            {
+                load_saved_interval();
+            }
             break;
         }
     }
@@ -406,6 +413,14 @@ void MementoApplication::load_saved_interval()
 
     load_frame_state();
     ESP_LOGI(tag, "power-on: sleeping the saved interval of %u s", sleep_interval_seconds);
+}
+
+// A button wake without a cycle, such as a tap, sleeps what is left of the timer, so checking the
+// frame does not put off the next photo. A cycle, by the timer or the button, starts it again.
+void MementoApplication::keep_planned_wake()
+{
+    sleep_interval_seconds = remaining_sleep_seconds(power_manager.seconds_until_planned_wake());
+    ESP_LOGI(tag, "button wake without a cycle: sleeping the %u s left", sleep_interval_seconds);
 }
 
 void MementoApplication::run_cycle()
