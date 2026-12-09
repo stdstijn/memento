@@ -244,11 +244,18 @@ void MementoApplication::setup()
         status_led.fade_out(held_color, tap_fade_milliseconds);
     }
 
-    // White at once says the press was seen. The display start below takes place while it is held;
-    // a frame in the battery hold also reads the battery then.
+    // A light at once says the press was seen: amber when the frame remembers the battery hold,
+    // white otherwise. The display start below takes place while it is held.
     if (wake_reason == WakeReason::Button)
     {
-        status_led.show(held_color);
+        if (remembered_hold == BatteryHold::On)
+        {
+            status_led.show(hold_color);
+        }
+        else
+        {
+            status_led.show(held_color);
+        }
     }
 
     if (!led_ready)
@@ -389,17 +396,21 @@ void MementoApplication::load_saved_interval()
     ESP_LOGI(tag, "power-on: sleeping the saved interval of %u s", sleep_interval_seconds);
 }
 
-// A frame already in the battery hold refuses a new photo and the portal, so a press there turns
+// A frame already in the battery hold refuses a new photo and the portal, so a press there keeps
 // the light amber instead of climbing the ladder, and stays None, which only sleeps. Only then is
-// the battery read: a frame charged back to the hold's end runs the ladder as usual.
+// the battery read: a frame charged back to the hold's end turns white and climbs the ladder.
 void MementoApplication::follow_button()
 {
-    if (remembered_hold == BatteryHold::On &&
-        battery_hold_after(BatteryHold::On, battery_monitor.read_percent()) == BatteryHold::On)
+    if (remembered_hold == BatteryHold::On)
     {
-        ESP_LOGI(tag, "press refused: battery hold (%u ms after start)", millis());
-        signal_battery_hold();
-        return;
+        if (battery_hold_after(BatteryHold::On, battery_monitor.read_percent()) == BatteryHold::On)
+        {
+            ESP_LOGI(tag, "press refused: battery hold (%u ms after start)", millis());
+            signal_battery_hold();
+            return;
+        }
+
+        status_led.show(held_color);
     }
 
     button_action = follow_press();
