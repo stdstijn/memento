@@ -3,7 +3,7 @@
 Versions are git tags; the boot log and the portal's Details show `git describe`, so a build after a
 tag reads like `v1.0.0-3-g<hash>`.
 
-## Unreleased
+## v1.1.0 (2026-12-09)
 
 **Changed**
 
