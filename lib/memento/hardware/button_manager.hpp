@@ -1,7 +1,5 @@
 #pragma once
 
-#include "memento_types.hpp"
-
 #include <etl/optional.h>
 
 #include <cstdint>
@@ -19,14 +17,12 @@ public:
     // Returns true if button is currently pressed
     [[nodiscard]] bool is_pressed() const;
 
-    // Measures the observed press until a debounced release or the long-press threshold.
-    [[nodiscard]] std::uint32_t sample_press_duration();
+    // Measures the observed press until a debounced release, at most `limit_milliseconds`.
+    [[nodiscard]] std::uint32_t sample_press_duration(std::uint32_t limit_milliseconds);
 
-    // Waits for a debounced release; returns false when the button is still held at the timeout.
-    [[nodiscard]] bool wait_for_release(std::uint32_t timeout_milliseconds);
-
-    // Called for a confirmed button wake; even zero observed time is a short press.
-    [[nodiscard]] ButtonAction classify_press(std::uint32_t duration_milliseconds) const;
+    // Waits for a debounced release; returns when it began (`millis()`), or nothing when the button
+    // is still held at the timeout.
+    [[nodiscard]] etl::optional<std::uint32_t> wait_for_release(std::uint32_t timeout_milliseconds);
 
 private:
     // Returns when a debounced release started, or nothing when the button is still held once

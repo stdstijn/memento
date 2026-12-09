@@ -416,8 +416,8 @@ function endFirmwareUpdate(text) {
 }
 
 function reportFirmwareConnectionLost() {
-    endFirmwareUpdate('The connection was lost. A rainbow on the frame means it was installed ' +
-        'after all; otherwise the frame keeps its current firmware.');
+    endFirmwareUpdate('The connection was lost. One white fade on the frame\'s light means it was ' +
+        'installed after all; otherwise the frame keeps its current firmware.');
 }
 
 // Sends the chosen file to the frame. XMLHttpRequest instead of fetch because only it reports upload
@@ -459,8 +459,8 @@ function installFirmware() {
 
     request.addEventListener('load', () => {
         if (request.status === 200) {
-            firmwareResult.textContent = 'Installed. The frame restarts now: a rainbow on its light ' +
-                'means the new firmware runs. The photo stays as it is.';
+            firmwareResult.textContent = 'Installed. The frame restarts now: one white fade on its ' +
+                'light means the new firmware runs. The photo stays as it is.';
             return;
         }
 

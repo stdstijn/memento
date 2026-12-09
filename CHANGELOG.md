@@ -3,6 +3,20 @@
 Versions are git tags; the boot log and the portal's Details show `git describe`, so a build after a
 tag reads like `v1.0.0-3-g<hash>`.
 
+## Unreleased
+
+**Changed**
+
+- The button is a ladder, and the light says when to let go: a tap only fades the light white (the
+  frame is on); held until the light turns green (about 1 s) it shows the next photo; held until
+  blue (about 5 s, was 3 s) it starts the portal.
+- A tap keeps the sleep timer running, so checking the frame does not put off the next photo.
+- In the battery hold a press turns the light amber at once, instead of green or blue first.
+- A power-on is dark; the first boot of a new firmware fades the light white once instead of the
+  rainbow, which did not show reliably at power-on (USB plugged in, or switched on again quickly).
+- The screen messages, the portal page and the user guide say which colour to hold the button
+  until. The guide calls I/O the main switch: leave it on.
+
 ## v1.0.0 (2026-12-07)
 
 The first release: the frame as it ships, plus firmware updates through the portal.
