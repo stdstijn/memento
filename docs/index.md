@@ -7,7 +7,8 @@
 Memento is a photo frame with an e-paper screen. It shows one of your photos, changes to another
 one every few hours, and sleeps in between, so a charged battery lasts a long time. You add photos
 from your phone through a web page that the frame makes itself. There is no app, no account and no
-internet connection.
+internet connection. Inside is a
+[Soldered Inkplate 6COLOR](https://docs.soldered.com/inkplate/6color/overview/) board.
 
 <p class="kicker"><strong>Contents</strong></p>
 
@@ -35,8 +36,8 @@ The frame has two buttons:
 
 - **WAKE** (left) is the button you use. In this guide, "the button" means this one.
 - **I/O** (right) is the main switch. Leave it on. Switch it off only to store or ship the frame:
-  off, it uses no battery, and the screen keeps its photo. While the USB cable is plugged in, the
-  frame cannot switch fully off.
+  off, it uses no battery, and the screen keeps its photo. Unplug the USB cable first: some
+  Inkplate boards cannot switch fully off while it is plugged in, a known board issue.
 
 While you hold the button, the light tells you when to let go:
 
